@@ -73,7 +73,8 @@ def manufacturers_in(queryset):
 
 def tracking_rows(user, tab, manufacturer="", today=None):
     today = today or timezone.localdate()
-    queryset = pending(visible_items(user), tab)
+    # 側邊明細卡片要顯示引擎號碼（T-351），一起查已配車輛，免得每列多一次查詢。
+    queryset = pending(visible_items(user), tab).select_related("order__allocated_vehicle")
     if manufacturer:
         queryset = queryset.filter(manufacturer=manufacturer)
     rows = []

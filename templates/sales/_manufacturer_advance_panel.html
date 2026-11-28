@@ -1,6 +1,6 @@
 {% load sales_format %}{% comment %}原廠代墊／代轉的頁籤、篩選、列表與登記撥款（T-334）：追蹤頁整頁與營運總表側邊明細共用同一份。
 側邊明細（in_drawer）改成卡片排列（面板窄），內容、勾選與登記撥款都跟追蹤頁一樣；頁籤與「套用」在面板內換內容，不換頁。
-「原廠已撥」只能多選幾列按「登記原廠撥款」；「已交給對象」在列上直接勾，勾了就存，可以復原。{% endcomment %}
+追蹤頁表格的「原廠已撥」只能多選幾列按「登記原廠撥款」；側邊明細卡片的「原廠已撥」（T-352）與「已交給對象」在列上直接勾，勾了就存，可以復原。{% endcomment %}
 {% firstof in_drawer|yesno:"d,p" as scope %}
 <div class="advance-panel{% if in_drawer %} advance-panel--drawer{% endif %}" data-advance-panel data-csrf="{{ csrf_token }}" data-advance-scope="{% if in_drawer %}drawer{% else %}page{% endif %}" data-tab="{{ tab }}" data-list-url="{{ list_url }}" data-payout-url="{% url 'manufacturer_advance_payout' %}" data-payout-void-url="{% url 'manufacturer_advance_payout_void' 0 %}">
   <nav class="inventory-scope-tabs advance-tabs" aria-label="原廠代墊／代轉的狀態">{% for item in tabs %}
@@ -37,7 +37,8 @@
         <p class="advance-cards__what"><strong>{{ item.campaign_name }}</strong><b>{{ item.content_label }}</b></p>
         {% with vehicle_name=item.order.vehicle_model.name engine=item.order.allocated_vehicle.engine_number registered=item.order.registration_date %}{% if vehicle_name or engine or registered %}<p class="advance-cards__sub advance-cards__specs">{% if vehicle_name %}<span>{% if item.manufacturer %}{{ item.manufacturer }} {% endif %}{{ vehicle_name }}</span>{% endif %}{% if engine %}<span class="advance-cards__engine">{{ engine }}</span>{% endif %}{% if registered %}<span>領牌 {{ registered|date:"Y/m/d" }}</span>{% endif %}</p>{% endif %}{% endwith %}
         <div class="advance-item__checks">
-          {% include "sales/_manufacturer_advance_check.html" with flag="reimbursed" checked=item.reimbursed meta=item.reimbursed_label editable=advance_editable readonly=True %}
+          {# T-352：卡片上的「原廠已撥」可以直接勾（勾了就存，同訂單頁）；多選後「登記原廠撥款」照舊。 #}
+          {% include "sales/_manufacturer_advance_check.html" with flag="reimbursed" checked=item.reimbursed meta=item.reimbursed_label editable=advance_editable %}
           {% include "sales/_manufacturer_advance_check.html" with flag="handed_over" checked=item.handed_over meta=item.handed_over_label editable=advance_editable %}
         </div>
         <p class="advance-status advance-item__status" data-advance-row-status role="status" aria-live="polite" hidden></p>

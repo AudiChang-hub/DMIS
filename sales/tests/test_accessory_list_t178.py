@@ -136,7 +136,6 @@ class AccessoryListT178Tests(TestCase):
         self.full.refresh_from_db()
         self.assertEqual((self.five.sale_price, self.five.labor_fee), (Decimal("1500"), Decimal("300")))
         self.assertEqual((self.loose.name, list(self.loose.categories.all()), self.loose.cost), ("防風鏡", [self.helmet], Decimal("120")))
-        self.assertEqual(self.loose.category, self.helmet)  # 舊外鍵同步（T-179）
         self.assertTrue(self.full.active)
         # 舊訂單的配件售價與工資是快照，不跟著改。
         line.refresh_from_db()

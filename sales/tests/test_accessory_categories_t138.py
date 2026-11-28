@@ -1,9 +1,7 @@
 """使用者 2026-11-09 T-138 p3 方案 A：配件「類別 → 名稱」兩層；「其他」自填名稱照 2026-10-15 規則自動加進主檔，
 並歸到那一列選的類別；配件主檔可改類別、停用、合併。"""
-import importlib
 from decimal import Decimal
 
-from django.apps import apps
 from django.test import TestCase
 from django.urls import reverse
 
@@ -23,8 +21,8 @@ class AccessoryCategoryTests(TestCase):
         # migration 已建立提案表的類別
         self.helmet = AccessoryCategory.objects.get(name="安全帽")
         self.holder = AccessoryCategory.objects.get(name="手機架")
-        self.light = AccessoryProduct.objects.create(name="輕便安全帽", category=self.helmet, sale_price=Decimal("800"))
-        self.five = AccessoryProduct.objects.create(name="五匹手機架", category=self.holder, sale_price=Decimal("1200"))
+        self.light = AccessoryProduct.objects.create(name="輕便安全帽", sale_price=Decimal("800"))
+        self.five = AccessoryProduct.objects.create(name="五匹手機架", sale_price=Decimal("1200"))
         # T-179 起類別存在多對多 categories。
         self.light.categories.add(self.helmet)
         self.five.categories.add(self.holder)
@@ -35,17 +33,6 @@ class AccessoryCategoryTests(TestCase):
                    "line_type": "purchase", "amount": "", "labor_fee": "", "note": ""}
         payload.update(data)
         return AccessoryLineForm(payload, instance=instance or AccessoryLine(order=self.order), allow_manual=allow_manual)
-
-    def test_migration_plan_assigns_existing_products_only(self):
-        AccessoryProduct.objects.create(name="SHAD 33L")
-        AccessoryProduct.objects.create(name="兒童座椅")
-        migration = importlib.import_module("sales.migrations.0199_accessory_categories")
-        migration.assign_categories(apps, None)
-        self.assertEqual(AccessoryProduct.objects.get(name="SHAD 33L").category.name, "後貨架／置物")
-        self.assertEqual(AccessoryProduct.objects.get(name="兒童座椅").category.name, "乘載")
-        self.assertEqual(AccessoryProduct.objects.get(name="風鏡").category.name, "外觀改裝")
-        # 已有類別的不被覆蓋
-        self.assertEqual(AccessoryProduct.objects.get(pk=self.light.pk).category, self.helmet)
 
     def test_names_are_grouped_by_category_with_uncategorised_last(self):
         html = str(self.line_form()["accessory_product"])
@@ -66,8 +53,8 @@ class AccessoryCategoryTests(TestCase):
         line = AccessoryLine.objects.create(order=self.order, name="3/4安全帽", amount=Decimal("1500"))
         AccessoryLine.objects.create(order=self.order, name="雨衣", amount=Decimal("200"))
         self.assertEqual(learn_custom_accessories(self.order, "測試", categories=categories), ["3/4安全帽", "雨衣"])
-        self.assertEqual(AccessoryProduct.objects.get(name="3/4安全帽").category, self.helmet)
-        self.assertIsNone(AccessoryProduct.objects.get(name="雨衣").category)
+        self.assertEqual(list(AccessoryProduct.objects.get(name="3/4安全帽").categories.all()), [self.helmet])
+        self.assertFalse(AccessoryProduct.objects.get(name="雨衣").categories.exists())
         # 2026-10-15 規則不變：訂單上的這一列仍是自填，不改掛主檔
         line.refresh_from_db()
         self.assertIsNone(line.accessory_product)
@@ -80,7 +67,7 @@ class AccessoryCategoryTests(TestCase):
         data["accessories-0-accessory_category"] = str(self.helmet.pk)
         response = case.submit("order_create", **data)
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(AccessoryProduct.objects.get(name="eReady原廠安全帽").category, self.helmet)
+        self.assertEqual(list(AccessoryProduct.objects.get(name="eReady原廠安全帽").categories.all()), [self.helmet])
 
     def test_existing_typed_lines_are_left_untouched_by_category_field(self):
         legacy = AccessoryLine.objects.create(order=self.order, name="大牌版", amount=Decimal("600"))
@@ -101,7 +88,7 @@ class AccessoryCategoryTests(TestCase):
             "name": "風鏡", "categories": [self.helmet.pk], "sale_price": "300", "labor_fee": "0", "cost": "",
             "active": "on", "note": ""})
         self.assertRedirects(response, reverse("accessory_product_list"), fetch_redirect_response=False)
-        self.assertEqual(AccessoryProduct.objects.get(pk=self.loose.pk).category, self.helmet)
+        self.assertEqual(list(AccessoryProduct.objects.get(pk=self.loose.pk).categories.all()), [self.helmet])
 
         dupe = AccessoryProduct.objects.create(name="輕便型安全帽", sale_price=Decimal("700"))
         dupe.categories.add(self.helmet)

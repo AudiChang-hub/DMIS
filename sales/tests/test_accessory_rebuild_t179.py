@@ -70,16 +70,6 @@ class MultiCategoryAccessoryTests(TestCase):
         self.only_sui = AccessoryProduct.objects.create(name="SUI 前風鏡", sale_price=Decimal("3200"))
         self.only_sui.categories.add(self.sui)
 
-    def test_old_foreign_key_follows_first_category(self):
-        self.kick.refresh_from_db()
-        self.assertEqual(self.kick.category, self.saluto)  # 排序最前
-        self.kick.categories.remove(self.saluto)
-        self.kick.refresh_from_db()
-        self.assertEqual(self.kick.category, self.sui)
-        self.sui.category_products.remove(self.kick)  # 從類別那一端移除
-        self.kick.refresh_from_db()
-        self.assertIsNone(self.kick.category)
-
     def test_one_product_shows_in_every_category_tab_but_once_in_all(self):
         url = reverse("accessory_product_list")
         response = self.client.get(url)

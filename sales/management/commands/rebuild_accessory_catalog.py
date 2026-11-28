@@ -122,7 +122,7 @@ def snapshot():
         "task": "T-179 rebuild_accessory_catalog",
         "categories": [{"id": c.pk, "name": c.name, "sort_order": c.sort_order, "active": c.active}
                        for c in AccessoryCategory.objects.order_by("pk")],
-        "products": [{"id": p.pk, "name": p.name, "category_id": p.category_id,
+        "products": [{"id": p.pk, "name": p.name,
                       "categories": sorted(p.categories.values_list("pk", flat=True)),
                       "sale_price": str(p.sale_price), "labor_fee": str(p.labor_fee),
                       "cost": None if p.cost is None else str(p.cost), "active": p.active, "note": p.note}
@@ -285,8 +285,6 @@ class Command(BaseCommand):
                     id=row["id"], name=row["name"], sale_price=Decimal(row["sale_price"]), labor_fee=Decimal(row["labor_fee"]),
                     cost=None if row["cost"] is None else Decimal(row["cost"]), active=row["active"], note=row["note"])
                 product.categories.set(row["categories"])
-                if row["category_id"] and product.category_id != row["category_id"]:
-                    AccessoryProduct.objects.filter(pk=product.pk).update(category_id=row["category_id"])
                 _log(user, product, ADDITION, "T-179 回復：重建舊配件")
             by_order = {}
             for row in backup["lines"]:

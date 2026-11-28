@@ -59,7 +59,7 @@ class OrderPageLearnedAccessoryTests(TestCase):
     def test_name_already_in_master_returns_nothing(self):
         # 贈送不加進主檔由 test_store_handles_orders 把關；這裡確認沒有新名稱時不帶清單。
         category = AccessoryCategory.objects.get(name="其他")
-        AccessoryProduct.objects.create(name="雨衣", category=category, sale_price=200)
+        AccessoryProduct.objects.create(name="雨衣", sale_price=200).categories.add(category)
         payload = self.save(self.order(), {"custom_name": "雨衣", "accessory_category": str(category.pk), "amount": "200"})
         self.assertNotIn("accessory_products_added", payload)
         self.assertEqual(AccessoryProduct.objects.filter(name="雨衣").count(), 1)

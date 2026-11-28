@@ -133,7 +133,7 @@ class Command(BaseCommand):
         category, _ = AccessoryCategory.objects.get_or_create(name="安全配件")
         for name, price, labor in (("示範安全帽", 1200, 0), ("示範後箱", 1500, 200), ("示範手機架", 600, 100)):
             product, _ = AccessoryProduct.objects.get_or_create(name=name, defaults=dict(
-                category=category, sale_price=D(price), labor_fee=D(labor), cost=D(price // 2)))
+                sale_price=D(price), labor_fee=D(labor), cost=D(price // 2)))
             product.categories.add(category)
         sui = models[0]
         for i in range(1, 41):

@@ -92,9 +92,9 @@ class OrderPageRenderTests(TestCase):
         self.client.force_login(self.admin)
         helmet = AccessoryCategory.objects.get(name="安全帽")
         holder = AccessoryCategory.objects.get(name="手機架")
-        self.light = AccessoryProduct.objects.create(name="輕便安全帽", category=helmet, sale_price=Decimal("800"))
+        self.light = AccessoryProduct.objects.create(name="輕便安全帽", sale_price=Decimal("800"))
         self.light.categories.add(helmet)
-        self.five = AccessoryProduct.objects.create(name="五匹手機架 <特價>", category=holder, sale_price=Decimal("1200"))
+        self.five = AccessoryProduct.objects.create(name="五匹手機架 <特價>", sale_price=Decimal("1200"))
         self.five.categories.add(holder, helmet)
         self.retired = AccessoryProduct.objects.create(name="停用的風鏡", sale_price=Decimal("300"), active=False)
 

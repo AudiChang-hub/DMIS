@@ -245,7 +245,7 @@
 .advance-cards__top a { font-weight: 750; }
 .advance-cards__top .advance-wait { display: inline; margin: 0; }
 .advance-cards__specs { column-gap: 0; font-size: var(--text-sm); }
-.advance-cards__specs span + span::before { content: "/"; margin: 0 var(--space-2); color: var(--line-strong, var(--ink-soft)); }
+.advance-cards__specs span:not(:last-child)::after { content: "/"; margin: 0 var(--space-2); color: var(--line-strong); }
 .advance-cards__engine { color: var(--ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .advance-cards__what { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); }
 .advance-cards__what strong { font-size: var(--text-sm-plus); overflow-wrap: anywhere; }

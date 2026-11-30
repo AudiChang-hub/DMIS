@@ -583,7 +583,9 @@ function initReportVisuals(root) {
         const values = segments?.map(segment => ({label:segment.dataset.seriesLabel,value:segment.dataset.pointValue,
           display:segment.dataset.pointDisplay,color:(overview || chart.dataset.palette === 'accessible') ? overviewColor(segment.dataset.seriesLabel,segment.style.backgroundColor) : segment.style.backgroundColor}));
         if (chart.dataset.palette === 'accessible') segments?.forEach(segment => { segment.style.backgroundColor = overviewColor(segment.dataset.seriesLabel, segment.style.backgroundColor); });
-        row.reportTooltip = reportBarTooltip(row.dataset,values,chart.dataset.metricLabel,chart.dataset.total,chart.querySelector('.report-candidate-note') ? '候選分類範圍' : '完整篩選範圍');
+        // T-367：圖上沒畫的系列（不在前 N 名）由伺服器另附，浮動框逐一列出。
+        const hidden = segments ? [...groups[index].querySelectorAll('[data-stack-hidden]')].map(item => ({label:item.dataset.hiddenLabel,value:item.dataset.hiddenValue,display:item.dataset.hiddenDisplay})) : [];
+        row.reportTooltip = reportBarTooltip(row.dataset,values,chart.dataset.metricLabel,chart.dataset.total,chart.querySelector('.report-candidate-note') ? '候選分類範圍' : '完整篩選範圍',hidden);
         segments?.forEach(segment => { segment.reportTooltip = row.reportTooltip; });
         if(bar) {
           attach(bar,row);

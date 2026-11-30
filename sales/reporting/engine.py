@@ -663,6 +663,7 @@ def card_result(config, card, filters, *, full_list=False):
         series_rank = {key: index for index, key in enumerate(series_keys)}
         for row in values:
             row["segments"] = []
+            row["hidden_segments"] = []
         for cell in sorted(cells, key=lambda cell: series_rank.get(cell["report_series"], len(series_keys))):
             if cell["report_series"] in other_series_keys:
                 continue
@@ -673,6 +674,19 @@ def card_result(config, card, filters, *, full_list=False):
                 "label": label, "point_label": parent["label"] + " · " + label, "value": str(value), "display": display_value(value),
                 "count": cell["count"], "color": colors[cell["report_series"]], **marks(cell["report_series"]),
                 "width": float(value / Decimal(parent["value"]) * 100) if Decimal(parent["value"]) else 0})
+        # T-367：沒合併成「其他系列」時，每根長條另帶圖上沒畫的系列與數值，只給浮動框逐一列出；
+        # 不畫進長條、不進圖例與 CSV（匯出仍只用 segments）。
+        if other_series_keys and not card.get("series_other"):
+            hidden_rank = {key: index for index, key in enumerate(other_series_keys)}
+            hidden = {}
+            for cell in cells:
+                if cell["report_series"] in hidden_rank and value_of(cell):
+                    hidden.setdefault(encode_key(cell["report_key"]), []).append(cell)
+            for row in values:
+                omitted = sorted(hidden.get(row["key"], []), key=lambda cell: (-value_of(cell), hidden_rank[cell["report_series"]]))
+                row["hidden_segments"] = [{"label": dimension_label(card["series"], cell["report_series"], series_labels),
+                                           "value": str(value_of(cell)), "display": display_value(value_of(cell)), "count": cell["count"]}
+                                          for cell in omitted]
         if other_series_keys and card.get("series_other"):
             for parent in values:
                 omitted = [cell for cell in cells if encode_key(cell["report_key"]) == parent["key"] and cell["report_series"] in other_series_keys]

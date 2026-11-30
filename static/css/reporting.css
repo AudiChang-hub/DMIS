@@ -62,6 +62,8 @@
 .report-tooltip-row.is-active{background:var(--surface-tint);font-weight:700}
 .report-tooltip-total{display:flex;justify-content:space-between;border-top:1px solid var(--line);margin-top:var(--space-2);padding-top:var(--space-2);font-variant-numeric:tabular-nums}
 .report-tooltip-note{margin:var(--space-2) 0 0;color:var(--muted);font-size:var(--text-base)}
+/* T-367：圖上沒畫的系列（不在前 N 名）列在小計之下，灰色色塊、名稱縮排，與上方有色的系列分開。 */
+.report-tooltip-subtotal{margin-top:var(--space-1);border-top:1px dashed var(--line);color:var(--muted)}.report-tooltip-row.is-hidden-series .report-tooltip-label{padding-left:var(--space-3)}
 .report-point-tooltip[popover]{margin:0;inset:auto}
 .report-notice{background:var(--amber-soft);color:var(--amber)}
 .report-workspace .errorlist{background:var(--red-soft);color:var(--red)}

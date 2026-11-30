@@ -1,0 +1,16 @@
+{% load sales_format %}{% comment %}T-363 營運總表側邊明細：訂單（篩選參數同全部訂單，張數相同）。每列點進訂單頁；show_profit 時右側改顯示淨利。{% endcomment %}
+<div class="ops-drawer" data-drawer-full="{{ full_url }}">
+  <p class="ops-drawer__summary"><strong>共 {{ total|number_with_commas }} 張</strong>{% if total > limit %}<small>先列 {{ limit }} 張，排序同全部訂單</small>{% endif %}</p>
+  {% if orders %}
+  <ul class="ops-drawer__list" aria-label="訂單明細">{% for order in orders %}
+    <li><a class="ops-drawer__row" href="{% url 'order_detail' order.pk %}">
+      <span class="ops-drawer__main"><strong>{{ order.owner_name|default:"未填車主" }}</strong><small>{{ order.number }}</small></span>
+      <span class="ops-drawer__side">{% if show_profit %}{% include "sales/_order_profit.html" with profile=order.operations profit_unlocked=True %}{% else %}<span class="status-pill status-{{ order.display_status_code }}">{{ order.display_status }}</span>{% endif %}</span>
+      <span class="ops-drawer__meta">{{ order.vehicle_model.family.name|default:order.vehicle_model.name|default:"未選車型" }}{% if order.registration_date %} · 領牌 {{ order.registration_date|date:"Y/m/d" }}{% else %} · 成立 {{ order.established_display }}{% endif %}{% if show_profit %} · {{ order.display_status }}{% endif %}</span>
+    </a></li>{% endfor %}
+  </ul>
+  {% if total > limit %}<p class="ops-drawer__more">其餘的請<a href="{{ full_url }}">開完整頁</a>看。</p>{% endif %}
+  {% else %}
+  <div class="empty-state small ops-drawer__empty"><h3>目前沒有符合的訂單</h3><p>資料剛變動過的話，重新整理營運總表就會更新數字。</p></div>
+  {% endif %}
+</div>

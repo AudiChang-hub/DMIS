@@ -119,6 +119,8 @@ def filter_order_analysis(rows, params, *, business_default=False):
     status = params.get("status")
     groups = {
         "registration_pending": ["allocated"],
+        # T-363 營運總表「油電領牌」未領牌＝待配車＋待領牌（同訂單流程兩站）。
+        "unregistered": ["allocation_pending", "allocated"],
         "urgent": ["cancel_refund_pending", "delivered_docs_pending"],
     }
     if status == "deletion_pending":

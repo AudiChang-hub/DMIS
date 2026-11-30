@@ -21,6 +21,7 @@ from . import campaign_views
 from . import gift_views
 from . import attention_views
 from . import manufacturer_advance_views
+from . import ops_drawer_views
 from . import manufacturer_advance_campaign_views
 from . import print_company_views
 from . import form_print_views
@@ -350,6 +351,13 @@ urlpatterns = [
     path("orders/", views.order_list, name="order_list"),
     path("operations/", views.operations_report, name="operations_report"),
     path("operations/dealer-credit/", attention_views.operations_dealer_credit, name="operations_dealer_credit"),
+    # T-363 營運總表側邊明細（回 HTML 片段，權限比照各自的完整頁）
+    path("operations/drawer/orders/", ops_drawer_views.ops_drawer_orders, name="ops_drawer_orders"),
+    path("operations/drawer/inventory/", ops_drawer_views.ops_drawer_inventory, name="ops_drawer_inventory"),
+    path("operations/drawer/payouts/", ops_drawer_views.ops_drawer_payouts, name="ops_drawer_payouts"),
+    path("operations/drawer/dealer-credit/", ops_drawer_views.ops_drawer_dealer_credit, name="ops_drawer_dealer_credit"),
+    path("operations/drawer/campaigns/", ops_drawer_views.ops_drawer_campaigns, name="ops_drawer_campaigns"),
+    path("operations/drawer/volume-bonus/", ops_drawer_views.ops_drawer_volume_bonus, name="ops_drawer_volume_bonus"),
     # T-334 原廠代墊／代轉：追蹤頁（含營運總表側邊明細、卡片片段）、勾選、刪除、登記撥款；訂單頁新增在 orders/<pk>/ 底下。
     path("operations/manufacturer-advances/", manufacturer_advance_views.manufacturer_advance_list, name="manufacturer_advance_list"),
     path("operations/manufacturer-advances/<int:pk>/toggle/", manufacturer_advance_views.manufacturer_advance_toggle, name="manufacturer_advance_toggle"),

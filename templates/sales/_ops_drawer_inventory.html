@@ -1,0 +1,16 @@
+{% load sales_format %}{% comment %}T-363 營運總表側邊明細：在庫車輛（條件同車輛庫存列表）。每列點進這台車的庫存資料。{% endcomment %}
+<div class="ops-drawer" data-drawer-full="{{ full_url }}">
+  <p class="ops-drawer__summary"><strong>在庫 {{ total|number_with_commas }} 台</strong><small>庫齡＝進車到今天的天數，久放的在上面</small></p>
+  {% if vehicles %}
+  <ul class="ops-drawer__list" aria-label="在庫車輛">{% for vehicle in vehicles %}
+    <li><a class="ops-drawer__row" href="{% url 'inventory_edit' vehicle.pk %}">
+      <span class="ops-drawer__main"><strong>{{ vehicle.vehicle_model.name|default:"未填車型" }}</strong><small>{{ vehicle.engine_number|default:"未填引擎號碼" }}</small></span>
+      <span class="ops-drawer__side">{% if vehicle.age_days is not None %}<b class="ops-drawer__age{% if vehicle.age_days >= 90 %} is-alert{% endif %}">{{ vehicle.age_days }} 天</b>{% else %}—{% endif %}</span>
+      <span class="ops-drawer__meta">{{ vehicle.color.label|default:"未填車色" }} · {{ vehicle.get_status_display }}{% if vehicle.received_on %} · 進車 {{ vehicle.received_on|date:"Y/m/d" }}{% endif %}</span>
+    </a></li>{% endfor %}
+  </ul>
+  {% if total > limit %}<p class="ops-drawer__more">先列 {{ limit }} 台，其餘的請<a href="{{ full_url }}">開完整頁</a>看。</p>{% endif %}
+  {% else %}
+  <div class="empty-state small ops-drawer__empty"><h3>沒有符合的在庫車輛</h3><p>已交車或已調出的車不列在這裡。</p></div>
+  {% endif %}
+</div>

@@ -1,0 +1,18 @@
+{% load sales_format %}{% comment %}T-363 營運總表側邊明細：車行傭金／獎金未給付，依車行列出（項數、金額同營運總表與給付頁的未給付）。{% endcomment %}
+<div class="ops-drawer" data-drawer-full="{{ full_url }}">
+  <p class="ops-drawer__summary"><strong>未給付 {{ count }} 項</strong><small>勾選已給付請到給付頁</small></p>
+  {% for group in groups %}
+  <section class="ops-drawer__group" aria-label="{{ group.dealer.name }} 的未給付項目">
+    <h3 class="ops-drawer__group-title"><span>{{ group.dealer.name }}</span>{% if group.amount %}<b>${{ group.amount|number_with_commas }}</b>{% endif %}</h3>
+    <ul class="ops-drawer__list">{% for item in group.items %}
+      {% if item.order %}<li><a class="ops-drawer__row" href="{% url 'order_detail' item.order.pk %}">{% else %}<li><div class="ops-drawer__row ops-drawer__row--static">{% endif %}
+        <span class="ops-drawer__main"><strong>{{ item.short_label }}</strong><small>{% if item.order %}{{ item.order.number }}{% else %}{{ item.period_label|default:item.kind_label }}{% endif %}</small></span>
+        <span class="ops-drawer__side">{% if item.is_quantity %}{{ item.quantity|floatformat:"0" }} {{ item.unit }}{% else %}${{ item.amount|number_with_commas }}{% endif %}</span>
+        <span class="ops-drawer__meta">{{ item.kind_label }}{% if item.order.vehicle_model %} · {{ item.order.vehicle_model.name }}{% endif %}{% if item.day %} · {{ item.day|date:"Y/m/d" }}{% endif %}</span>
+      {% if item.order %}</a></li>{% else %}</div></li>{% endif %}{% endfor %}
+    </ul>
+  </section>
+  {% empty %}
+  <div class="empty-state small ops-drawer__empty"><h3>沒有未給付的傭金或獎金</h3><p>車行單領牌後的傭金、獎勵與台數獎金，還沒給付的會列在這裡。</p></div>
+  {% endfor %}
+</div>

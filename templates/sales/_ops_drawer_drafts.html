@@ -1,0 +1,24 @@
+{% comment %}T-363 營運總表側邊明細：未完成草稿（同全部訂單的草稿區）。{% endcomment %}
+<div class="ops-drawer" data-drawer-full="{{ full_url }}">
+  <p class="ops-drawer__summary"><strong>未完成草稿 {{ total }} 筆</strong><small>還沒送出的下單資料，最近改的在上面</small></p>
+  {% if drafts %}
+  <ul class="ops-drawer__list" aria-label="未完成草稿">{% for draft in drafts %}
+    {% if draft.is_reception_draft and draft.owner_account_id != user.pk %}
+    <li><div class="ops-drawer__row ops-drawer__row--static">
+      <span class="ops-drawer__main"><strong>{{ draft.display_name }}</strong><small>{{ draft.updated_by|default:"未知人員" }}</small></span>
+      <span class="ops-drawer__side"><time datetime="{{ draft.updated_at|date:'c' }}">{{ draft.updated_at|date:"m/d H:i" }}</time></span>
+      <span class="ops-drawer__meta">{{ draft.display_vehicle }} · 由草稿建立人接續填寫</span>
+    </div></li>
+    {% else %}
+    <li><a class="ops-drawer__row" href="{% if draft.is_reception_draft %}{% url 'order_start' %}{% else %}{% url 'order_create' %}{% endif %}?draft={{ draft.pk }}">
+      <span class="ops-drawer__main"><strong>{{ draft.display_name }}</strong><small>{{ draft.updated_by|default:"未知人員" }}</small></span>
+      <span class="ops-drawer__side"><time datetime="{{ draft.updated_at|date:'c' }}">{{ draft.updated_at|date:"m/d H:i" }}</time></span>
+      <span class="ops-drawer__meta">{{ draft.display_vehicle }}</span>
+    </a></li>
+    {% endif %}{% endfor %}
+  </ul>
+  {% if total > limit %}<p class="ops-drawer__more">先列 {{ limit }} 筆，其餘的請<a href="{{ full_url }}">開完整頁</a>看。</p>{% endif %}
+  {% else %}
+  <div class="empty-state small ops-drawer__empty"><h3>沒有未完成草稿</h3><p>下單填到一半離開時，草稿會列在這裡。</p></div>
+  {% endif %}
+</div>

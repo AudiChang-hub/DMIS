@@ -95,8 +95,7 @@ def ops_drawer_inventory(request):
     view = params.get("view", "")
     if view in ("shortage", "slow"):
         today = timezone.localdate()
-        models, _excluded = model_velocity(today)
-        rows = [row for row in models if row[view]]
+        rows = [row for row in model_velocity(today) if row[view]]
         full = reverse("inventory_shortage") if view == "shortage" else _full_url("inventory_list", {"sort": "received_asc"})
         return render(request, "sales/_ops_drawer_models.html", {"rows": rows, "view": view, "full_url": full})
     rows, today = _inventory_rows(params)

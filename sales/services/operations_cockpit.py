@@ -47,7 +47,7 @@ from sales.services.sales_metrics import (CANCELLED_STATUSES, DELIVERED_STATUSES
                                           payment_category, payout_due)
 
 ZERO = Decimal("0")
-CACHE_VERSION = 3       # T-320 主數字不含代交車、中獎車，多了副標與「怎麼算」
+CACHE_VERSION = 4       # T-363 卡片資料多帶側邊明細用的網址與 pk
 CACHE_SECONDS = 600
 
 # ── 顯示門檻（使用者 2026-11-13 選定；文字說明只寫在 BUSINESS_RULES「營運總表顯示門檻」）──
@@ -213,18 +213,23 @@ def _pulse_asides(windows, current, new_orders, new_aside, non_performance):
                        + f"＝本期成立 {new_orders + sum(kind['count'] for kind in new_kinds):,} 張")
     return {
         "count": {
+            "url": main_link["url"],
             "aside": {"lead": "另有 ", "items": kinds, "tail": "（不計業績）"} if kinds else None,
             "how": _how("本期已確認領牌的訂單台數（依領牌日），排除取消／退款；比較與走勢同口徑",
                         "代交車、中獎車以外的訂單（本店、車行、網路平台）", excluded, count_detail,
                         [main_link, *kind_links]),
         },
         "sales": {
+            "url": main_link["url"],
             "aside": {"lead": "不含代交車、中獎車（這兩種沒有車價）", "items": [], "tail": ""} if kinds else None,
             "how": _how("本期領牌訂單的車價合計；無車價的匯入單用 Excel 收款價",
                         f"計入業績的 {current['count']:,} 台", "代交車、中獎車：沒有車價，不算成交額",
                         f"{current['count']:,} 張，合計 ${current['sales_total']:,.0f}", [main_link]),
         },
         "profit": {
+            "url": main_link["url"],
+            # 資料可信度「淨利待補 N 筆」：同一批單裡成本或核對沒補齊的（T-363）。
+            "pending_url": _url("order_list", {**registered, "txn": "performance", "profit": "pending"}),
             "aside": {"lead": "代交車／中獎車 牌險配件損益 ", "items": [{"text": _signed_money(aside_profit), "url": ""}],
                       "tail": "（另計）"} if kinds else None,
             "how": _how("計入業績的訂單淨利合計（各項收入－支出，含車價收入與車輛成本）；成本或核對沒補齊的單先不計入",
@@ -333,6 +338,10 @@ def _non_performance_aside(windows, non_performance):
     return {"lead": "本期不含 ", "items": kinds, "tail": "（不計業績）"} if kinds else None
 
 
+# 結構變化長條各段點進全部訂單（T-363）：同期間、同交易類型範圍，再加該維度的篩選，張數和長條相同。
+MIX_FILTERS = {"source": "source_type", "energy": "energy_group", "payment": "pay_type"}
+
+
 def _mix(windows, source, trend_start, today):
     groups = (("本期", windows["current"]), ("去年同期", windows["last_year"]), ("近 12 個月", (trend_start, today)))
     rows = {key: [] for key in ("source", "energy", "payment")}
@@ -346,9 +355,11 @@ def _mix(windows, source, trend_start, today):
         for key, counts, keys in (("source", source_counts, SOURCE_MIX), ("energy", energy_counts, ENERGY_MIX),
                                   ("payment", payment_counts, PAYMENT_MIX)):
             total = sum(counts[item] for item, _ in keys)
+            period = {"date_from": start.isoformat(), "date_to": end.isoformat(), "business_only": "1", "txn": "performance"}
             rows[key].append({"label": label, "total": total, "parts": [
                 {"key": item, "label": name, "count": counts[item],
-                 "share": round(counts[item] * 100 / total) if total else 0} for item, name in keys]})
+                 "share": round(counts[item] * 100 / total) if total else 0,
+                 "url": _url("order_list", {**period, MIX_FILTERS[key]: item})} for item, name in keys]})
     return {
         "source": {"label": "通路", "keys": SOURCE_MIX, "rows": rows["source"]},
         "energy": {"label": "能源", "keys": ENERGY_MIX, "rows": rows["energy"]},
@@ -359,6 +370,10 @@ def _mix(windows, source, trend_start, today):
 def _energy_key(order):
     # 與 `_mix` 同一寫法：油車以外（電動、輕型、微型）都算電車。訂單車型是必填外鍵，不會沒有車型。
     return "gas" if order.vehicle_model.energy_type == VehicleModel.EnergyType.GAS else "electric"
+
+
+def _energy_param(key):
+    return {"energy_type": "gas"} if key == "gas" else {"energy_group": "electric"}
 
 
 def _energy_registration(windows, source, active, non_performance=()):
@@ -377,21 +392,28 @@ def _energy_registration(windows, source, active, non_performance=()):
     rows = []
     for key, label in ENERGY_REGISTRATION:
         stages = [{"key": status, "label": STAGE_LABELS[status], "count": pending[(key, status)],
-                   # 全部訂單的能源別篩選一次只能選一種，電車（含輕型、微型）沒有現成篩選，不給連結。
-                   "url": _url("order_list", {"status": STAGE_FILTERS[status], "energy_type": key})
-                   if key == "gas" else ""} for status in PENDING_REGISTRATION]
-        registered_params = {"energy_type": key, "date_from": start.isoformat(), "date_to": end.isoformat(),
+                   # 電車（含輕型、微型）用 T-363 的 energy_group=electric（油車以外）；油車沿用 energy_type。
+                   "url": _url("order_list", {"status": STAGE_FILTERS[status], **_energy_param(key)})}
+                  for status in PENDING_REGISTRATION]
+        registered_params = {**_energy_param(key), "date_from": start.isoformat(), "date_to": end.isoformat(),
                              "business_only": "1"}
         rows.append({"key": key, "label": label, "registered": registered[key],
-                     "registered_url": _url("order_list", {**registered_params, "txn": "performance"})
-                     if key == "gas" else "",
+                     "registered_url": _url("order_list", {**registered_params, "txn": "performance"}),
                      "registered_aside": _kinds(Counter({kind: aside_registered[(key, kind)] for kind in NON_PERFORMANCE_TYPES}),
-                                                "台", registered_params if key == "gas" else None),
+                                                "台", registered_params),
                      "pending": sum(stage["count"] for stage in stages), "stages": stages,
+                     "pending_url": _url("order_list", {"status": "unregistered", **_energy_param(key)}),
                      "pending_aside": _kinds(Counter({kind: aside_pending[(key, kind)] for kind in NON_PERFORMANCE_TYPES}),
                                              "張")})
     return {"rows": rows, "registered": sum(row["registered"] for row in rows),
             "pending": sum(row["pending"] for row in rows)}
+
+
+def _mover_url(name, window):
+    """車型貢獻的台數點進全部訂單（T-363）：同車型名稱、同期間、計入業績的領牌單。"""
+    start, end = window
+    return _url("order_list", {"vehicle_model": name, "date_from": start.isoformat(), "date_to": end.isoformat(),
+                               "business_only": "1", "txn": "performance"})
 
 
 def _movers(windows, source, limit=5):
@@ -403,7 +425,9 @@ def _movers(windows, source, limit=5):
     for name in names[:limit]:
         delta = current[name] - last_year[name]
         rows.append({"name": name, "current": current[name], "last_year": last_year[name], "delta": delta,
-                     "delta_text": f"+{delta}" if delta > 0 else f"−{-delta}" if delta < 0 else "0"})
+                     "delta_text": f"+{delta}" if delta > 0 else f"−{-delta}" if delta < 0 else "0",
+                     "current_url": _mover_url(name, windows["current"]),
+                     "last_year_url": _mover_url(name, windows["last_year"])})
     return rows
 
 
@@ -471,8 +495,9 @@ def _money(metrics, today):
     buckets = []
     for low, high, label in RECEIVABLE_AGE_BUCKETS:
         rows = [row for row in unsettled if row[1] is not None and row[1] >= low and (high is None or row[1] <= high)]
-        buckets.append({"label": label, "count": len(rows), "amount": sum((row[0] for row in rows), ZERO),
-                        "late": low > 30})
+        key = f"{low}-{high if high is not None else ''}"
+        buckets.append({"key": key, "label": label, "count": len(rows), "amount": sum((row[0] for row in rows), ZERO),
+                        "late": low > 30, "url": _url("order_list", {"risk": "unsettled_delivered", "aging": key})})
     ages = [row[1] for row in unsettled if row[1] is not None]
     dealers = [{"name": row["dealer"].name, "amount": row["amount"], "orders": len(row["orders"])} for row in dealer_credit_rows()]
     return {
@@ -740,7 +765,8 @@ def _stock(today):
     }
 
 
-def _volume_bonus(today):
+def volume_bonus_details(today, period_id=None, dealer_id=None):
+    """進行中的台數獎金期間，每個車行一列：台數、門檻、差幾台、計入的訂單；可只取某期間、某車行（T-363 側邊明細）。"""
     from sales.models import DealerVolumeBonusPeriod
     from sales.services.volume_bonus import group_preview, scope_dealers
     from django.db.models import Q
@@ -749,9 +775,13 @@ def _volume_bonus(today):
         starts_on__lte=today, ends_on__gte=today, rule__active=True,
     ).filter(Q(rule__dealer__source_type=SalesSource.SourceType.DEALER) | Q(rule__dealer__isnull=True)).select_related(
         "rule").prefetch_related("rule__tiers")
+    if period_id is not None:
+        periods = periods.filter(pk=period_id)
     rows = []
     for period in periods:
         for dealer in scope_dealers(period.rule, period):
+            if dealer_id is not None and dealer.pk != dealer_id:
+                continue
             group = group_preview(period.rule, period, dealer)
             if not group["quantity"]:
                 continue
@@ -759,9 +789,18 @@ def _volume_bonus(today):
                          "tier": group["tier"].minimum_quantity if group["tier"] else None,
                          "next": group["next_tier"].minimum_quantity if group["next_tier"] else None,
                          "shortfall": group["shortfall"], "per_vehicle": group["bonus_per_vehicle"],
-                         "ends_on": period.ends_on, "days_left": (period.ends_on - today).days})
+                         "ends_on": period.ends_on, "days_left": (period.ends_on - today).days,
+                         "period": period.pk, "dealer_id": dealer.pk, "starts_on": period.starts_on,
+                         "orders": group["orders"],
+                         "tiers": [(tier.minimum_quantity, tier.bonus_per_vehicle) for tier in period.rule.tiers.all()]})
     rows.sort(key=lambda row: (row["next"] is None, row["shortfall"], row["days_left"], row["dealer"]))
     return rows
+
+
+def _volume_bonus(today):
+    """營運總表卡片用：不帶訂單物件與門檻表（可快取的純資料），留 period／dealer pk 給側邊明細連結。"""
+    return [{key: value for key, value in row.items() if key not in ("orders", "tiers")}
+            for row in volume_bonus_details(today)]
 
 
 def campaign_is_ending(campaign, today, days=CAMPAIGN_ENDING_DAYS):
@@ -770,12 +809,14 @@ def campaign_is_ending(campaign, today, days=CAMPAIGN_ENDING_DAYS):
             and today <= campaign.effective_to <= today + timedelta(days=days))
 
 
-def _campaigns(today):
+def campaign_rows(today):
+    """進行中的原廠獎勵（營運總表卡片與側邊明細共用，T-363）。"""
     rows = []
     for campaign in IncentiveCampaign.objects.filter(active=True, effective_from__lte=today).exclude(
             effective_to__lt=today).order_by("effective_to", "name"):
         days_left = (campaign.effective_to - today).days if campaign.effective_to else None
-        rows.append({"name": campaign.name, "kind": campaign.get_kind_display(), "ends_on": campaign.effective_to,
+        rows.append({"pk": campaign.pk, "name": campaign.name, "kind": campaign.get_kind_display(),
+                     "ends_on": campaign.effective_to, "starts_on": campaign.effective_from,
                      "days_left": days_left, "ending": campaign_is_ending(campaign, today)})
     rows.sort(key=lambda row: (row["days_left"] is None, row["days_left"] or 0, row["name"]))
     return rows
@@ -814,7 +855,7 @@ def build(period, today):
         "stock": _stock(today),
         "fee_variances": metrics["registration_fee_variances"].count(),
         "volume_bonus": _volume_bonus(today),
-        "campaigns": _campaigns(today),
+        "campaigns": campaign_rows(today),
     }
 
 
@@ -1165,7 +1206,7 @@ def for_viewer(data, flags):
         # 沒有全部訂單權限：副標與「怎麼算」只留文字，不給連結（T-320）。
         for key in ("count", "sales", "profit", "new_orders"):
             if key in pulse:
-                pulse[key] = {**pulse[key], "aside": _without_links(pulse[key]["aside"]),
+                pulse[key] = {**pulse[key], "url": "", "pending_url": "", "aside": _without_links(pulse[key]["aside"]),
                               "how": {**pulse[key]["how"], "links": []}}
         view["non_performance_aside"] = _without_links(view["non_performance_aside"])
         energy["rows"] = [{**row, "registered_aside": [{**kind, "url": ""} for kind in row["registered_aside"]]}

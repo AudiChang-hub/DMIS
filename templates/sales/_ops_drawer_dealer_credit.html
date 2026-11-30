@@ -1,0 +1,18 @@
+{% load sales_format %}{% comment %}T-363 營運總表側邊明細：車行未付（同「車行未付」整頁）。{% endcomment %}
+<div class="ops-drawer" data-drawer-full="{{ full_url }}">
+  <p class="ops-drawer__summary"><strong>{{ dealers|length }} 家、{{ order_count }} 張</strong><small>已含在「交車後未結清」，算到 {{ today|date:"Y/m/d" }}</small></p>
+  {% for row in dealers %}
+  <section class="ops-drawer__group" aria-label="{{ row.dealer.name }} 的未付訂單">
+    <h3 class="ops-drawer__group-title"><span>{{ row.dealer.name }}</span><b>${{ row.amount|number_with_commas }}</b></h3>
+    <ul class="ops-drawer__list">{% for order, due in row.orders %}
+      {% if can_open_orders %}<li><a class="ops-drawer__row" href="{% url 'order_detail' order.pk %}">{% else %}<li><div class="ops-drawer__row ops-drawer__row--static">{% endif %}
+        <span class="ops-drawer__main"><strong>{{ order.number }}</strong><small>{{ order.vehicle_model.name|default:"—" }}</small></span>
+        <span class="ops-drawer__side">${{ due|number_with_commas }}</span>
+        <span class="ops-drawer__meta">交車 {{ order.delivered_at|date:"Y/m/d"|default:"—" }}</span>
+      {% if can_open_orders %}</a></li>{% else %}</div></li>{% endif %}{% endfor %}
+    </ul>
+  </section>
+  {% empty %}
+  <div class="empty-state small ops-drawer__empty"><h3>目前沒有車行未付</h3><p>車行單交車後客戶應付還沒收清時，會依車行列在這裡。</p></div>
+  {% endfor %}
+</div>

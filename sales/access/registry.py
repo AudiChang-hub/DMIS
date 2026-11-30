@@ -106,6 +106,13 @@ register("work", "order_id_copy", "export")  # T-208：單張訂單的身分證�
 register("operations", "operations_report")
 register("operations", "operations_dealer_credit")  # T-275：營運總表「車行未付」明細（T-288 起不分額度），同財務彙總權限
 register("operations", "operations_report_export", "export")
+# T-363 營運總表側邊明細：權限比照各自的完整頁（訂單明細＝全部訂單、庫存＝車輛庫存……）。
+register("orders", "ops_drawer_orders")
+register("inventory", "ops_drawer_inventory")
+register("dealer_payouts", "ops_drawer_payouts")
+register("operations", "ops_drawer_dealer_credit")
+register("incentives", "ops_drawer_campaigns")
+register("bonuses", "ops_drawer_volume_bonus")
 # T-334 原廠代墊／代轉：權限比照訂單頁「收入與支出」（訂單內部財務編輯）：查看看得到追蹤頁與營運總表卡片，操作才能新增、勾選、登記撥款。
 register("order_finance", "manufacturer_advance_list")
 register("order_finance", "manufacturer_advance_create manufacturer_advance_toggle manufacturer_advance_void manufacturer_advance_payout manufacturer_advance_payout_void", "operate")

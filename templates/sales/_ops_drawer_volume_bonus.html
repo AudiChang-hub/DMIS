@@ -1,0 +1,18 @@
+{% load sales_format %}{% comment %}T-363 營運總表側邊明細：台數獎金進度（車行在進行中期間的台數、門檻與計入的訂單）。{% endcomment %}
+<div class="ops-drawer" data-drawer-full="{{ full_url }}">
+  {% for row in rows %}
+  <section class="ops-drawer__group" aria-label="{{ row.dealer }} {{ row.rule }}">
+    <h3 class="ops-drawer__group-title"><span>{{ row.dealer }}</span><b>{{ row.quantity }} 台</b></h3>
+    <p class="ops-drawer__note">{{ row.rule }} · {{ row.starts_on|date:"Y/m/d" }}–{{ row.ends_on|date:"Y/m/d" }}（剩 {{ row.days_left }} 天）。{% if row.next %}再 {{ row.shortfall }} 台到 {{ row.next }} 台門檻{% else %}已到最高門檻{% endif %}{% if row.per_vehicle %}，目前每台 ${{ row.per_vehicle|number_with_commas }}{% endif %}。</p>
+    {% if row.tiers %}<ul class="ops-drawer__tiers" aria-label="門檻">{% for minimum, bonus in row.tiers %}<li{% if row.tier == minimum %} class="is-current"{% endif %}><span>{{ minimum }} 台起</span><b>每台 ${{ bonus|number_with_commas }}</b></li>{% endfor %}</ul>{% endif %}
+    <ul class="ops-drawer__list" aria-label="計入的訂單">{% for order in row.orders %}
+      {% if can_open_orders %}<li><a class="ops-drawer__row" href="{% url 'order_detail' order.pk %}">{% else %}<li><div class="ops-drawer__row ops-drawer__row--static">{% endif %}
+        <span class="ops-drawer__main"><strong>{{ order.number }}</strong><small>{{ order.vehicle_model.name|default:"—" }}</small></span>
+        <span class="ops-drawer__side">{% if order.registration_date %}領牌 {{ order.registration_date|date:"m/d" }}{% endif %}</span>
+      {% if can_open_orders %}</a></li>{% else %}</div></li>{% endif %}{% endfor %}
+    </ul>
+  </section>
+  {% empty %}
+  <div class="empty-state small ops-drawer__empty"><h3>這段期間還沒有計入的台數</h3><p>車行在進行中的台數獎金期間領牌後，會列在這裡。</p></div>
+  {% endfor %}
+</div>

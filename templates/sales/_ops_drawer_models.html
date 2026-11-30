@@ -1,0 +1,15 @@
+{% comment %}T-363 營運總表側邊明細：缺貨風險／滯銷車型（同營運總表「貨」卡的判斷）。點車型開庫存列表看這個機種的車。{% endcomment %}
+<div class="ops-drawer" data-drawer-full="{{ full_url }}">
+  <p class="ops-drawer__summary"><strong>{% if view == "shortage" %}缺貨風險{% else %}滯銷{% endif %} {{ rows|length }} 款</strong><small>{% if view == "shortage" %}近 90 天領牌 3 台以上、在庫只夠賣不到 14 天{% else %}最早進車那台已放 90 天以上，之後這個車型都沒賣出{% endif %}</small></p>
+  {% if rows %}
+  <ul class="ops-drawer__list" aria-label="{% if view == "shortage" %}缺貨風險車型{% else %}滯銷車型{% endif %}">{% for row in rows %}
+    <li><a class="ops-drawer__row" href="{{ row.url }}">
+      <span class="ops-drawer__main"><strong>{{ row.name }}</strong><small>在庫 {{ row.on_hand }} 台 · 近 90 天領牌 {{ row.sold }} 台</small></span>
+      <span class="ops-drawer__side"><b class="ops-drawer__age is-alert">{% if view == "shortage" %}{% if row.cover is not None %}可銷 {{ row.cover }} 天{% else %}沒有在庫{% endif %}{% else %}放 {{ row.stale_days }} 天{% endif %}</b></span>
+      {% if row.reason %}<span class="ops-drawer__meta">{{ row.reason }}</span>{% endif %}
+    </a></li>{% endfor %}
+  </ul>
+  {% else %}
+  <div class="empty-state small ops-drawer__empty"><h3>{% if view == "shortage" %}目前沒有缺貨風險車型{% else %}目前沒有滯銷車型{% endif %}</h3><p>資料剛變動過的話，重新整理營運總表就會更新數字。</p></div>
+  {% endif %}
+</div>

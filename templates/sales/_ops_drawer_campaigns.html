@@ -1,0 +1,15 @@
+{% comment %}T-363 營運總表側邊明細：進行中的原廠獎勵（ending 時只列 30 天內結束的）。可修改時點進活動設定。{% endcomment %}
+<div class="ops-drawer" data-drawer-full="{{ full_url }}">
+  <p class="ops-drawer__summary"><strong>{% if ending %}{{ ending_days }} 天內結束 {{ rows|length }} 個{% else %}進行中 {{ rows|length }} 個{% endif %}</strong><small>快結束的在上面</small></p>
+  {% if rows %}
+  <ul class="ops-drawer__list" aria-label="原廠獎勵活動">{% for row in rows %}
+    {% if can_edit %}<li><a class="ops-drawer__row" href="{% url 'incentive_campaign_edit' row.pk %}">{% else %}<li><div class="ops-drawer__row ops-drawer__row--static">{% endif %}
+      <span class="ops-drawer__main"><strong>{{ row.name }}</strong><small>{{ row.kind }}</small></span>
+      <span class="ops-drawer__side">{% if row.days_left is not None %}<b class="ops-drawer__age{% if row.ending %} is-warn{% endif %}">{% if row.days_left == 0 %}今天結束{% else %}剩 {{ row.days_left }} 天{% endif %}</b>{% else %}不限期{% endif %}</span>
+      <span class="ops-drawer__meta">{{ row.starts_on|date:"Y/m/d" }} 起{% if row.ends_on %} · {{ row.ends_on|date:"Y/m/d" }} 結束{% endif %}</span>
+    {% if can_edit %}</a></li>{% else %}</div></li>{% endif %}{% endfor %}
+  </ul>
+  {% else %}
+  <div class="empty-state small ops-drawer__empty"><h3>{% if ending %}{{ ending_days }} 天內沒有要結束的原廠獎勵{% else %}目前沒有進行中的原廠獎勵{% endif %}</h3><p>原廠獎勵在「原廠獎勵活動」設定。</p></div>
+  {% endif %}
+</div>

@@ -3,7 +3,7 @@
 卡片沿用 T-351 三行排版與兩個勾選框；勾完不移走，兩步都完成就在原位標「已完成」（日期、經手人、復原），
 下次重新開啟明細才從未結清單移出。「還沒撥款」下可多選「登記原廠撥款」。追蹤頁整頁用 _manufacturer_advance_panel.html。{% endcomment %}
 {% firstof "d" as scope %}
-<div class="advance-panel advance-panel--drawer advance-panel--cases" data-advance-panel data-csrf="{{ csrf_token }}" data-advance-scope="drawer" data-advance-view="{{ view }}" data-advance-manufacturer-filter="{{ manufacturer }}" data-list-url="{{ list_url }}" data-payout-url="{% url 'manufacturer_advance_payout' %}" data-payout-void-url="{% url 'manufacturer_advance_payout_void' 0 %}">
+<div class="advance-panel advance-panel--drawer advance-panel--cases" data-advance-panel data-drawer-full="{{ page_url }}" data-csrf="{{ csrf_token }}" data-advance-scope="drawer" data-advance-view="{{ view }}" data-advance-manufacturer-filter="{{ manufacturer }}" data-list-url="{{ list_url }}" data-payout-url="{% url 'manufacturer_advance_payout' %}" data-payout-void-url="{% url 'manufacturer_advance_payout_void' 0 %}">
   <div class="inventory-scope-tabs advance-tabs advance-views" role="group" aria-label="篩選原廠代墊／代轉">{% for item in views %}
     <button type="button" class="inventory-scope-tab advance-view{% if item.active %} is-active{% endif %}" data-advance-view-pick="{{ item.key }}" aria-pressed="{% if item.active %}true{% else %}false{% endif %}">
       <span><strong>{{ item.label }}</strong></span><b data-advance-view-count="{{ item.key }}">{{ item.count }}</b>

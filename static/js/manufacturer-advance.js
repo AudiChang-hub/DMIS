@@ -554,105 +554,24 @@
 
   // ── 營運總表：卡片與側邊明細 ────────────────────────────────────────
 
-  function make(tag, className, text) {
-    const node = document.createElement(tag);
-    if (className) node.className = className;
-    if (text) node.textContent = text;
-    return node;
-  }
-
+  // T-363：側邊明細改用共用元件（static/js/side-drawer.js）；標題、篩選、勾選、復原、登記原廠撥款、勾完留在原位都照舊。
   function createDrawer() {
-    const scrim = make("div", "advance-drawer-scrim");
-    scrim.hidden = true;
-    const element = make("aside", "advance-drawer");
-    element.setAttribute("role", "dialog");
-    element.setAttribute("aria-modal", "false");
-    element.setAttribute("aria-labelledby", "advance-drawer-title");
-    element.setAttribute("inert", "");
-    const head = make("header", "advance-drawer__head");
-    const heading = make("div", "advance-drawer__heading");
-    const eyebrow = make("p", "advance-drawer__eyebrow", "目前未結・不跟期間切換");
-    const title = make("h2", "advance-drawer__title", "原廠代墊／代轉");
-    title.id = "advance-drawer-title";
-    title.tabIndex = -1;
-    heading.append(eyebrow, title);
-    const closeButton = make("button", "advance-drawer__close", "×");
-    closeButton.type = "button";
-    closeButton.setAttribute("aria-label", "關閉原廠代墊／代轉明細");
-    head.append(heading, closeButton);
-    const body = make("div", "advance-drawer__body");
-    element.append(head, body);
-    document.body.append(scrim, element);
-    const state = {element, scrim, body, title, opened: false, dirty: false, trigger: null, card: null};
-
-    async function load(url) {
-      element.setAttribute("aria-busy", "true");
-      element.dataset.state = "loading";
-      const skeleton = make("ul", "advance-drawer__skeleton");
-      skeleton.setAttribute("aria-hidden", "true");
-      for (let index = 0; index < 4; index += 1) {
-        const row = make("li");
-        row.append(make("span"), make("span"));
-        skeleton.append(row);
-      }
-      body.replaceChildren(skeleton);
-      try {
-        const response = await fetch(url, {credentials: "same-origin", headers: {"X-Requested-With": "XMLHttpRequest"}});
-        if (!response.ok) throw Object.assign(new Error("http"), {status: response.status});
-        body.innerHTML = await response.text();
-        element.dataset.state = "ready";
-      } catch (error) {
-        element.dataset.state = "error";
-        const box = make("div", "advance-drawer__notice");
-        box.setAttribute("role", "alert");
-        const denied = error.status === 403 || error.status === 404;
-        box.append(make("p", "", denied ? "沒有查看原廠代墊／代轉的權限。" : "明細沒有載入成功。"));
-        const actions = make("p", "advance-drawer__actions");
-        if (!denied) {
-          const retry = make("button", "button ghost small", "再試一次");
-          retry.type = "button";
-          retry.addEventListener("click", () => load(url));
-          actions.append(retry);
-        }
-        const all = make("a", "", "改開追蹤頁");
-        all.href = state.card?.querySelector(".ops-card__head a")?.href || url.replace(/[?&]fragment=panel/, "");
-        actions.append(all);
-        box.append(actions);
-        body.replaceChildren(box);
-      } finally {
-        element.removeAttribute("aria-busy");
-      }
-    }
-
-    state.load = load;
+    const state = window.SideDrawer.create({
+      id: "advance-drawer",
+      className: "advance-drawer",
+      eyebrow: "目前未結・不跟期間切換",
+      title: "原廠代墊／代轉",
+      closeLabel: "關閉原廠代墊／代轉明細",
+      deniedText: "沒有查看原廠代墊／代轉的權限。",
+      openerSelector: "[data-advance-open]",
+      onClose: (drawerState) => { if (drawerState.dirty && drawerState.card) refreshCard(drawerState.card); },
+      findTrigger: (trigger) => document.querySelector(`[data-advance-open="${trigger?.dataset.advanceOpen}"]`),
+    });
+    const open = state.open;
     state.open = (trigger, url) => {
-      state.trigger = trigger;
       state.card = trigger.closest("[data-advance-ops-card]");
-      if (!state.opened) {
-        element.removeAttribute("inert");
-        element.classList.add("is-open");
-        scrim.hidden = false;
-        state.opened = true;
-      }
-      load(url);
-      title.focus({preventScroll: true});
+      open(trigger, url, {fullUrl: state.card?.querySelector(".ops-card__head a")?.href || url.replace(/[?&]fragment=panel/, "")});
     };
-    state.close = ({restoreFocus = true} = {}) => {
-      if (!state.opened) return;
-      state.opened = false;
-      element.classList.remove("is-open");
-      element.setAttribute("inert", "");
-      scrim.hidden = true;
-      if (state.dirty && state.card) refreshCard(state.card);
-      state.dirty = false;
-      if (restoreFocus) {
-        const target = state.trigger?.isConnected ? state.trigger
-          : document.querySelector(`[data-advance-open="${state.trigger?.dataset.advanceOpen}"]`);
-        target?.focus({preventScroll: true});
-      }
-    };
-    closeButton.addEventListener("click", () => state.close());
-    scrim.addEventListener("click", () => state.close());
     return state;
   }
 
@@ -703,12 +622,7 @@
       drawer.load(panelUrl(drawer.card, Object.fromEntries(target.searchParams)));
       return;
     }
-    // 用事件當下的路徑判斷：按下的按鈕若在處理時被換掉（例如「復原」），仍算在面板裡。
-    const path = event.composedPath ? event.composedPath() : [event.target];
-    if (drawer?.opened && !path.includes(drawer.element) && !path.some((node) => node?.tagName === "DIALOG")) {
-      // 點到面板外（桌機）：關閉，比照報表熱度格。
-      drawer.close({restoreFocus: false});
-    }
+    // 點到面板外關閉、Esc 關閉由共用元件處理（T-363）。
   });
 
   document.addEventListener("submit", (event) => {
@@ -718,12 +632,6 @@
     event.stopPropagation();
     drawer.load(panelUrl(drawer.card, Object.fromEntries(new FormData(filter))));
   }, true);
-
-  document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || !drawer?.opened) return;
-    if (document.querySelector("[data-advance-dialog][open]")) return; // 先關登記撥款的視窗
-    drawer.close();
-  });
 
   document.querySelectorAll("[data-advance-panel]").forEach(refreshBatch);
 })();

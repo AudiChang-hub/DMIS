@@ -193,10 +193,10 @@ class AgeBucketModelsTests(TestCase):
         groups = re.findall(r'<div class="ops-age-models__group[^"]*" id="ops-age-models-(\d)" data-ops-age-group="\d"( hidden)?>', html)
         self.assertEqual(groups, [("1", " hidden"), ("2", " hidden"), ("3", " hidden"), ("4", "")])
         self.assertIn('<span>已放 90 天以上：2 款 3 台</span><small>含表格沒列的 1 款</small>', html)
-        self.assertRegex(html, r'<a href="/data/inventory/\?model=\d+&amp;age_min=90&amp;sort=received_asc">T304 機種7 <b>1 台</b><small>表外</small></a>')
+        self.assertRegex(html, r'<a href="/data/inventory/\?model=\d+&amp;age_min=90&amp;sort=received_asc"[^>]*>T304 機種7 <b>1 台</b><small>表外</small></a>')
         self.assertIn('aria-describedby="ops-age-models-4"', html)
         self.assertRegex(html, r'<tr data-ops-age-row class="is-age-hit is-alert">\s*<th data-label="車型"><a [^>]*>T304 機種0</a>')
-        self.assertRegex(html, r'<a class="ops-age-hit is-alert" href="[^"]*age_min=90[^"]*" data-ops-age-group="4">已放 90 天以上 2 台</a>')
+        self.assertRegex(html, r'<a class="ops-age-hit is-alert" href="[^"]*age_min=90[^"]*"[^>]*data-ops-age-group="4">已放 90 天以上 2 台</a>')
         self.assertRegex(html, r'<a class="ops-age-hit" href="[^"]*age_max=59" data-ops-age-group="2" hidden>已放 30–59 天 3 台</a>')
 
     def test_cover_wording_marks_estimate(self):

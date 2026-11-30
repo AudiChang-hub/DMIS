@@ -234,9 +234,13 @@ class CockpitTests(TestCase):
         for url, count in zip(urls, expected):
             params = dict(parse_qsl(urlsplit(url).query))
             self.assertEqual(filter_order_analysis(SalesOrder.objects.all(), params).count(), count, url)
+        # T-363：電車（含輕型、微型）用 energy_group=electric 連到全部訂單，張數同樣要對得上。
         electric = operations_cockpit.build("month", today)["energy"]["rows"][1]
-        self.assertEqual(electric["registered_url"], "")   # 能源別篩選一次只能選一種，電車不給連結
-        self.assertEqual({stage["url"] for stage in electric["stages"]}, {""})
+        expected = [electric["registered"]] + [stage["count"] for stage in electric["stages"]]
+        urls = [electric["registered_url"]] + [stage["url"] for stage in electric["stages"]]
+        for url, count in zip(urls, expected):
+            params = dict(parse_qsl(urlsplit(url).query))
+            self.assertEqual(filter_order_analysis(SalesOrder.objects.all(), params).count(), count, url)
 
     def test_energy_section_renders_and_pending_follows_flow_permission(self):
         today = timezone.localdate()

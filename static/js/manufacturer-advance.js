@@ -137,6 +137,12 @@
     return {reimbursed: flag("reimbursed"), handed_over: flag("handed_over")};
   }
 
+  /** 伺服器上次確認的狀態（T-359）：勾選框的 label 由模板與 applyState 標 is-checked，使用者勾的當下不會變。 */
+  function confirmedStateOfRow(row) {
+    const flag = (name) => Boolean(row.querySelector(`[data-advance-toggle="${name}"]`)?.closest("[data-advance-check]")?.classList.contains("is-checked"));
+    return {reimbursed: flag("reimbursed"), handed_over: flag("handed_over")};
+  }
+
   function adjustTabCount(panel, key, delta) {
     if (!delta) return;
     const badge = panel?.querySelector(`[data-advance-tab="${key}"] [data-advance-tab-count]`);
@@ -148,6 +154,7 @@
   function applyState(state) {
     document.querySelectorAll(`[data-advance-item="${state.id}"]`).forEach((row) => {
       const before = stateOfRow(row);
+      const confirmed = confirmedStateOfRow(row);
       ["reimbursed", "handed_over"].forEach((flag) => {
         const box = row.querySelector(`[data-advance-toggle="${flag}"]`);
         if (!box) return;
@@ -163,7 +170,8 @@
       if (panel?.dataset.advanceView !== undefined) {
         applyCaseState(panel, row, before, state);
       } else if (panel) {
-        const deltas = tabDeltas(before, state);
+        // T-359：跟側邊明細一樣用伺服器上次確認的狀態比較；畫面上的勾選在使用者勾的當下已經變了。
+        const deltas = tabDeltas(confirmed, state);
         adjustTabCount(panel, "reimburse", deltas.reimburse);
         adjustTabCount(panel, "handover", deltas.handover);
         const tab = panel.dataset.tab;

@@ -234,7 +234,7 @@ class SyncTests(AdvanceTestBase):
         self.assertIn('data-advance-toggle="reimbursed"', row)
         self.assertRegex(row[:row.index("</tr>")], r'data-advance-toggle="reimbursed"[^>]* checked')
         card = self.client.get(list_url + "?fragment=card").content.decode()
-        self.assertIn("都撥了", card)
+        self.assertIn("原廠撥款 <b>1／1</b> 完成", card)  # T-358：「都撥了」改成「幾之幾完成」
 
     def test_tick_on_tracking_page_shows_on_order_page(self):
         order = self.make_order()

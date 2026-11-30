@@ -165,10 +165,10 @@
 .advance-ops .ops-card__head h2 { white-space: nowrap; }
 .advance-ops .ops-card__head small { margin-right: auto; }
 .advance-ops__scope { padding-left: var(--space-3); border-left: 1px solid var(--line); }
-/* T-356：一張卡依案件看。左邊未結總數與附註，右邊兩行進度（點了開側邊明細並套好篩選）。 */
+/* T-356：一張卡依案件看；T-358：拿掉右邊兩行進度，改成摘要下一行「幾之幾完成」，整張卡只有一個「看明細」靠右下。 */
 .advance-ops__case {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(15rem, 22rem); grid-template-areas: "summary steps" "go steps";
-  align-items: start; gap: var(--space-3) var(--stack-gap); padding: var(--inset-pad);
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "summary go";
+  align-items: end; gap: var(--space-3) var(--stack-gap); padding: var(--inset-pad);
   border: 1px solid var(--line-soft); border-radius: var(--radius-lg); background: var(--surface-soft);
 }
 .advance-ops__case.is-alert { box-shadow: inset 3px 0 0 var(--amber-strong); }
@@ -182,25 +182,10 @@
 .advance-ops__note { display: flex; flex-wrap: wrap; gap: var(--space-1) 0; color: var(--muted); font-size: var(--text-xs); line-height: 1.5; font-variant-numeric: tabular-nums; }
 .advance-ops__note span:empty { display: none; }
 .advance-ops__note span:has(+ span:not(:empty))::after { content: ""; display: inline-block; width: 1px; height: .9em; margin: 0 var(--space-3); background: var(--line-strong); vertical-align: -1px; }
-.advance-ops__steps { grid-area: steps; display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
-.advance-ops__step {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-3);
-  min-height: 44px; padding: var(--space-2) var(--space-3); box-sizing: border-box;
-  border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); color: var(--ink);
-  font-size: var(--text-sm); text-decoration: none;
-  transition: border-color var(--dur-2) var(--ease-out), background-color var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out);
-}
-.advance-ops__step > span:first-child { font-weight: 700; }
-.advance-ops__step b { font-variant-numeric: tabular-nums; }
-.advance-ops__chev { color: var(--forest); font-weight: 700; }
-a.advance-ops__step:hover { border-color: var(--line-strong); }
-a.advance-ops__step:hover .advance-ops__chev { transform: translateX(2px); }
-.advance-ops__chev { transition: transform var(--dur-2) var(--ease-out); }
-a.advance-ops__step:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
-a.advance-ops__step:active { transform: translateY(1px); }
-.advance-ops__step.is-clear { grid-template-columns: minmax(0, 1fr) auto; border-style: dashed; background: transparent; color: var(--ink-soft); }
-.advance-ops__clear { color: var(--green-ink); font-size: var(--text-sm); font-weight: 700; }
-.advance-ops__go { grid-area: go; justify-self: start; display: inline-flex; align-items: center; min-height: 44px; color: var(--forest); font-size: var(--text-sm); font-weight: 700; text-underline-offset: 3px; }
+.advance-ops__progress { color: var(--ink-soft); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.advance-ops__progress b { color: var(--ink); font-weight: 800; }
+.advance-ops__sep { margin-inline: var(--space-1); color: var(--muted); }
+.advance-ops__go { grid-area: go; justify-self: end; display: inline-flex; align-items: center; min-height: 44px; color: var(--forest); font-size: var(--text-sm); font-weight: 700; text-underline-offset: 3px; }
 .advance-ops__go:hover { text-decoration: underline; }
 .advance-ops__go:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; border-radius: var(--radius-xs); }
 .advance-ops__none { display: flex; align-items: center; gap: var(--space-2); }
@@ -307,7 +292,8 @@ a.advance-ops__step:active { transform: translateY(1px); }
   .advance-drawer__body { padding-inline: var(--space-4); }
   .advance-drawer-scrim { display: block; position: fixed; z-index: 55; inset: 0; background: color-mix(in srgb, var(--shadow-ink) 42%, transparent); animation: advance-fade var(--dur-2) var(--ease-out); }
   .advance-drawer-scrim[hidden] { display: none; }
-  .advance-ops__case { grid-template-columns: minmax(0, 1fr); grid-template-areas: "summary" "steps" "go"; }
+  .advance-ops__case { grid-template-columns: minmax(0, 1fr); grid-template-areas: "summary" "go"; row-gap: var(--space-1); }
+  .advance-ops__go { justify-self: start; }
 }
 
 @media (max-width: 700px) {
@@ -329,9 +315,8 @@ a.advance-ops__step:active { transform: translateY(1px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .advance-drawer, .advance-drawer.is-open, .advance-check, .advance-seg span, .advance-ops__step, .advance-ops__chev, .advance-row { transition: none; }
+  .advance-drawer, .advance-drawer.is-open, .advance-check, .advance-seg span, .advance-row { transition: none; }
   .advance-drawer-scrim, .advance-drawer__skeleton span { animation: none; }
-  a.advance-ops__step:active, a.advance-ops__step:hover .advance-ops__chev { transform: none; }
 }
 
 /* ── T-337 第二版：依活動自動掛上、預計適用、不適用、活動設定 ── */

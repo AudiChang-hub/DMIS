@@ -217,7 +217,8 @@ def case_counts(user, manufacturer=""):
 
 
 def case_summary(items, today=None):
-    """營運總表合併卡片（T-356）：未結筆數、金額、最久天數每筆只算一次；兩行進度與品牌／類型附註。"""
+    """營運總表合併卡片（T-356）：未結筆數、金額、最久天數每筆只算一次；品牌／類型附註。
+    T-358：進度改成「幾之幾完成」，分母是未結筆數，分子是這些未結案件裡已完成該步驟的筆數。"""
     today = today or timezone.localdate()
     brands = OrderedDict()
     cash = {"count": 0, "amount": ZERO}
@@ -248,6 +249,8 @@ def case_summary(items, today=None):
         "alert": oldest is not None and oldest > ALERT_DAYS,
         "reimburse_count": reimburse,
         "handover_count": handover,
+        "reimbursed_done": len(items) - reimburse,
+        "handed_over_done": len(items) - handover,
         "brands": sorted(brands.values(), key=lambda row: row["manufacturer"]),
         "cash": cash,
         "gift": gift,

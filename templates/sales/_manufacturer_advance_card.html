@@ -1,6 +1,7 @@
 {% load sales_format %}{% comment %}營運總表「原廠代墊／代轉」卡（T-334；T-356 改成依案件看）：一律是「目前未結」，不跟上方的統計期間切換。
 一筆＝一個案件，原廠已撥、已交給對象兩步都完成才算結案；標題列的筆數、金額、最久天數每筆只算一次。
-兩行進度與「看明細」從側邊滑出明細（已套好篩選）；沒有 JavaScript 時直接連到追蹤頁。
+T-358：進度只顯示「原廠撥款 X／N 完成・交給對象 Y／N 完成」（N＝未結筆數），不能點；整張卡只有「看明細」從側邊滑出明細，
+要分開看就在明細裡切篩選；沒有 JavaScript 時直接連到追蹤頁。
 總表目錄（側邊導覽）的區段順序有既有測試固定，這張卡先不列進目錄。{% endcomment %}
 {% with s=advance_summary c=advance_summary.cases %}
 <section class="ops-card advance-ops" id="ops-advance" data-advance-ops-card data-card-url="{{ list_url }}?fragment=card" data-panel-url="{{ list_url }}?fragment=panel" aria-labelledby="ops-advance-title">
@@ -20,17 +21,12 @@
         {% if c.gift_quantity %}<span class="advance-ops__gift">{% if c.amount %}＋{% endif %}贈品 {{ c.gift_quantity }} 件</span>{% endif %}
         {% if c.alert %}<em class="advance-ops__alert"><span class="ops-dot" aria-hidden="true"></span>最久 {{ c.oldest }} 天</em>{% endif %}
       </p>
+      <p class="advance-ops__progress">原廠撥款 <b>{{ c.reimbursed_done }}／{{ c.count }}</b> 完成<span class="advance-ops__sep">・</span>交給對象 <b>{{ c.handed_over_done }}／{{ c.count }}</b> 完成</p>
       <p class="advance-ops__note">
         <span>{% for row in c.brands %}{{ row.manufacturer|default:"未填原廠" }} {{ row.count }} 筆{% if not forloop.last %}、{% endif %}{% endfor %}</span>
         <span>{% if c.cash.count %}現金 {{ c.cash.count }} 筆 ${{ c.cash.amount|number_with_commas }}{% endif %}{% if c.cash.count and c.gift.count %}、{% endif %}{% if c.gift.count %}贈品 {{ c.gift.count }} 筆 {{ c.gift.quantity }} 件{% endif %}</span>
       </p>
     </div>
-    <ul class="advance-ops__steps" aria-label="未結的進度">
-      <li>{% if c.reimburse_count %}<a class="advance-ops__step" href="{{ list_url }}?tab=reimburse" data-advance-open="reimburse" aria-label="還沒撥款 {{ c.reimburse_count }} 筆，看明細"><span>還沒撥款</span><b>{{ c.reimburse_count }} 筆</b><span class="advance-ops__chev" aria-hidden="true">→</span></a>
-        {% else %}<span class="advance-ops__step is-clear"><span>還沒撥款</span><b class="advance-ops__clear">都撥了</b></span>{% endif %}</li>
-      <li>{% if c.handover_count %}<a class="advance-ops__step" href="{{ list_url }}?tab=handover" data-advance-open="handover" aria-label="還沒交付 {{ c.handover_count }} 筆，看明細"><span>還沒交付</span><b>{{ c.handover_count }} 筆</b><span class="advance-ops__chev" aria-hidden="true">→</span></a>
-        {% else %}<span class="advance-ops__step is-clear"><span>還沒交付</span><b class="advance-ops__clear">都交了</b></span>{% endif %}</li>
-    </ul>
     <a class="advance-ops__go" href="{{ list_url }}" data-advance-open="all">看明細 →</a>
   </div>
   {% endif %}

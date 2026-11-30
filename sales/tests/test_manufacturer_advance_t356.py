@@ -1,7 +1,7 @@
 """T-356：營運總表的原廠代墊／代轉改成依案件看。
 
 一筆＝一個案件，原廠已撥、已交給對象兩步都完成才算結案。營運總表一張卡片（未結筆數、金額、最久天數每筆只算一次，
-兩行進度「還沒撥款」「還沒交付」），側邊明細一份清單（篩選：全部／還沒撥款／還沒交付／最近完成）。
+T-358 起進度改成「幾之幾完成」，見 test_manufacturer_advance_t358.py），側邊明細一份清單（篩選：全部／還沒撥款／還沒交付／最近完成）。
 追蹤頁整頁不跟著改。測試資料一律明顯虛構。
 """
 import re
@@ -75,8 +75,8 @@ class OperationsCardTests(CaseTestBase):
         card = self.card()
         self.assertIn("未結 <b>3</b> 筆", card)
         self.assertIn("$2,000", card)
-        self.assertRegex(card, r'data-advance-open="reimburse"[^>]*><span>還沒撥款</span><b>2 筆</b>')
-        self.assertRegex(card, r'data-advance-open="handover"[^>]*><span>還沒交付</span><b>2 筆</b>')
+        self.assertIn("原廠撥款 <b>1／3</b> 完成", card)  # T-358：兩顆按鈕改成「幾之幾完成」
+        self.assertIn("交給對象 <b>1／3</b> 完成", card)
         self.assertIn("SUZUKI 2 筆、SYM 1 筆", card)
         self.assertIn("現金 2 筆 $2,000、贈品 1 筆 3 件", card)
         # 整張卡只留一個「看明細」，右上「追蹤頁 →」保留；不再有兩張卡片。
@@ -100,13 +100,6 @@ class OperationsCardTests(CaseTestBase):
         self.assertEqual((cases["oldest"], cases["alert"]), (3, False))
         self.assertNotIn("advance-ops__alert", self.card())
         self.assertNotIn("最久 3 天", self.card())
-
-    def test_clear_step_shows_done_text_instead_of_link(self):
-        self.tick(self.add(self.make_order()), "reimbursed")
-        card = self.card()
-        self.assertIn("都撥了", card)
-        self.assertNotIn('data-advance-open="reimburse"', card)
-        self.assertIn('data-advance-open="handover"', card)
 
 
 class DrawerListTests(CaseTestBase):

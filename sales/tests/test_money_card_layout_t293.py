@@ -272,8 +272,10 @@ class MoneyCardLayoutTests(MoneyCardScenario):
         self.assertRegex(html, r'<th scope="row">現金未結清</th>\s*<td>.*?>3 張</a></td>\s*<td>\$244,550</td>')
         self.assertRegex(html, r'<th scope="row">分期待撥款</th>\s*<td>.*?>2 張</a></td>\s*<td>\$342,610<small')
         self.assertRegex(html, r'<th scope="row">平台待撥款</th>\s*<td>.*?>2 張</a></td>\s*<td>約 \$133,627<small')
-        self.assertRegex(html, r'對帳頁的分期撥款待入帳 <a [^>]*>2 張</a> · \$260,460')
-        self.assertRegex(html, r'對帳頁的平台撥款待入帳 <a [^>]*>2 張</a> · 約 \$131,277')
+        self.assertRegex(html, r'對帳頁的分期撥款待入帳 <a [^>]*>2 張</a>'
+                               r'<span class="ops-page-link__mark" aria-hidden="true">整頁 ↗</span> · \$260,460')
+        self.assertRegex(html, r'對帳頁的平台撥款待入帳 <a [^>]*>2 張</a>'
+                               r'<span class="ops-page-link__mark" aria-hidden="true">整頁 ↗</span> · 約 \$131,277')
 
     def test_dealer_credit_note_has_no_tag(self):
         _money, _cockpit, html = self.section()

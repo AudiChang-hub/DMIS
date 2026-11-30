@@ -56,7 +56,7 @@ class OutstandingByPaymentTests(MoneyCardScenario):
         self.assertNotIn("已含在上面三格", response.content.decode())
         self.assertEqual(re.findall(r'<th scope="row">([^<]+)</th>', html),
                          ["現金未結清", "刷卡未結清", "分期待撥款", "平台待撥款"])
-        self.assertRegex(html, r'<th scope="row">現金未結清</th>\s*<td><a [^>]*href="[^"]*risk=outstanding&amp;pay=cash">'
+        self.assertRegex(html, r'<th scope="row">現金未結清</th>\s*<td><a [^>]*href="[^"]*risk=outstanding&amp;pay=cash"[^>]*>'
                                r'3 張</a></td>\s*<td>\$244,550</td>')
         self.assertRegex(html, r'<th scope="row">刷卡未結清</th>\s*<td><span class="ops-money__nil" aria-hidden="true">—'
                                r'</span><span class="ops-visually-hidden">0 張</span></td>\s*<td><span class="ops-money__nil" '
@@ -66,8 +66,10 @@ class OutstandingByPaymentTests(MoneyCardScenario):
         self.assertIn('<td>約 $133,627<small class="ops-money__parts" data-payment-parts><span>撥款 約 $131,277</span>'
                       '<span>＋客人 $2,350</span></small></td>', html)
         # 對帳頁的撥款待入帳留在分期、平台列下面，連結照舊。
-        self.assertRegex(html, r'對帳頁的分期撥款待入帳 <a [^>]*channel=installment">2 張</a> · \$260,460')
-        self.assertRegex(html, r'對帳頁的平台撥款待入帳 <a [^>]*channel=platform">2 張</a> · 約 \$131,277')
+        self.assertRegex(html, r'對帳頁的分期撥款待入帳 <a [^>]*channel=installment">2 張</a>'
+                               r'<span class="ops-page-link__mark" aria-hidden="true">整頁 ↗</span> · \$260,460')
+        self.assertRegex(html, r'對帳頁的平台撥款待入帳 <a [^>]*channel=platform">2 張</a>'
+                               r'<span class="ops-page-link__mark" aria-hidden="true">整頁 ↗</span> · 約 \$131,277')
         formula = response.content.decode()
         self.assertIn('<p class="ops-facts__formula" data-payment-terms="installment"><b>分期待撥款</b>'
                       '<span>＝未交車・尾款待收 1 張 $270,310</span><span>＋已交車待撥款 1 張 $72,300</span></p>', formula)

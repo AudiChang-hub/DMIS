@@ -2208,7 +2208,7 @@ html[data-theme="night-blue"] .ops {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
-.ops-legend__link { display: inline-flex; align-items: center; gap: inherit; text-decoration: none; }
+.ops-legend__link { text-decoration: none; }
 .ops-legend__link b { text-decoration: underline; text-decoration-color: var(--line); text-decoration-thickness: 2px; text-underline-offset: 3px; }
 .ops-legend__link:hover b { text-decoration-color: currentColor; }
 

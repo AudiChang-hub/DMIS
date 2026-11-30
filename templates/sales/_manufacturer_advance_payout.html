@@ -1,0 +1,39 @@
+{% comment %}多選後「登記原廠撥款」的底部列與視窗（T-334）：追蹤頁「等原廠撥款」與營運總表側邊明細「還沒撥款」（T-356）共用。
+需要 scope（同一頁兩處時 id 不重複）與 today。{% endcomment %}
+  <div class="advance-batch" data-advance-batch hidden>
+    <p class="advance-batch__sum"><span>已選 <strong data-advance-batch-count>0</strong> 筆</span><span>合計 <strong data-advance-batch-total>$0</strong></span><small data-advance-batch-gifts hidden></small></p>
+    <p class="advance-batch__warn" data-advance-batch-warn hidden></p>
+    <div class="advance-batch__actions">
+      <button type="button" class="button ghost small" data-advance-batch-clear>清除</button>
+      <button type="button" class="button primary small" data-advance-batch-open>登記原廠撥款</button>
+    </div>
+  </div>
+  <dialog class="advance-dialog" data-advance-dialog aria-labelledby="advance-dialog-title-{{ scope }}">
+    <form class="advance-dialog__form" data-advance-payout-form novalidate>
+      <header class="advance-dialog__head">
+        <h2 id="advance-dialog-title-{{ scope }}">登記原廠撥款</h2>
+        <p data-advance-dialog-scope></p>
+      </header>
+      <div class="advance-dialog__fields">
+        <div class="field">
+          <label for="advance-paid-on-{{ scope }}">撥款日</label>
+          <input id="advance-paid-on-{{ scope }}" type="date" name="paid_on" value="{{ today|date:'Y-m-d' }}" required>
+        </div>
+        <div class="field">
+          <label for="advance-paid-amount-{{ scope }}">實撥金額</label>
+          <div class="advance-money"><span aria-hidden="true">$</span><input id="advance-paid-amount-{{ scope }}" type="number" name="amount" inputmode="numeric" min="0" step="1" required data-advance-paid-amount></div>
+        </div>
+      </div>
+      <dl class="advance-dialog__figures" aria-live="polite">
+        <div><dt>勾選合計</dt><dd data-advance-payout-selected>$0</dd></div>
+        <div><dt>實撥</dt><dd data-advance-payout-actual>—</dd></div>
+        <div><dt>差額</dt><dd data-advance-payout-diff>—</dd></div>
+      </dl>
+      <p class="advance-dialog__note">差額只顯示，不算進任何收支。經手人記成目前登入的你。</p>
+      <p class="advance-dialog__error field-error" data-advance-dialog-error role="alert" hidden></p>
+      <div class="form-actions advance-dialog__actions">
+        <button type="button" class="button ghost" data-advance-dialog-cancel>取消</button>
+        <button type="submit" class="button primary" data-advance-dialog-submit>確認登記</button>
+      </div>
+    </form>
+  </dialog>

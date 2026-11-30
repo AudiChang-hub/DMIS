@@ -6,6 +6,7 @@
 - 等待天數：「等原廠撥款」從實際領牌日起算，還沒領牌從建立日起算；「等交給對象」從建立日起算。超過 7 天提醒。
 """
 from collections import OrderedDict
+from datetime import timedelta
 from decimal import Decimal
 
 from django import forms
@@ -137,8 +138,119 @@ def summary(user, today=None):
             "oldest": handover_oldest,
             "alert": handover_oldest is not None and handover_oldest > ALERT_DAYS,
         },
+        "cases": case_summary(items, today),
         "alert_days": ALERT_DAYS,
         "empty": not items,
+    }
+
+
+# ── 營運總表：依案件看（T-356）──────────────────────────────────────
+# 一筆＝一個案件，兩步（原廠已撥、已交給對象）都完成才算結案；卡片與側邊明細每筆只算一次。
+
+RECENT_DAYS = 30
+CASE_VIEWS = OrderedDict((("all", "全部"), ("reimburse", "還沒撥款"), ("handover", "還沒交付"), ("recent", "最近完成")))
+# 舊的 ?tab= 參數（2.45 以前營運總表兩張卡片、兩個頁籤）對應到篩選。
+LEGACY_TAB_VIEWS = {"reimburse": "reimburse", "handover": "handover"}
+
+
+def open_cases(queryset):
+    return queryset.filter(Q(reimbursed_at__isnull=True) | Q(handed_over_at__isnull=True))
+
+
+def recent_cases(queryset, now=None):
+    cutoff = (now or timezone.now()) - timedelta(days=RECENT_DAYS)
+    # 兩步都完成，且後完成的那一步在 30 天內（兩個時間都有值，任一在 30 天內＝後完成的在 30 天內）。
+    return queryset.filter(reimbursed_at__isnull=False, handed_over_at__isnull=False).filter(
+        Q(reimbursed_at__gte=cutoff) | Q(handed_over_at__gte=cutoff))
+
+
+def _case_queryset(queryset, view):
+    if view == "reimburse":
+        return queryset.filter(reimbursed_at__isnull=True)
+    if view == "handover":
+        return queryset.filter(handed_over_at__isnull=True)
+    if view == "recent":
+        return recent_cases(queryset)
+    return open_cases(queryset)
+
+
+def completed_flag(item):
+    """兩步都完成時，後完成的那一步（「已完成」顯示它的日期、經手人，「復原」取消它）。"""
+    if not (item.reimbursed and item.handed_over):
+        return ""
+    return "handed_over" if item.handed_over_at >= item.reimbursed_at else "reimbursed"
+
+
+def case_waiting_days(item, today=None):
+    """一個案件等了幾天：還沒完成的步驟裡等最久的那一步（各步驟起算日同 waiting_days）。"""
+    days = [waiting_days(item, tab, today) for tab, done in (("reimburse", item.reimbursed), ("handover", item.handed_over))
+            if not done]
+    return max(days) if days else 0
+
+
+def case_rows(user, view, manufacturer="", today=None):
+    today = today or timezone.localdate()
+    queryset = _case_queryset(visible_items(user), view).select_related("order__allocated_vehicle")
+    if manufacturer:
+        queryset = queryset.filter(manufacturer=manufacturer)
+    rows = []
+    for item in queryset:
+        item.waiting_days = case_waiting_days(item, today)
+        item.is_overdue = not item.settled and item.waiting_days > ALERT_DAYS
+        item.recipient_text = recipient_label(item)
+        item.completed_flag = completed_flag(item)
+        item.completed_label = flag_label(item, item.completed_flag) if item.completed_flag else ""
+        rows.append(item)
+    if view == "recent":
+        # 最近完成：剛完成的在最上面。
+        rows.sort(key=lambda item: (-max(item.reimbursed_at, item.handed_over_at).timestamp(), item.order.number, item.pk))
+    else:
+        rows.sort(key=lambda item: (-item.waiting_days, item.order.number, item.pk))
+    return rows
+
+
+def case_counts(user, manufacturer=""):
+    queryset = visible_items(user)
+    if manufacturer:
+        queryset = queryset.filter(manufacturer=manufacturer)
+    return {view: _case_queryset(queryset, view).count() for view in CASE_VIEWS}
+
+
+def case_summary(items, today=None):
+    """營運總表合併卡片（T-356）：未結筆數、金額、最久天數每筆只算一次；兩行進度與品牌／類型附註。"""
+    today = today or timezone.localdate()
+    brands = OrderedDict()
+    cash = {"count": 0, "amount": ZERO}
+    gift = {"count": 0, "quantity": 0}
+    oldest = None
+    reimburse = handover = 0
+    for item in items:
+        brand = brands.setdefault(item.manufacturer, {"manufacturer": item.manufacturer, "count": 0, "amount": ZERO,
+                                                      "gift_quantity": 0})
+        brand["count"] += 1
+        if item.is_cash:
+            brand["amount"] += item.amount
+            cash["count"] += 1
+            cash["amount"] += item.amount
+        else:
+            brand["gift_quantity"] += item.gift_quantity
+            gift["count"] += 1
+            gift["quantity"] += item.gift_quantity
+        reimburse += 0 if item.reimbursed else 1
+        handover += 0 if item.handed_over else 1
+        days = case_waiting_days(item, today)
+        oldest = days if oldest is None else max(oldest, days)
+    return {
+        "count": len(items),
+        "amount": cash["amount"],
+        "gift_quantity": gift["quantity"],
+        "oldest": oldest,
+        "alert": oldest is not None and oldest > ALERT_DAYS,
+        "reimburse_count": reimburse,
+        "handover_count": handover,
+        "brands": sorted(brands.values(), key=lambda row: row["manufacturer"]),
+        "cash": cash,
+        "gift": gift,
     }
 
 
@@ -190,6 +302,9 @@ def item_state(item):
         "handed_over_label": flag_label(item, "handed_over"),
         "settled": item.settled,
         "voided": item.voided_at is not None,
+        # T-356 側邊明細：兩步都完成時，「已完成」顯示後完成那一步的日期與經手人，「復原」取消那一步。
+        "completed_flag": completed_flag(item),
+        "completed_label": flag_label(item, completed_flag(item)) if completed_flag(item) else "",
     }
 
 

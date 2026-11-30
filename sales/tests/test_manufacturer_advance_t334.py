@@ -351,7 +351,7 @@ class WaitingDaysTests(AdvanceTestBase):
         self.assertEqual((summary["reimburse"]["oldest"], summary["reimburse"]["alert"]), (8, True))
         self.assertEqual((summary["handover"]["oldest"], summary["handover"]["alert"]), (8, True))
         card = self.client.get(reverse("manufacturer_advance_list") + "?fragment=card").content.decode()
-        self.assertEqual(card.count("最久 8 天"), 4)  # 兩半各一次，加上兩半的朗讀文字
+        self.assertEqual(card.count("最久 8 天"), 1)  # T-356 合成一張卡：標題列每筆只算一次（原本兩半各一次加朗讀文字共 4 次）
 
 
 class OperationsCardTests(AdvanceTestBase):

@@ -2,7 +2,8 @@
    - 勾「原廠已撥」「已交給對象」就存，存好列上出現「復原」；送出時帶畫面上看到的狀態，別處剛改過就退回並換成最新狀態。
    - 同一頁有好幾處顯示同一筆（例如側邊明細與卡片）時，依伺服器回傳的狀態一起更新；側邊明細關掉後卡片重新取數字。
    - 追蹤頁「原廠已撥」：多選幾列 → 登記原廠撥款 → 填撥款日、實撥金額，顯示勾選合計／實撥／差額（差額只顯示）→ 一次標成已撥。
-   - 營運總表卡片：點兩半任一邊從右側滑出明細（手機從底部），內容同追蹤頁；頁籤與「套用」在面板內換內容，不換頁。 */
+   - 營運總表卡片（T-356 依案件看）：點兩行進度或「看明細」從右側滑出明細（手機從底部），已套好篩選；
+     篩選與「套用」在面板內換內容，不換頁。勾完不移走，兩步都完成就在原位標「已完成」，可以復原。 */
 (() => {
   "use strict";
 
@@ -54,12 +55,21 @@
     return {reimburse: delta("reimbursed"), handover: delta("handed_over")};
   }
 
+  /** 側邊明細（T-356）一筆從 before 變成 after 時，四個篩選的筆數各要加減多少：
+      全部＝兩步還沒都完成、還沒撥款／還沒交付＝那一步還沒勾、最近完成＝兩步都完成。 */
+  function viewDeltas(before, after) {
+    const settled = (state) => Boolean(state.reimbursed && state.handed_over);
+    const tabs = tabDeltas(before, after);
+    const done = settled(before) === settled(after) ? 0 : settled(after) ? 1 : -1;
+    return {all: done ? -done : 0, reimburse: tabs.reimburse, handover: tabs.handover, recent: done};
+  }
+
   /** 天數提醒（與伺服器同一條）：超過 7 天才標。 */
   function isOverdue(days, limit = 7) {
     return Number(days) > limit;
   }
 
-  const api = {selectionSummary, defaultPayoutAmount, payoutFigures, tabDeltas, isOverdue, money, signedMoney, parseAmount};
+  const api = {selectionSummary, defaultPayoutAmount, payoutFigures, tabDeltas, viewDeltas, isOverdue, money, signedMoney, parseAmount};
   if (typeof module !== "undefined" && module.exports) {
     module.exports = api;
     return;
@@ -150,7 +160,9 @@
       const voidButton = row.querySelector("[data-advance-void]");
       if (voidButton) voidButton.hidden = Boolean(state.reimbursed || state.handed_over);
       const panel = row.closest("[data-advance-panel]");
-      if (panel) {
+      if (panel?.dataset.advanceView !== undefined) {
+        applyCaseState(panel, row, before, state);
+      } else if (panel) {
         const deltas = tabDeltas(before, state);
         adjustTabCount(panel, "reimburse", deltas.reimburse);
         adjustTabCount(panel, "handover", deltas.handover);
@@ -166,6 +178,35 @@
       }
     });
     if (drawer) drawer.dirty = true;
+  }
+
+  /** 側邊明細（T-356）：列不移走；兩步都完成在原位標「已完成」，篩選上的筆數跟著加減。 */
+  function applyCaseState(panel, row, before, state) {
+    // 用伺服器上次確認的狀態比較：使用者勾的當下勾選框已經變了，不能拿畫面上的勾選當「之前」。
+    const known = row.dataset.advanceState;
+    const prior = known ? {reimbursed: known[0] === "1", handed_over: known[1] === "1"} : before;
+    row.dataset.advanceState = `${state.reimbursed ? 1 : 0}${state.handed_over ? 1 : 0}`;
+    const deltas = viewDeltas(prior, state);
+    Object.entries(deltas).forEach(([key, delta]) => {
+      if (!delta) return;
+      const badge = panel.querySelector(`[data-advance-view-count="${key}"]`);
+      if (badge) badge.textContent = String(Math.max((Number.parseInt(badge.textContent, 10) || 0) + delta, 0));
+    });
+    const done = row.querySelector("[data-advance-done]");
+    if (done) {
+      done.hidden = !state.settled;
+      const label = done.querySelector("[data-advance-done-label]");
+      if (label) label.textContent = state.completed_label || "";
+      const reopen = done.querySelector("[data-advance-reopen]");
+      if (reopen && state.completed_flag) reopen.dataset.advanceReopen = state.completed_flag;
+    }
+    row.classList.toggle("is-done", Boolean(state.voided));
+    const pick = row.querySelector("[data-advance-pick]");
+    if (pick) {
+      pick.disabled = Boolean(state.reimbursed || state.voided);
+      if (pick.disabled) pick.checked = false;
+    }
+    refreshBatch(panel);
   }
 
   // ── 勾選 ────────────────────────────────────────────────────────────
@@ -187,7 +228,10 @@
       return;
     }
     (payload.items || []).forEach(applyState);
-    if (undo) {
+    if (value && payload.items?.[0]?.settled && box.closest("[data-advance-item]")?.querySelector("[data-advance-done]")) {
+      // 側邊明細（T-356）：兩步都完成時「已完成」那一行已有日期、經手人與「復原」，不再重複一個。
+      if (status) status.hidden = true;
+    } else if (undo) {
       showStatus(status, `已復原「${label}」`);
     } else if (payload.changed) {
       showStatus(status, payload.message, {undo: () => {
@@ -202,6 +246,15 @@
   document.addEventListener("change", (event) => {
     const box = event.target.closest?.("[data-advance-toggle]");
     if (box && !box.disabled) toggle(box);
+  });
+
+  // 側邊明細「已完成」的「復原」（T-356）：取消後完成的那一步，改回未結，列留在原位。
+  document.addEventListener("click", (event) => {
+    const reopen = event.target.closest?.("[data-advance-reopen]");
+    if (!reopen) return;
+    const box = reopen.closest("[data-advance-item]")?.querySelector(`[data-advance-toggle="${reopen.dataset.advanceReopen}"]`);
+    if (!box || box.disabled) return;
+    toggle(box, {value: false, undo: true});
   });
 
   // ── 訂單頁：新增、刪除 ─────────────────────────────────────────────
@@ -623,7 +676,15 @@
       if (!card) return;
       event.preventDefault();
       drawer = drawer || createDrawer();
-      drawer.open(opener, panelUrl(card, {tab: opener.dataset.advanceOpen}));
+      drawer.open(opener, panelUrl(card, {view: opener.dataset.advanceOpen}));
+      return;
+    }
+    // 側邊明細的篩選（T-356）：全部／還沒撥款／還沒交付／最近完成，保留目前的原廠篩選。
+    const view = event.target.closest?.("[data-advance-view-pick]");
+    if (view && drawer?.opened && drawer.element.contains(view) && drawer.card) {
+      event.preventDefault();
+      const panel = view.closest("[data-advance-panel]");
+      drawer.load(panelUrl(drawer.card, {view: view.dataset.advanceViewPick, manufacturer: panel?.dataset.advanceManufacturerFilter || ""}));
       return;
     }
     // 面板裡的頁籤與「清除」：在側邊明細裡換內容，不換頁。

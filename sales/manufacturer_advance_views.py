@@ -104,6 +104,43 @@ def panel_context(request, *, in_drawer=False):
     }
 
 
+def _view(request):
+    """側邊明細的篩選（T-356）：?view=；舊的 ?tab=reimburse／handover 對應到「還沒撥款」「還沒交付」。"""
+    view = request.GET.get("view", "")
+    if view in advances.CASE_VIEWS:
+        return view
+    return advances.LEGACY_TAB_VIEWS.get(request.GET.get("tab", ""), "all")
+
+
+def drawer_context(request):
+    """營運總表側邊明細（T-356）：依案件看，每筆只出現一次；追蹤頁整頁不走這裡。"""
+    view = _view(request)
+    manufacturer = request.GET.get("manufacturer", "").strip()
+    visible = advances.visible_items(request.user)
+    options = advances.manufacturers_in(advances.open_cases(visible) | advances.recent_cases(visible))
+    if manufacturer and manufacturer not in options:
+        options.append(manufacturer)
+    counts = advances.case_counts(request.user, manufacturer)
+    base = reverse("manufacturer_advance_list")
+    views = []
+    for key, label in advances.CASE_VIEWS.items():
+        views.append({"key": key, "label": label, "count": counts[key], "active": key == view})
+    # 「查看全部」到追蹤頁：追蹤頁只有兩個頁籤，還沒交付對到等交給對象，其他對到等原廠撥款。
+    page_tab = "handover" if view == "handover" else "reimburse"
+    page_query = urlencode({"tab": page_tab, **({"manufacturer": manufacturer} if manufacturer else {})})
+    return {
+        "view": view, "view_label": advances.CASE_VIEWS[view], "views": views,
+        "manufacturer": manufacturer, "manufacturer_options": options,
+        "rows": advances.case_rows(request.user, view, manufacturer),
+        "alert_days": advances.ALERT_DAYS, "recent_days": advances.RECENT_DAYS,
+        "advance_editable": can_edit_finance(request.user),
+        "in_drawer": True,
+        "list_url": base,
+        "page_url": f"{base}?{page_query}",
+        "today": timezone.localdate(),
+    }
+
+
 @login_required
 @require_GET
 def manufacturer_advance_list(request):
@@ -112,7 +149,7 @@ def manufacturer_advance_list(request):
         return render(request, "sales/_manufacturer_advance_card.html",
                       {"advance_summary": advances.summary(request.user), "list_url": reverse("manufacturer_advance_list")})
     if fragment == "panel":
-        return render(request, "sales/_manufacturer_advance_panel.html", panel_context(request, in_drawer=True))
+        return render(request, "sales/_manufacturer_advance_drawer.html", drawer_context(request))
     return render(request, "sales/manufacturer_advance_list.html", panel_context(request))
 
 

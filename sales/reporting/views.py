@@ -685,7 +685,8 @@ def export(request, pk, index):
         include_count = card['metric'] != 'count'  # T-192：指標已是訂單台數時不再重複補一欄
         writer.writerow([result["dimension_label"], result["series_label"], result["metric_label"], *(['訂單台數'] if include_count else [])])
         for row in result["rows"]:
-            for segment in row["segments"]:
+            # T-367：圖上沒畫的系列（不在前 N 名）也逐一匯出，加總等於全部。
+            for segment in [*row["segments"], *row.get("hidden_segments", [])]:
                 writer.writerow([csv_safe(row["label"]), csv_safe(segment["label"]), segment["display"] if formatted else segment["value"], *([segment['count']] if include_count else [])])
     else:
         include_count = card['metric'] != 'count'  # T-192：指標已是訂單台數時不再重複補一欄
@@ -695,5 +696,5 @@ def export(request, pk, index):
     if include_notes and result["truncated"]:
         writer.writerow(["提醒", f"僅匯出前 {len(result['rows'])} 群，非全部群組"])
     if include_notes and result["series_truncated"]:
-        writer.writerow(["細分系列", "其餘合併為其他" if card.get("series_other") else "未顯示系列未匯出；完整彙總仍包含"])
+        writer.writerow(["細分系列", "其餘合併為其他" if card.get("series_other") else f"圖上只畫前 {card.get('series_limit', 200)} 個，匯出含全部系列"])
     return response

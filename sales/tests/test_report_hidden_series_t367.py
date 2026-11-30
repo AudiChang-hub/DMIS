@@ -1,6 +1,6 @@
 """T-367：堆疊長條只畫前 N 個系列；每根長條另帶「未顯示」的系列與台數，給浮動框逐一列出。
 
-長條配色、圖例、前 N 名規則與 CSV 匯出內容都不變（未顯示的系列照舊不匯出）。
+長條配色、圖例、前 N 名規則都不變；匯出改為完整（圖上沒畫的系列也逐一匯出），黃色提示拿掉「未匯出」。
 """
 import csv
 import io
@@ -70,15 +70,36 @@ class ReportHiddenSeriesTests(TestCase):
         self.assertEqual(november["hidden_segments"], [])
         self.assertEqual(november["segments"][-1]["label"], "其他系列（合併）")
 
-    def test_page_carries_hidden_series_but_export_and_legend_unchanged(self):
+    def report(self):
         config = {**self.config, "cards": [self.card()]}
-        report = ReportDefinition.objects.create(draft=config, published=config, version=1)
+        return ReportDefinition.objects.create(draft=config, published=config, version=1)
+
+    def test_page_carries_hidden_series_but_legend_unchanged(self):
+        report = self.report()
         self.client.force_login(self.admin)
         page = self.client.get(reverse("report_display", args=[report.pk])).content.decode()
         self.assertIn('data-stack-hidden data-hidden-label="QD104" data-hidden-value="2" data-hidden-display="2"', page)
         legend = page.split('class="report-series-legend"', 1)[1].split("</div>", 1)[0]
         self.assertNotIn("QC103", legend)
         self.assertNotIn("QD104", legend)
-        response = self.client.get(reverse("report_export", args=[report.pk, 0]))
-        rows = list(csv.reader(io.StringIO(response.content.decode("utf-8-sig"))))
-        self.assertFalse(any("QC103" in cell or "QD104" in cell for row in rows for cell in row))
+        notice = page.split('依系列排序顯示前 2 個', 1)[1].split("</p>", 1)[0]
+        self.assertNotIn("未匯出", notice)
+        self.assertIn("匯出也是完整資料", notice)
+
+    def test_export_includes_every_series_and_sums_to_total(self):
+        report = self.report()
+        self.client.force_login(self.admin)
+        for query in ({}, {"format": "csv"}):
+            response = self.client.get(reverse("report_export", args=[report.pk, 0]), query)
+            rows = list(csv.reader(io.StringIO(response.content.decode("utf-8-sig"))))
+            data = [row for row in rows if len(row) == 3 and row[0] in ("2026/10", "2026/11")]
+            self.assertEqual(sorted((row[0], row[1], row[2]) for row in data if row[0] == "2026/11"),
+                             [("2026/11", "QA101", "2"), ("2026/11", "QB102", "1"), ("2026/11", "QC103", "1"), ("2026/11", "QD104", "2")])
+            self.assertEqual(sum(int(row[2]) for row in data), sum(sum(counts.values()) for counts in PLAN.values()))
+            notes = [row for row in rows if row and row[0] == "細分系列"]
+            if "format" in query:
+                self.assertEqual(notes, [])
+            else:
+                self.assertEqual(len(notes), 1)
+                self.assertNotIn("未匯出", notes[0][1])
+                self.assertIn("匯出含全部", notes[0][1])

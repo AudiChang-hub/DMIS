@@ -1,12 +1,16 @@
 """營運指標、查單與舊匯出共用的明細條件。"""
 from django.core.exceptions import SuspiciousOperation
 from django.db.models import Case, DateField, F, Q, When
+from django.db.models.functions import Coalesce, TruncDate
+from django.utils import timezone
 from django.utils.dateparse import parse_date
+from datetime import timedelta
 
 from sales.models import SalesOrder, VehicleModel, registration_confirmed_q
 from .sales_metrics import CANCELLED_STATUSES, PAYMENT_CATEGORIES, filter_payment_risk, payment_category_q
 
-FILTER_KEYS = ("risk", "date_basis", "date_from", "date_to", "energy_type", "payment_status", "registered", "business_only", "include_cancelled", "attention", "drafts", "pay", "txn", "src")
+FILTER_KEYS = ("risk", "date_basis", "date_from", "date_to", "energy_type", "payment_status", "registered", "business_only", "include_cancelled", "attention", "drafts", "pay", "txn", "src",
+               "source_type", "energy_group", "pay_type", "vehicle_model", "aging", "profit")
 
 # 營運總表下鑽用的交易類型範圍（T-320）：代交車、中獎車不計業績，主數字只算其他交易類型（performance），
 # 副標各自連到這兩類；張數要和卡片相同。網址參數 txn，沒帶時不影響。
@@ -59,6 +63,56 @@ def fee_variance_orders(rows):
         .exclude(status__in=CANCELLED_STATUSES)
         .exclude(registration_fee_variance_confirmed_calculated_total=F("registration_calculated_total"),
                  registration_fee_variance_confirmed_actual_total=F("plate_insurance_fee")))
+
+
+# T-363 營運總表側邊明細補的條件（全部訂單同樣吃，「開完整頁」才帶得過去）：
+# 結構變化三個維度（通路、能源、付款）、車型貢獻（車型名稱＋期間）、帳齡區間（交車日起）、淨利待補。
+SOURCE_TYPES = {"store": "本店", "dealer": "車行", "platform": "網路平台"}
+ENERGY_GROUPS = {"gas": "油車", "electric": "電動（含輕型、微型）"}
+PAY_TYPES = {"cash": "現金／刷卡", "installment": "分期"}
+PROFIT_FILTERS = {"pending": "淨利待補成本或核對"}
+
+
+def parse_aging(value):
+    """帳齡區間 aging=低-高（含），高可省略＝以上；例：0-7、8-30、31-。格式不對回 None。"""
+    low, sep, high = str(value or "").partition("-")
+    if not sep or not low.isdigit() or (high and not high.isdigit()):
+        return None
+    low, high = int(low), int(high) if high else None
+    return None if high is not None and high < low else (low, high)
+
+
+def aging_label(value):
+    bounds = parse_aging(value)
+    if bounds is None:
+        return ""
+    from .operations_cockpit import RECEIVABLE_AGE_BUCKETS
+    for low, high, label in RECEIVABLE_AGE_BUCKETS:
+        if (low, high) == bounds:
+            return label
+    low, high = bounds
+    return f"{low} 天以上" if high is None else f"{low}–{high} 天"
+
+
+def filter_delivered_age(rows, value, today=None):
+    """交車日（沒有交車日用領牌完成日）起算的天數落在區間內；和營運總表「交車後未結清・帳齡」同口徑。"""
+    bounds = parse_aging(value)
+    if bounds is None:
+        return rows
+    today = today or timezone.localdate()
+    low, high = bounds
+    rows = rows.alias(delivered_on=TruncDate(Coalesce("delivered_at", "registration_completed_at")))
+    rows = rows.filter(delivered_on__lte=today - timedelta(days=low))
+    if high is not None:
+        rows = rows.filter(delivered_on__gte=today - timedelta(days=high))
+    return rows
+
+
+def profit_pending_orders(rows):
+    """淨利待補：成本或核對沒補齊、不計入淨利合計的單（同 summarize_sales 的 profit_ready 反面）。"""
+    pending = [order.pk for order in rows.select_related("operations", "legacy_snapshot")
+               if not (getattr(order, "operations", None) and order.operations.profit_is_ready)]
+    return rows.filter(pk__in=pending)
 
 
 def filter_order_analysis(rows, params, *, business_default=False):
@@ -123,6 +177,22 @@ def filter_order_analysis(rows, params, *, business_default=False):
         raise SuspiciousOperation("開始日期不能晚於結束日期。")
     if (business_default or params.get("business_only") == "1") and params.get("include_cancelled") != "1" and params.get("risk") != "refund":
         rows = rows.exclude(status__in=CANCELLED_STATUSES)
+    if params.get("source_type") in SOURCE_TYPES:
+        rows = rows.filter(source_type=params["source_type"])
+    if params.get("energy_group") == "gas":
+        rows = rows.filter(vehicle_model__energy_type=VehicleModel.EnergyType.GAS)
+    elif params.get("energy_group") == "electric":
+        rows = rows.exclude(vehicle_model__energy_type=VehicleModel.EnergyType.GAS)
+    if params.get("pay_type") == "installment":
+        rows = rows.filter(payment_type=SalesOrder.PaymentType.INSTALLMENT)
+    elif params.get("pay_type") == "cash":
+        rows = rows.exclude(payment_type=SalesOrder.PaymentType.INSTALLMENT)
+    if params.get("vehicle_model", "").strip():
+        rows = rows.filter(vehicle_model__name=params["vehicle_model"].strip())
+    if params.get("aging"):
+        rows = filter_delivered_age(rows, params["aging"])
+    if params.get("profit") == "pending":
+        rows = profit_pending_orders(rows)
     if params.get("attention") == "fees":
         rows = fee_variance_orders(rows)
     elif params.get("attention") == "dealer":
@@ -149,6 +219,10 @@ HIDDEN_FILTERS = {
     "attention": ("作業提醒", {"dealer": "車行尾款到期", "fees": "牌險金額差異待確認", "stuck": "流程卡關"}),
     "business_only": ("成交範圍", {"1": "排除取消／退款"}),
     "txn": ("交易類型", {key: label for key, (label, _q) in TRANSACTION_SCOPES.items()}),
+    "source_type": ("通路", SOURCE_TYPES),
+    "energy_group": ("能源", ENERGY_GROUPS),
+    "pay_type": ("付款", PAY_TYPES),
+    "profit": ("淨利", PROFIT_FILTERS),
 }
 
 
@@ -158,5 +232,10 @@ def analysis_filter_context(params):
                 and (key != SOURCE_PARAM or parse_tokens(params[key]))]
     hidden = [(key, params[key], f"{name}「{values[params[key]]}」")
               for key, (name, values) in HIDDEN_FILTERS.items() if params.get(key) in values]
+    # 車型、帳齡區間的值不是固定清單（T-363）：有值就顯示並帶著走。
+    if params.get("vehicle_model", "").strip():
+        hidden.append(("vehicle_model", params["vehicle_model"].strip(), f"車型「{params['vehicle_model'].strip()}」"))
+    if aging_label(params.get("aging")):
+        hidden.append(("aging", params["aging"], f"帳齡「{aging_label(params['aging'])}」"))
     return {"analysis_filters": selected, "has_analysis_filters": bool(selected), "hidden_filters": hidden,
             "energy_types": VehicleModel.EnergyType.choices}

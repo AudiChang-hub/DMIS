@@ -600,7 +600,8 @@ logger = logging.getLogger(__name__)
 
 ORDER_LIST_PAGE_SIZE_OPTIONS = (25, 50, 75, 100)
 ORDER_LIST_DEFAULT_PAGE_SIZE = 50
-ORDER_LIST_FILTER_KEYS = ("risk", "date_from", "date_to", "energy_type", "payment_status", "registered", "attention", "business_only", "pay", "txn")
+ORDER_LIST_FILTER_KEYS = ("risk", "date_from", "date_to", "energy_type", "payment_status", "registered", "attention", "business_only", "pay", "txn",
+                          "source_type", "energy_group", "pay_type", "vehicle_model", "aging", "profit")
 DRAFT_PRESENCE_TIMEOUT = timedelta(seconds=90)
 ORDER_PRESENCE_TIMEOUT = timedelta(seconds=90)
 
@@ -4343,7 +4344,8 @@ def order_list(request):
     if query:
         orders = orders.filter(build_order_search_query(query, profit_unlocked=profit_visible)).distinct()
     from sales.services.order_filters import filter_order_analysis, analysis_filter_context
-    orders = filter_order_analysis(orders, request.GET)
+    # 淨利待補（T-363）只給看得到淨利的人用；看不到淨利時忽略這個條件。
+    orders = filter_order_analysis(orders, request.GET if profit_visible else _without_profit_filter(request.GET))
     from sales.services.order_source_filter import has_source_filter, source_filter_context
     # 三個頁籤：進行中（預設）／已交車／已結案，筆數依目前搜尋與篩選計算（services/order_tabs.py）。
     # 有搜尋、狀態或營運條件（例如從營運總表點進來的明細）且沒指定頁籤時列出全部符合的訂單，數字才對得上。
@@ -4420,6 +4422,12 @@ def order_list(request):
             "registration_marks": registration_marks(),
         },
     )
+
+
+def _without_profit_filter(params):
+    params = params.copy()
+    params.pop("profit", None)
+    return params
 
 
 @login_required

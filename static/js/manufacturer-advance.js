@@ -69,7 +69,15 @@
     return Number(days) > limit;
   }
 
-  const api = {selectionSummary, defaultPayoutAmount, payoutFigures, tabDeltas, viewDeltas, isOverdue, money, signedMoney, parseAmount};
+  /** T-365：焦點是否已經沒有落點——在 body、已被移除的元素、within 裡（關掉的明細），
+      或停在包住 around 的容器上（點空白處時 <main tabindex="-1"> 會接走焦點）。
+      頁面上別的元素（使用者點外面時按到的按鈕、連結）不算，不去搶。 */
+  function focusIsLost(active, {body, within = [], around = []} = {}) {
+    if (!active || active === body || active.isConnected === false) return true;
+    return within.some((box) => box?.contains?.(active)) || around.some((node) => node && active.contains?.(node));
+  }
+
+  const api = {selectionSummary, defaultPayoutAmount, payoutFigures, tabDeltas, viewDeltas, isOverdue, focusIsLost, money, signedMoney, parseAmount};
   if (typeof module !== "undefined" && module.exports) {
     module.exports = api;
     return;
@@ -564,7 +572,16 @@
       closeLabel: "關閉原廠代墊／代轉明細",
       deniedText: "沒有查看原廠代墊／代轉的權限。",
       openerSelector: "[data-advance-open]",
-      onClose: (drawerState) => { if (drawerState.dirty && drawerState.card) refreshCard(drawerState.card); },
+      onClose: (drawerState) => {
+        if (drawerState.dirty && drawerState.card) refreshCard(drawerState.card);
+        // T-365：點外面（桌機）關閉時共用元件不移焦點；焦點若因此沒有落點（按到空白處、還在關掉的明細裡），回到「看明細」。
+        // Esc、×、遮罩由共用元件交回觸發元素，這裡就不會動。
+        setTimeout(() => {
+          const card = drawerState.card?.isConnected ? drawerState.card : document.querySelector("[data-advance-ops-card]");
+          if (drawerState.opened || !focusIsLost(document.activeElement, {body: document.body, within: [drawerState.element], around: [card]})) return;
+          focusCardOpener(drawerState.card, drawerState.trigger?.dataset.advanceOpen);
+        }, 0);
+      },
       findTrigger: (trigger) => document.querySelector(`[data-advance-open="${trigger?.dataset.advanceOpen}"]`),
     });
     const open = state.open;
@@ -582,11 +599,24 @@
       const holder = document.createElement("div");
       holder.innerHTML = (await response.text()).trim();
       const fresh = holder.querySelector("[data-advance-ops-card]");
+      // T-365：焦點在舊卡片上（通常是關閉後剛交回的「看明細」）時，換卡片會讓焦點跟著舊連結消失；換完移到新卡片的同一個連結。
+      // 明細又開著時焦點在明細裡，不搶。
+      const view = card.contains(document.activeElement) ? (document.activeElement.dataset?.advanceOpen || drawer?.trigger?.dataset.advanceOpen) : null;
       if (fresh) card.replaceWith(fresh);
       if (drawer) drawer.card = fresh;
+      if (fresh && view !== null && !drawer?.opened) focusCardOpener(fresh, view);
     } catch (error) {
       // 取不到新數字時保留原卡片；重新整理頁面就會同步。
     }
+  }
+
+  /** 卡片上的「看明細」（同一個篩選優先）；全部結案沒有「看明細」時落在卡片標題列的「追蹤頁 →」。 */
+  function focusCardOpener(card, view) {
+    const live = card?.isConnected ? card : document.querySelector("[data-advance-ops-card]");
+    if (!live) return;
+    const target = (view && live.querySelector(`[data-advance-open="${view}"]`))
+      || live.querySelector("[data-advance-open]") || live.querySelector(".ops-card__head a");
+    target?.focus({preventScroll: true});
   }
 
   function panelUrl(card, params) {

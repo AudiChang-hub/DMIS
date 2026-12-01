@@ -38,7 +38,7 @@ class OrderListFilterT233Tests(TestCase):
         form = filter_form(self.client.get(reverse("order_list")))
         self.assertNotIn("<details", form)
         visible = re.findall(r'<(?:input|select)(?![^>]*type="hidden")[^>]*name="([a-z_]+)"', form)
-        self.assertEqual(visible, ["q", "date_from", "date_to", "energy_type", "payment_status", "registered", "status"])
+        self.assertEqual(visible, ["q", "date_from", "date_to", "brand", "energy_type", "payment_status", "registered", "status"])
         for removed in ("date_basis", "risk", "attention", "business_only"):
             self.assertNotIn(f'name="{removed}"', form)
         self.assertIn("日期起訖依實際領牌日期", form)

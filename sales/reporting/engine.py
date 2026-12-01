@@ -449,6 +449,96 @@ def dimension_query(queryset, dimension, basis, alias="report_key"):
     return queryset.annotate(**{alias: expression})
 
 
+# T-373：車種分類（legacy_motor_type）不再在 SQL 裡逐列跑每條規則的 CASE；SQL 只依「原型號文字＋主檔車型名」分組，
+# 在 Python 用同一份規則（classification.Classifier）對應到分類後合併；下鑽改成「型號文字 IN 對應清單」。
+# 設為 False 會走原本的 CASE（測試用來逐項比對新舊結果）。
+CLASSIFY_IN_PYTHON = True
+CLASSIFIED_DIMENSIONS = ("legacy_motor_type",)
+MERGEABLE_AGGREGATES = ("count", "sale_total", "dealer_commission", "financial_count")
+
+
+def classified_grouping(card, *dimensions):
+    """這張圖的分組能不能改走「分組後在 Python 對應」：維度或系列是車種分類，且用到的指標都能直接相加。
+    平均（average_price，含公式裡用到的）無法從各組平均合併成與資料庫逐位相同的值，維持原 CASE。"""
+    if not CLASSIFY_IN_PYTHON or not CLASSIFIED_DIMENSIONS_SET.intersection(dimensions):
+        return False
+    if card["metric"] == "average_price":
+        return False
+    if card["metric"] == "formula":
+        names = {node.id for node in ast.walk(formula_tree(card["formula"])) if isinstance(node, ast.Name)}
+        return "average_price" not in names
+    return True
+
+
+CLASSIFIED_DIMENSIONS_SET = frozenset(CLASSIFIED_DIMENSIONS)
+
+
+def classified_rows(queryset, fields, aggregates, basis):
+    """fields：[(別名, 維度)]。等同 dimension_query(...).values(*別名).annotate(**aggregates)（不含排序），
+    但車種分類的欄位在 SQL 只依原型號文字＋主檔車型名分組，再在 Python 對應分類並合併各組的加總與筆數。"""
+    from .classification import classification_inputs, classifier
+    queryset = classification_inputs(queryset)
+    columns = []
+    for alias, dimension in fields:
+        if dimension not in CLASSIFIED_DIMENSIONS_SET:
+            queryset = dimension_query(queryset, dimension, basis, alias)
+            columns.append(alias)
+    grouped = queryset.values(*columns, "report_source_model", "report_motor_master").annotate(
+        **{name: aggregates[name] for name in MERGEABLE_AGGREGATES if name in aggregates}).order_by()
+    classify = classifier()
+    merged = {}
+    for row in shared("classified", grouped, lambda: list(grouped)):
+        category = classify(row.pop("report_source_model"), row.pop("report_motor_master"))
+        key = tuple(category if dimension in CLASSIFIED_DIMENSIONS_SET else row[alias] for alias, dimension in fields)
+        target = merged.get(key)
+        if target is None:
+            merged[key] = {**row, **{alias: value for (alias, _), value in zip(fields, key)}}
+            continue
+        for name, value in row.items():
+            if name in MERGEABLE_AGGREGATES and value is not None:
+                target[name] = value if target[name] is None else target[name] + value
+    return list(merged.values())
+
+
+def sql_ordered(rows, ordering):
+    """依資料庫 ORDER BY 的規則在 Python 排序 classified_rows 合併後的列。
+    ordering：[(欄位, 是否遞減, nulls_last 或 None＝資料庫預設)]。文字依資料庫定序（向資料庫取排名），
+    NULL 位置依資料庫預設（PostgreSQL 視為最大、SQLite 視為最小），與原本 SQL 排序逐列一致。"""
+    from django.db import connection
+    larger_nulls = connection.vendor == "postgresql"
+    for field, descending, nulls_last in reversed(ordering):
+        texts = [row[field] for row in rows if isinstance(row[field], str)]
+        rank = database_text_rank(tuple(sorted(set(texts)))) if texts else {}
+        if nulls_last is None:
+            nulls_last = larger_nulls != descending
+        null_group = 1 if nulls_last != descending else -1
+
+        def sort_key(row, field=field, rank=rank, null_group=null_group):
+            value = row[field]
+            if value is None:
+                return (null_group, 0)
+            return (0, rank[value] if isinstance(value, str) else value)
+        rows.sort(key=sort_key, reverse=descending)
+    return rows
+
+
+def database_text_rank(values):
+    """文字在資料庫預設定序下的名次（與 ORDER BY 分類名稱相同的定序）。"""
+    from django.db import connection
+    memo = _TEXT_RANKS.setdefault(connection.vendor, {})
+    if values not in memo:
+        placeholders = ", ".join(["(%s)"] * len(values))
+        with connection.cursor() as cursor:
+            cursor.execute(f"SELECT column1 FROM (VALUES {placeholders}) AS report_text_rank ORDER BY column1", list(values))
+            memo[values] = {value: index for index, (value,) in enumerate(cursor.fetchall())}
+        if len(memo) > 256:
+            memo.pop(next(iter(memo)))
+    return memo[values]
+
+
+_TEXT_RANKS = {}
+
+
 def effective_card(card, filters):
     """讀者的日期粒度只改變日期分類，不修改發布設定或非日期圖。"""
     grain = filters.get("_card_grain") or filters.get("grain")
@@ -585,17 +675,30 @@ def card_result(config, card, filters, *, full_list=False):
             return "待補收支資料"
         return format_value(value)
     total = value_of(totals)
-    groups = dimension_query(queryset, card["dimension"], config["date_basis"])
-    # 有界查詢：最多 201 群。自訂公式先取完整的最多 200 群後排序；過量明確拒絕。
-    grouped = groups.values("report_key").annotate(**aggregates).order_by("report_key")
-    if card["sort"] == "key_desc":
-        grouped = grouped.order_by(F("report_key").desc(nulls_last=True))
-    if metric != "formula" and card["sort"] == "value":
-        grouped = grouped.order_by(f"-{metric}", "report_key")
-    if metric != "formula" and card["sort"] == "value_asc":
-        grouped = grouped.order_by(metric, "report_key")
-    bounded = grouped[:MAX_GROUPS + 1]
-    rows = shared("rows", bounded, lambda: list(bounded))
+    classified = classified_grouping(card, card["dimension"])
+    if classified:
+        # T-373：車種分類依原型號文字＋主檔車型名分組，在 Python 對應分類、合併後依下方原本的 ORDER BY 排序。
+        ordering = [("report_key", False, None)]
+        if card["sort"] == "key_desc":
+            ordering = [("report_key", True, True)]
+        if metric != "formula" and card["sort"] == "value":
+            ordering = [(metric, True, None), ("report_key", False, None)]
+        if metric != "formula" and card["sort"] == "value_asc":
+            ordering = [(metric, False, None), ("report_key", False, None)]
+        rows = sql_ordered(classified_rows(queryset, [("report_key", card["dimension"])], aggregates, config["date_basis"]),
+                           ordering)[:MAX_GROUPS + 1]
+    else:
+        groups = dimension_query(queryset, card["dimension"], config["date_basis"])
+        # 有界查詢：最多 201 群。自訂公式先取完整的最多 200 群後排序；過量明確拒絕。
+        grouped = groups.values("report_key").annotate(**aggregates).order_by("report_key")
+        if card["sort"] == "key_desc":
+            grouped = grouped.order_by(F("report_key").desc(nulls_last=True))
+        if metric != "formula" and card["sort"] == "value":
+            grouped = grouped.order_by(f"-{metric}", "report_key")
+        if metric != "formula" and card["sort"] == "value_asc":
+            grouped = grouped.order_by(metric, "report_key")
+        bounded = grouped[:MAX_GROUPS + 1]
+        rows = shared("rows", bounded, lambda: list(bounded))
     if card["dimension"] in KEY_SORTERS and card["sort"] in ("key", "key_desc"):
         rows.sort(key=lambda row: KEY_SORTERS[card["dimension"]](row["report_key"]), reverse=card["sort"] == "key_desc")
     if len(rows) > MAX_GROUPS and metric == "formula":
@@ -625,11 +728,19 @@ def card_result(config, card, filters, *, full_list=False):
     other_series_keys = []
     series_truncated = False
     if card["chart"] == "stacked":
-        primary = Q(report_key__in=keys)
-        if any(row["report_key"] is None for row in rows):
-            primary |= Q(report_key__isnull=True)
-        cells = list(dimension_query(groups.filter(primary), card["series"], config["date_basis"], "report_series")
-                     .values("report_key", "report_series").annotate(**aggregates).order_by("report_key", "report_series")[:2001])
+        if classified_grouping(card, card["dimension"], card["series"]):
+            # T-373：主分類或細分是車種分類時，格子也依原型號文字＋主檔車型名分組後在 Python 合併；
+            # 只留畫面上的主分類（同原本 report_key IN keys），排序同原本 ORDER BY report_key, report_series。
+            shown = {row["report_key"] for row in rows}
+            cells = [cell for cell in classified_rows(queryset, [("report_key", card["dimension"]), ("report_series", card["series"])],
+                                                      aggregates, config["date_basis"]) if cell["report_key"] in shown]
+            cells = sql_ordered(cells, [("report_key", False, None), ("report_series", False, None)])[:2001]
+        else:
+            primary = Q(report_key__in=keys)
+            if any(row["report_key"] is None for row in rows):
+                primary |= Q(report_key__isnull=True)
+            cells = list(dimension_query(groups.filter(primary), card["series"], config["date_basis"], "report_series")
+                         .values("report_key", "report_series").annotate(**aggregates).order_by("report_key", "report_series")[:2001])
         if len(cells) > 2000:
             raise ValidationError("堆疊圖超過 2000 個細分組合，請縮小篩選期間或改用較粗的日期層級。" if dimension in DATE_DIMENSIONS
                                   else "堆疊圖超過 2000 個細分組合，請減少顯示群數或縮小篩選範圍。")
@@ -718,8 +829,57 @@ def card_result(config, card, filters, *, full_list=False):
             "metric_label": METRICS[metric], "dimension_label": display_dimension(dimension, config, card)}
 
 
+def classified_drill_query(config, card, filters, key):
+    """drill_query 的車種分類版（T-373）：車種分類不在 SQL 跑 CASE，改成「型號文字 IN 這個分類對應到的文字清單」
+    （classification_condition）；其他維度照原本的 dimension_query 加等號條件。可接受的鍵與錯誤訊息同 drill_query。"""
+    from .classification import classification_condition, classification_inputs
+    basis = config["date_basis"]
+    base = classification_inputs(base_query(config, filters, card))
+    pairs = []
+
+    def where(queryset, dimension, alias, values):
+        if dimension in CLASSIFIED_DIMENSIONS_SET:
+            if not pairs:
+                pairs.append(list(base.order_by().values_list("report_source_model", "report_motor_master").distinct()))
+            condition = Q(pk__in=[])
+            for value in values:
+                condition |= classification_condition(queryset, value, pairs=pairs[0])
+            return queryset.filter(condition)
+        queryset = dimension_query(queryset, dimension, basis, alias)
+        if len(values) == 1:
+            return queryset.filter(**{alias: values[0]})
+        condition = Q(**{alias + "__in": [value for value in values if value is not None]})
+        if None in values:
+            condition |= Q(**{alias + "__isnull": True})
+        return queryset.filter(condition)
+
+    if key == "__all__":
+        return base
+    try:
+        if isinstance(key, str) and key.startswith("o:"):
+            if card["chart"] != "stacked" or not card.get("series_other"):
+                raise ValueError
+            parent = decode_key(card["dimension"], key[2:])
+            omitted = card_result(config, card, filters)["other_series_keys"]
+            return where(where(base, card["dimension"], "report_key", [parent]), card["series"], "report_series", list(omitted))
+        if isinstance(key, str) and key.startswith("c:"):
+            if card["chart"] not in ("stacked", "table") or not card.get("series") or len(key) > 600:
+                raise ValueError
+            pair = json.loads(key[2:])
+            if not isinstance(pair, list) or len(pair) != 2:
+                raise ValueError
+            primary, series = decode_key(card["dimension"], pair[0]), decode_key(card["series"], pair[1])
+            return where(where(base, card["dimension"], "report_key", [primary]), card["series"], "report_series", [series])
+        key = decode_key(card["dimension"], key)
+    except (ValueError, TypeError, RecursionError):
+        raise ValidationError("明細條件不正確。")
+    return where(base, card["dimension"], "report_key", [key])
+
+
 def drill_query(config, card, filters, key):
     card = effective_card(card, filters)
+    if CLASSIFY_IN_PYTHON and CLASSIFIED_DIMENSIONS_SET.intersection((card["dimension"], card.get("series"))):
+        return classified_drill_query(config, card, filters, key)
     queryset = dimension_query(base_query(config, filters, card), card["dimension"], config["date_basis"])
     if key == "__all__":
         return queryset

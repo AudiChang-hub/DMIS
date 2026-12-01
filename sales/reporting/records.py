@@ -183,7 +183,11 @@ def record_context(config, filters, page_number=1):
     from .reader_layouts import display_header, record_extra_columns
     columns = visible_record_columns(config)
     extra = record_extra_columns(config, columns)
-    page = Paginator(record_queryset(config, filters), config.get("records_page_size", 10)).get_page(page_number)
+    # T-373：先只取當頁的 pk（排序與篩選同 record_queryset，LIMIT 子查詢），再用 select_related 抓這幾筆；
+    # 避免資料庫把整個範圍連同 7 張關聯表的寬欄位一起排序後才取 10 筆。查詢次數不變（筆數、當頁、付款紀錄）。
+    queryset = record_queryset(config, filters)
+    page = Paginator(queryset.prefetch_related(None).values_list("pk", flat=True), config.get("records_page_size", 10)).get_page(page_number)
+    page.object_list = list(queryset.filter(pk__in=page.object_list))
     from .views import filter_query
     sort = filters.get('records_sort', '')
     headers = []

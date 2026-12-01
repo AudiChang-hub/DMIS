@@ -190,14 +190,15 @@
 }
 /* T-323（使用者 2026-11-27）：全部訂單「車行／平台」多選（order-source-filter.js）。外觀比照庫存「實際位置」選擇器：一顆按鈕，點開在下方出現可打字的清單；
    手機版在篩選面板裡直接展開在按鈕下方。電腦版篩選列多一格：寬桌面一列九格；1280px 以下搜尋不再跨兩格，車行／平台接在搜尋後面。
-   T-384（使用者 2026-12-01）加品牌下拉（排在能源別前面）：寬桌面一列十格（品牌名稱可能較長，稍寬）；1280px 以下改五欄＋套用鈕，第一列搜尋跨兩格＋車行／平台＋日期起訖，
-   第二列品牌、能源別、收款確認、領牌、狀態、套用。手機面板照舊兩欄。 */
+   T-384（使用者 2026-12-01）加品牌多選（同一個選擇器，排在能源別前面）：寬桌面一列十格（品牌名稱可能較長，稍寬）；1280px 以下改五欄＋套用鈕，第一列搜尋跨兩格＋車行／平台＋日期起訖，
+   第二列品牌、能源別、收款確認、領牌、狀態、套用。手機面板照舊兩欄，品牌和車行／平台一樣佔滿一列；子品牌在母品牌下面縮排。 */
 @media (min-width: 1280.02px) {
   .order-filter-bar { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.35fr) repeat(2, minmax(0, 1.1fr)) minmax(0, 1.3fr) repeat(3, minmax(0, 1fr)) minmax(0, 1.1fr) auto; }
 }
 @media (min-width: 860.02px) and (max-width: 1280px) {
   .order-filter-bar { grid-template-columns: repeat(5, minmax(0, 1fr)) auto; }
   .order-filter-bar .order-filter-search { grid-column: span 2; }
+  .order-filter-bar .order-filter-brand { grid-row: 2; }
 }
 .order-filter-source { position: relative; display: flex; min-width: 0; flex-direction: column; gap: var(--space-2); }
 .order-filter-source__label { font-size: var(--text-sm-plus); font-weight: 800; }
@@ -264,6 +265,7 @@
 .order-source-option__label mark { padding: 0 1px; color: inherit; background: var(--amber-soft); border-radius: 3px; }
 .order-source-option__tag { flex: 0 0 auto; color: var(--muted); font-size: var(--text-xs); font-weight: 700; white-space: nowrap; }
 .order-source-option--all { font-weight: 900; }
+.order-source-option--child { padding-left: calc(var(--space-3) + var(--space-5)); font-weight: 600; }
 .order-source-option:hover { background: var(--surface-soft); }
 .order-source-option.is-active { color: var(--action-text); background: var(--mint); }
 .order-source-pop__status { margin: 0; color: var(--muted); font-size: var(--text-xs); line-height: 1.5; }

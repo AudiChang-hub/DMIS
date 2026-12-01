@@ -44,8 +44,23 @@
   </div>
   <label class="order-filter-date">日期起<input type="date" name="date_from" value="{{ request.GET.date_from }}"></label>
   <label class="order-filter-date">日期迄<input type="date" name="date_to" value="{{ request.GET.date_to }}"></label>
-  {# T-384（使用者 2026-12-01）：品牌單選，選項＝車型主檔品牌清單（同原廠代墊的品牌下拉），比對訂單車型的品牌；按「套用」才查。 #}
-  <label class="order-filter-choice order-filter-brand">品牌<select name="brand"><option value="">全部</option>{% for value,label in brand_choices %}<option value="{{ value }}"{% if brand_selected == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  {# T-384（使用者 2026-12-01）：品牌多選，母品牌、子品牌各自一項（子品牌縮排在母品牌下面），選母品牌不帶入子品牌；選項＝車型主檔品牌清單（同原廠代墊）。 #}
+  {# 用和車行／平台同一個多選元件（order-source-filter.js，data-* 指定這一份的選項、編號與文字）；勾選只改隱藏欄位 brand（逗號分隔），按「套用」才查。 #}
+  <div class="order-filter-source order-filter-brand" data-order-source-filter data-options="order-brand-options" data-id-prefix="order-brand" data-unit="個" data-find-label="品牌">
+    <span class="order-filter-source__label" id="order-brand-label">{{ brand_filter.label }}</span>
+    <input type="hidden" name="{{ brand_filter.param }}" value="{{ brand_filter.value }}" data-order-source-value data-filter-label="{{ brand_filter.label }}" data-filter-text="{{ brand_filter.summary }}">
+    <div class="order-source-field">
+      <button type="button" class="order-source-button" data-order-source-button aria-haspopup="listbox" aria-expanded="false" aria-controls="order-brand-pop" aria-labelledby="order-brand-label order-brand-summary"><span class="order-source-button__text{% if not brand_filter.summary %} is-empty{% endif %}" id="order-brand-summary" data-order-source-summary data-empty="全部">{{ brand_filter.summary|default:"全部" }}</span><span class="ui-chevron" aria-hidden="true"></span></button>
+      <button type="button" class="order-source-reset" data-order-source-reset aria-label="清除{{ brand_filter.label }}的選擇"{% if not brand_filter.value %} hidden{% endif %}><span aria-hidden="true">×</span></button>
+    </div>
+    <div class="order-source-pop" id="order-brand-pop" data-order-source-pop hidden>
+      <input type="text" class="order-source-pop__input" data-order-source-input role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="order-brand-listbox" aria-label="打字找品牌" placeholder="打字找品牌" autocomplete="off" spellcheck="false" enterkeyhint="done">
+      <div class="order-source-pop__list" id="order-brand-listbox" role="listbox" aria-multiselectable="true" aria-label="{{ brand_filter.label }}" tabindex="-1" data-order-source-list></div>
+      <p class="order-source-pop__status" role="status" aria-live="polite" data-order-source-status></p>
+      <div class="order-source-pop__foot"><button type="button" class="order-source-pop__clear" data-order-source-clear>清除已選</button><button type="button" class="button ghost small" data-order-source-done>完成</button></div>
+    </div>
+    {{ brand_filter.groups|json_script:"order-brand-options" }}
+  </div>
   <label class="order-filter-choice">能源別<select name="energy_type"><option value="">全部</option>{% for value,label in energy_types %}<option value="{{ value }}"{% if request.GET.energy_type == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
   <label class="order-filter-choice">收款確認<select name="payment_status"><option value="">全部</option><option value="confirmed"{% if request.GET.payment_status == 'confirmed' %} selected{% endif %}>已確認</option><option value="pending"{% if request.GET.payment_status == 'pending' %} selected{% endif %}>待確認</option></select></label>
   <label class="order-filter-choice">領牌<select name="registered"><option value="">全部</option><option value="no"{% if request.GET.registered == 'no' %} selected{% endif %}>未領牌</option><option value="yes"{% if request.GET.registered == 'yes' %} selected{% endif %}>已領牌</option></select></label>

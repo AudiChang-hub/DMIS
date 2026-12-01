@@ -4330,7 +4330,6 @@ def order_list(request):
     from sales.services.order_intake import scoped_orders, scoped_drafts
     from sales.access.services import policy_for
     from sales.services.profit_access import profit_is_unlocked
-    from sales.forms import _brand_choices
     profit_visible = profit_is_unlocked(request)
     orders = scoped_orders(request.user).select_related(
         "source",
@@ -4348,6 +4347,7 @@ def order_list(request):
     # 淨利待補（T-363）只給看得到淨利的人用；看不到淨利時忽略這個條件。
     orders = filter_order_analysis(orders, request.GET if profit_visible else _without_profit_filter(request.GET))
     from sales.services.order_source_filter import has_source_filter, source_filter_context
+    from sales.services.order_brand_filter import brand_filter_context
     # 頁籤：全部／進行中／已交車／已結案／已取消，筆數依目前搜尋與篩選計算（services/order_tabs.py）。
     # T-382（使用者 2026-12-01）：沒指定頁籤時一律停在「全部」（含沒有任何搜尋篩選時），數字才對得上、對資料不用來回切。
     from sales.services import order_tabs as tab_rules
@@ -4409,10 +4409,6 @@ def order_list(request):
     if query:
         draft_rows = draft_rows.filter(Q(data__owner_name__icontains=query) | Q(data__owner_phone__icontains=query) | Q(created_by__icontains=query))
     show_drafts = request.GET.get("drafts") == "1" or request.GET.get("status") == "draft"
-    brand_value = request.GET.get("brand", "").strip()
-    brand_choices = _brand_choices(brand_value)[1:]
-    # 篩選不分大小寫，下拉也用同樣規則標出已選的品牌。
-    brand_selected = next((value for value, _label in brand_choices if value.casefold() == brand_value.casefold()), "") if brand_value else ""
     return render(
         request,
         "sales/order_list.html",
@@ -4425,8 +4421,8 @@ def order_list(request):
             "per_page": per_page,
             "per_page_options": ORDER_LIST_PAGE_SIZE_OPTIONS,
             **analysis_filter_context(request.GET),
-            # 品牌（T-384）：選項沿用車型主檔的品牌清單（_brand_choices，T-347 同一份）；網址帶的品牌不在清單時照樣列出。
-            "brand_choices": brand_choices, "brand_selected": brand_selected,
+            # 品牌（T-384）：多選，選項沿用車型主檔的品牌清單（_brand_choices，T-347 同一份）；網址帶的品牌不在清單時照樣列出。
+            "brand_filter": brand_filter_context(request.GET.get("brand")),
             "source_filter": source_filter_context(request.GET.get("src")),
             "drafts": Paginator(draft_rows, 25).get_page(request.GET.get("draft_page")) if show_drafts else [],
             "draft_count": draft_rows.count(), "show_drafts": show_drafts,

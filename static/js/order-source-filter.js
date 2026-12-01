@@ -2,6 +2,9 @@
 // 選項分「本店／車行／網路平台」三組，每組最上面有整組選項；可以打字縮小範圍、可以多選。
 // 勾選只改篩選列上的顯示與隱藏欄位 src（逗號分隔），按「套用」才查，不會每勾一個就送出。
 // 選項順序與摘要文字的規則和 sales/services/order_source_filter.py 一致，改一邊要改另一邊。
+// T-384：同一個元件也用在「品牌」（sales/services/order_brand_filter.py）。每個 [data-order-source-filter] 各自一份：
+// data-options（選項 JSON 的 id）、data-id-prefix（選項編號前綴）、data-unit（摘要單位）、data-find-label（找不到時的說法）；
+// 沒寫就是車行／平台原本的值。組可以沒有整組選項（all）與組名（label）；選項可標 child（縮排）、tag（右側小字）、search（打字比對用的文字）。
 (() => {
   "use strict";
 
@@ -60,11 +63,11 @@
     return labels;
   };
 
-  // 「示範車行甲、示範車行乙」；超過兩項寫「示範車行甲 等 3 家」（含整組時單位改「項」）。
-  const summarize = (tokens, groups) => {
+  // 「示範車行甲、示範車行乙」；超過兩項寫「示範車行甲 等 3 家」（含整組時單位改「項」；品牌用「個」）。
+  const summarize = (tokens, groups, unit = "家") => {
     const labels = labelsOf(tokens, groups);
     if (labels.length <= 2) return labels.map((item) => item.label).join("、");
-    return `${labels[0].label} 等 ${labels.length} ${labels.some((item) => item.whole) ? "項" : "家"}`;
+    return `${labels[0].label} 等 ${labels.length} ${labels.some((item) => item.whole) ? "項" : unit}`;
   };
 
   // 把符合的字切出來標色：[{ text, match }]。
@@ -85,8 +88,8 @@
     return groups.map((group) => ({
       key: group.key,
       label: group.label,
-      all: !needle || normalize(group.all).includes(needle) ? { value: group.key, label: group.all } : null,
-      options: group.options.filter((option) => !needle || normalize(option.label).includes(needle)),
+      all: group.all && (!needle || normalize(group.all).includes(needle)) ? { value: group.key, label: group.all } : null,
+      options: group.options.filter((option) => !needle || normalize(option.search || option.label).includes(needle)),
     })).filter((group) => group.all || group.options.length);
   };
 
@@ -95,10 +98,13 @@
   if (typeof document === "undefined") return;
 
   // ---------- 畫面 ----------
-  const root = document.querySelector("[data-order-source-filter]");
-  const source = document.getElementById("order-source-options");
-  if (!root || !source) return;
+  const setup = (root) => {
+  const source = document.getElementById(root.dataset.options || "order-source-options");
+  if (!source) return;
   const groups = JSON.parse(source.textContent);
+  const idPrefix = root.dataset.idPrefix;
+  const unit = root.dataset.unit || "家";
+  const findLabel = root.dataset.findLabel || "車行或平台";
   const form = root.closest("form");
   const value = root.querySelector("[data-order-source-value]");
   const button = root.querySelector("[data-order-source-button]");
@@ -123,7 +129,7 @@
   const optionNodes = () => [...list.querySelectorAll('[role="option"]')];
 
   const syncField = () => {
-    const text = summarize(tokens, groups);
+    const text = summarize(tokens, groups, unit);
     summary.textContent = text || EMPTY_TEXT;
     summary.classList.toggle("is-empty", !text);
     button.title = labelsOf(tokens, groups).map((item) => item.label).join("、");
@@ -135,7 +141,7 @@
     const count = labelsOf(tokens, groups).length;
     status.textContent = list.childElementCount
       ? (count ? `已選 ${count} 項，按「套用」才會查。` : "可以多選，選好按「套用」才會查。")
-      : `找不到符合「${input.value.trim()}」的車行或平台。`;
+      : `找不到符合「${input.value.trim()}」的${findLabel}。`;
   };
 
   const setActive = (index, { scroll = true } = {}) => {
@@ -147,8 +153,11 @@
     if (scroll) nodes[active].scrollIntoView({ block: "nearest" });
   };
 
+  let serial = 0;
   const optionNode = (item, text, extraClass = "") => {
-    const node = el("div", `order-source-option${extraClass}`, { role: "option", id: `order-source-option-${item.value}`, "data-value": item.value });
+    // 品牌名稱可能有空白，不能直接當編號：有前綴的那一份改用流水號。
+    const id = idPrefix ? `${idPrefix}-option-${serial++}` : `order-source-option-${item.value}`;
+    const node = el("div", `order-source-option${extraClass}${item.child ? " order-source-option--child" : ""}`, { role: "option", id, "data-value": item.value });
     node.append(el("span", "order-source-option__box", { "aria-hidden": "true" }));
     const label = el("span", "order-source-option__label");
     highlight(item.label, text).forEach((part) => {
@@ -158,9 +167,9 @@
       label.append(mark);
     });
     node.append(label);
-    if (item.inactive) {
+    if (item.inactive || item.tag) {
       const tag = el("small", "order-source-option__tag");
-      tag.textContent = "已停用";
+      tag.textContent = item.inactive ? "已停用" : item.tag;
       node.append(tag);
     }
     return node;
@@ -168,11 +177,14 @@
 
   const renderList = () => {
     const text = input.value;
+    serial = 0;
     list.replaceChildren(...matchGroups(groups, text).map((group) => {
-      const section = el("div", "order-source-group", { role: "group", "aria-label": group.label });
-      const title = el("div", "order-source-group__title", { "aria-hidden": "true" });
-      title.textContent = group.label;
-      section.append(title);
+      const section = el("div", "order-source-group", group.label ? { role: "group", "aria-label": group.label } : {});
+      if (group.label) {
+        const title = el("div", "order-source-group__title", { "aria-hidden": "true" });
+        title.textContent = group.label;
+        section.append(title);
+      }
       if (group.all) section.append(optionNode(group.all, text, " order-source-option--all"));
       group.options.forEach((option) => section.append(optionNode(option, text)));
       return section;
@@ -264,4 +276,6 @@
   root.classList.add("is-ready");
   // 網址帶了選項以外的編號時（例如手動改網址），先保留伺服器算好的顯示，等使用者動了選擇再重算。
   if (tokens.join(",") === value.value) syncField();
+  };
+  document.querySelectorAll("[data-order-source-filter]").forEach(setup);
 })();

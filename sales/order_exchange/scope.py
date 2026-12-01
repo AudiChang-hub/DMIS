@@ -96,7 +96,10 @@ def scope_labels(params, tab):
     for key, (label, mapping) in named.items():
         value = params.get(key)
         if value:
-            if key == "energy_type":
+            if key == "brand":
+                from sales.services.order_brand_filter import parse_tokens as parse_brands
+                text = "、".join(parse_brands(value))
+            elif key == "energy_type":
                 from sales.models import VehicleModel
                 text = dict(VehicleModel.EnergyType.choices).get(value, value)
             else:

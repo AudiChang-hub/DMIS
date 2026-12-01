@@ -140,9 +140,9 @@ def filter_order_analysis(rows, params, *, business_default=False):
     if params.get("pay") in dict(PAYMENT_CATEGORIES):
         # 營運總表款項依付款方式拆列（T-275 第 9 項）：沒帶 pay 時不影響。
         rows = rows.filter(payment_category_q(params["pay"]))
-    if params.get("brand", "").strip():
-        # 品牌（T-384）：比對訂單車型主檔的品牌名稱（匯入單也有車型）；子品牌只算自己，不併進主品牌。
-        rows = rows.filter(vehicle_model__brand__iexact=params["brand"].strip())
+    # 品牌（T-384）：多選，比對訂單車型主檔的品牌名稱（匯入單也有車型）；母品牌、子品牌各自一項，選母品牌不帶入子品牌。
+    from .order_brand_filter import filter_by_brand
+    rows = filter_by_brand(rows, params.get("brand"))
     if params.get("energy_type") in {v for v, _ in VehicleModel.EnergyType.choices}:
         rows = rows.filter(vehicle_model__energy_type=params["energy_type"])
     if params.get("payment_status") in ("confirmed", "pending"):
@@ -232,9 +232,10 @@ HIDDEN_FILTERS = {
 
 
 def analysis_filter_context(params):
+    from .order_brand_filter import PARAM as BRAND_PARAM, parse_tokens as parse_brands
     from .order_source_filter import PARAM as SOURCE_PARAM, parse_tokens
     selected = [(key, params[key]) for key in FILTER_KEYS if params.get(key)
-                and (key != SOURCE_PARAM or parse_tokens(params[key]))]
+                and (key != SOURCE_PARAM or parse_tokens(params[key])) and (key != BRAND_PARAM or parse_brands(params[key]))]
     hidden = [(key, params[key], f"{name}「{values[params[key]]}」")
               for key, (name, values) in HIDDEN_FILTERS.items() if params.get(key) in values]
     # 車型、帳齡區間的值不是固定清單（T-363）：有值就顯示並帶著走。

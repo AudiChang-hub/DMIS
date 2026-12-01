@@ -4346,17 +4346,14 @@ def order_list(request):
     from sales.services.order_filters import filter_order_analysis, analysis_filter_context
     # 淨利待補（T-363）只給看得到淨利的人用；看不到淨利時忽略這個條件。
     orders = filter_order_analysis(orders, request.GET if profit_visible else _without_profit_filter(request.GET))
-    from sales.services.order_source_filter import has_source_filter, source_filter_context
-    # 三個頁籤：進行中（預設）／已交車／已結案，筆數依目前搜尋與篩選計算（services/order_tabs.py）。
-    # 有搜尋、狀態或營運條件（例如從營運總表點進來的明細）且沒指定頁籤時列出全部符合的訂單，數字才對得上。
+    from sales.services.order_source_filter import source_filter_context
+    # 頁籤：全部／進行中／已交車／已結案／已取消，筆數依目前搜尋與篩選計算（services/order_tabs.py）。
+    # T-382（使用者 2026-12-01）：沒指定頁籤時一律停在「全部」（含沒有任何搜尋篩選時），數字才對得上、對資料不用來回切。
     from sales.services import order_tabs as tab_rules
     orders = tab_rules.with_subsidy_progress(orders)
     order_tab = request.GET.get("tab")
-    # T-382：「全部」頁籤可明確指定 tab=all（沒有篩選時也列出全部階段）。
-    if order_tab != "all" and order_tab not in tab_rules.TAB_KEYS:
-        filtered = (query or request.GET.get("status") or any(request.GET.get(key) for key in ORDER_LIST_FILTER_KEYS)
-                    or has_source_filter(request.GET))
-        order_tab = "all" if filtered else "open"
+    if order_tab not in tab_rules.TAB_KEYS:
+        order_tab = "all"
     order_tabs = []
     # T-382（使用者 2026-12-01）：最前面加「全部」，對資料時不用因為階段不同來回切換；數字＝目前條件下全部符合的筆數。
     for key, label, hint in (("all", "全部", "所有階段"), *tab_rules.TABS):

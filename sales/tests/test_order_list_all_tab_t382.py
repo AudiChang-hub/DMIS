@@ -47,12 +47,27 @@ class OrderListAllTabTests(TestCase):
         self.assertEqual((first["label"], first["hint"]), ("全部", "所有階段"))
         self.assertEqual(first["count"], 5)
         self.assertEqual(first["count"], sum(tab["count"] for tab in tabs[1:]))
-        # 沒有篩選時預設仍是「進行中」，「全部」不反白。
-        self.assertEqual(response.context["order_tab"], "open")
-        self.assertFalse(first["active"])
-        nav = response.content.decode().split('aria-label="訂單分類">', 1)[1].split("</nav>", 1)[0]
+        # 使用者 2026-12-01 決定：沒帶頁籤、也沒有任何搜尋篩選時，預設停在「全部」。
+        self.assertEqual(response.context["order_tab"], "all")
+        self.assertTrue(first["active"])
+        self.assertFalse(any(tab["active"] for tab in tabs[1:]))
+        self.assertEqual(response.context["page_obj"].paginator.count, 5)
+        self.assertContains(response, "共 5 張訂單")
+        self.assertContains(response, "依目前搜尋與篩選列出全部符合的訂單")
+        html = response.content.decode()
+        nav = html.split('aria-label="訂單分類">', 1)[1].split("</nav>", 1)[0]
         cards = re.findall(r"<a class=\"inventory-scope-tab[^\"]*\" href=\"[^\"]+\"[^>]*>\s*<span><strong>([^<]+)</strong>", nav)
         self.assertEqual(cards, ["全部", "進行中", "已交車", "已結案", "已取消"])
+        self.assertRegex(nav, r'<a class="inventory-scope-tab is-active" href="[^"]*tab=all[^"]*" aria-current="page">\s*'
+                              r'<span><strong>全部</strong>')
+        self.assertEqual(nav.count('aria-current="page"'), 1)
+        # 其他頁籤照舊：明確帶 tab=open 只列進行中。
+        open_tab = self.client.get(reverse("order_list"), {"tab": "open"})
+        self.assertEqual(open_tab.context["order_tab"], "open")
+        self.assertEqual({o.pk for o in open_tab.context["orders"]}, {self.open_a.pk, self.open_b.pk})
+        # 沒帶頁籤時每頁筆數表單不加 tab，換筆數後仍是「全部」。
+        again = self.client.get(reverse("order_list"), {"per_page": 25})
+        self.assertEqual(again.context["order_tab"], "all")
 
     def test_explicit_all_lists_every_stage_and_is_active(self):
         response = self.client.get(reverse("order_list"), {"tab": "all"})

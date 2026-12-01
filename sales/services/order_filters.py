@@ -9,7 +9,7 @@ from datetime import timedelta
 from sales.models import SalesOrder, VehicleModel, registration_confirmed_q
 from .sales_metrics import CANCELLED_STATUSES, PAYMENT_CATEGORIES, filter_payment_risk, payment_category_q
 
-FILTER_KEYS = ("risk", "date_basis", "date_from", "date_to", "energy_type", "payment_status", "registered", "business_only", "include_cancelled", "attention", "drafts", "pay", "txn", "src",
+FILTER_KEYS = ("risk", "date_basis", "date_from", "date_to", "brand", "energy_type", "payment_status", "registered", "business_only", "include_cancelled", "attention", "drafts", "pay", "txn", "src",
                "source_type", "energy_group", "pay_type", "vehicle_model", "aging", "profit")
 
 # 營運總表下鑽用的交易類型範圍（T-320）：代交車、中獎車不計業績，主數字只算其他交易類型（performance），
@@ -140,6 +140,9 @@ def filter_order_analysis(rows, params, *, business_default=False):
     if params.get("pay") in dict(PAYMENT_CATEGORIES):
         # 營運總表款項依付款方式拆列（T-275 第 9 項）：沒帶 pay 時不影響。
         rows = rows.filter(payment_category_q(params["pay"]))
+    if params.get("brand", "").strip():
+        # 品牌（T-384）：比對訂單車型主檔的品牌名稱（匯入單也有車型）；子品牌只算自己，不併進主品牌。
+        rows = rows.filter(vehicle_model__brand__iexact=params["brand"].strip())
     if params.get("energy_type") in {v for v, _ in VehicleModel.EnergyType.choices}:
         rows = rows.filter(vehicle_model__energy_type=params["energy_type"])
     if params.get("payment_status") in ("confirmed", "pending"):

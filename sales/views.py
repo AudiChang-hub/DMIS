@@ -600,7 +600,7 @@ logger = logging.getLogger(__name__)
 
 ORDER_LIST_PAGE_SIZE_OPTIONS = (25, 50, 75, 100)
 ORDER_LIST_DEFAULT_PAGE_SIZE = 50
-ORDER_LIST_FILTER_KEYS = ("risk", "date_from", "date_to", "energy_type", "payment_status", "registered", "attention", "business_only", "pay", "txn",
+ORDER_LIST_FILTER_KEYS = ("risk", "date_from", "date_to", "brand", "energy_type", "payment_status", "registered", "attention", "business_only", "pay", "txn",
                           "source_type", "energy_group", "pay_type", "vehicle_model", "aging", "profit")
 DRAFT_PRESENCE_TIMEOUT = timedelta(seconds=90)
 ORDER_PRESENCE_TIMEOUT = timedelta(seconds=90)
@@ -4330,6 +4330,7 @@ def order_list(request):
     from sales.services.order_intake import scoped_orders, scoped_drafts
     from sales.access.services import policy_for
     from sales.services.profit_access import profit_is_unlocked
+    from sales.forms import _brand_choices
     profit_visible = profit_is_unlocked(request)
     orders = scoped_orders(request.user).select_related(
         "source",
@@ -4408,6 +4409,10 @@ def order_list(request):
     if query:
         draft_rows = draft_rows.filter(Q(data__owner_name__icontains=query) | Q(data__owner_phone__icontains=query) | Q(created_by__icontains=query))
     show_drafts = request.GET.get("drafts") == "1" or request.GET.get("status") == "draft"
+    brand_value = request.GET.get("brand", "").strip()
+    brand_choices = _brand_choices(brand_value)[1:]
+    # 篩選不分大小寫，下拉也用同樣規則標出已選的品牌。
+    brand_selected = next((value for value, _label in brand_choices if value.casefold() == brand_value.casefold()), "") if brand_value else ""
     return render(
         request,
         "sales/order_list.html",
@@ -4420,6 +4425,8 @@ def order_list(request):
             "per_page": per_page,
             "per_page_options": ORDER_LIST_PAGE_SIZE_OPTIONS,
             **analysis_filter_context(request.GET),
+            # 品牌（T-384）：選項沿用車型主檔的品牌清單（_brand_choices，T-347 同一份）；網址帶的品牌不在清單時照樣列出。
+            "brand_choices": brand_choices, "brand_selected": brand_selected,
             "source_filter": source_filter_context(request.GET.get("src")),
             "drafts": Paginator(draft_rows, 25).get_page(request.GET.get("draft_page")) if show_drafts else [],
             "draft_count": draft_rows.count(), "show_drafts": show_drafts,

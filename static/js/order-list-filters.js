@@ -40,7 +40,7 @@
   if (!form || !sheet || !opener || typeof sheet.showModal !== "function") return;
   const count = opener.querySelector("[data-order-filter-count]");
   const chips = form.querySelector("[data-order-filter-chips]");
-  const NAMES = ["src", "date_from", "date_to", "energy_type", "payment_status", "registered", "status"];
+  const NAMES = ["src", "date_from", "date_to", "brand", "energy_type", "payment_status", "registered", "status"];
   const field = (name) => sheet.querySelector(`[name="${name}"]`);
   const labelOf = (input) => {
     // 車行／平台（T-323）是隱藏欄位，名稱與已套用的顯示文字由模板寫在 data 屬性上。

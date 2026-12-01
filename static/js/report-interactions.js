@@ -318,6 +318,20 @@ function reportToggleSelection(selected, card, group, grain, multiple) {
   if (next.length > 200) throw new Error("同一張圖最多選取 200 個分類。");
   return [...selected.filter(item => item.card !== card), ...(next.length ? [{card, group:next.length === 1 ? next[0] : next, grain}] : [])];
 }
+/* T-370：浮動框放在游標旁、不蓋住游標。浮動框可捲動（pointer-events:auto），蓋住游標時點擊會落在浮動框上，
+   長條點不到、連動要點好幾下。右側放不下改放左側；兩側都放不下（手機整寬）改放上方或下方，太高就限制高度。
+   avoid 是要避開的範圍：游標事件是游標那一點；聚焦（鍵盤或滑鼠按下時）沒有游標座標，避開整個圖形。 */
+function reportTooltipPlacement({x, y, width, height, viewWidth, viewHeight, avoid = null, gapX = 12, gapY = 14, margin = 8}) {
+  const box = avoid || {left: x, right: x, top: y, bottom: y};
+  const clampTop = () => Math.max(margin, Math.min(y + gapY, viewHeight - height - margin));
+  if (box.right + gapX + width <= viewWidth - margin) return {left: box.right + gapX, top: clampTop(), maxHeight: null};
+  if (box.left - gapX - width >= margin) return {left: box.left - gapX - width, top: clampTop(), maxHeight: null};
+  const left = Math.max(margin, Math.min(x + gapX, viewWidth - width - margin));
+  const below = viewHeight - margin - (box.bottom + gapY), above = box.top - gapY - margin;
+  if (height <= below) return {left, top: box.bottom + gapY, maxHeight: null};
+  if (height <= above) return {left, top: box.top - gapY - height, maxHeight: null};
+  return below >= above ? {left, top: box.bottom + gapY, maxHeight: Math.max(0, below)} : {left, top: margin, maxHeight: Math.max(0, above)};
+}
 function reportAxisMaximum(values) {
   const maximum = Math.max(0, ...values.filter(Number.isFinite));
   if (!maximum) return 4;
@@ -399,7 +413,7 @@ function reportDetailReturnTarget(trigger, root) {
   }
   return root.querySelector(".report-row-selected a") || root.querySelector("[data-report-exploration]");
 }
-if (typeof module !== "undefined" && module.exports) module.exports = {reportWrapLabel, reportPointText, reportFraction, reportScopeCount, reportPageRange, reportToggleSelection, reportAxisMaximum, reportDebounce, reportUpdateError, reportOverviewColor, reportElectricColor, reportSlotColor, reportMonthSummary, initReportTablePagination, reportChartOverviewColor, reportStackPlot};
+if (typeof module !== "undefined" && module.exports) module.exports = {reportWrapLabel, reportPointText, reportFraction, reportScopeCount, reportPageRange, reportToggleSelection, reportAxisMaximum, reportDebounce, reportUpdateError, reportOverviewColor, reportElectricColor, reportSlotColor, reportMonthSummary, initReportTablePagination, reportChartOverviewColor, reportStackPlot, reportTooltipPlacement};
 if (typeof module !== "undefined" && module.exports) Object.assign(module.exports, {reportFilterDelay, reportDateRangeError, reportMultiSummary, reportDetailTrigger, reportDetailReturnTarget});
 function initReportVisuals(root) {
   "use strict";
@@ -529,10 +543,14 @@ function initReportVisuals(root) {
         tip.hidden = false;
         if (typeof tip.showPopover === 'function') tip.showPopover();
         const box = target.getBoundingClientRect();
+        const pointer = Boolean(event?.clientX || event?.clientY);
         const x = event?.clientX || box.left + box.width / 2;
         const y = event?.clientY || box.top;
-        tip.style.left = `${Math.max(8, Math.min(x + 12, window.innerWidth - tip.offsetWidth - 8))}px`;
-        tip.style.top = `${Math.max(8, Math.min(y + 14, window.innerHeight - tip.offsetHeight - 8))}px`;
+        tip.style.maxHeight = '';
+        const place = reportTooltipPlacement({x, y, width:tip.offsetWidth, height:tip.offsetHeight, viewWidth:window.innerWidth, viewHeight:window.innerHeight,
+          avoid:pointer ? null : {left:box.left, right:box.right, top:box.top, bottom:box.bottom}});
+        tip.style.left = `${place.left}px`; tip.style.top = `${place.top}px`;
+        if (place.maxHeight !== null) tip.style.maxHeight = `${place.maxHeight}px`;
       };
       target.addEventListener("pointerenter", show); target.addEventListener("pointermove", show);
       target.addEventListener("focus", show); target.addEventListener("pointerleave", () => { hideTimer = setTimeout(hideTip, 150); });

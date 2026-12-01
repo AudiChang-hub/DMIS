@@ -4352,17 +4352,19 @@ def order_list(request):
     from sales.services import order_tabs as tab_rules
     orders = tab_rules.with_subsidy_progress(orders)
     order_tab = request.GET.get("tab")
-    if order_tab not in tab_rules.TAB_KEYS:
+    # T-382：「全部」頁籤可明確指定 tab=all（沒有篩選時也列出全部階段）。
+    if order_tab != "all" and order_tab not in tab_rules.TAB_KEYS:
         filtered = (query or request.GET.get("status") or any(request.GET.get(key) for key in ORDER_LIST_FILTER_KEYS)
                     or has_source_filter(request.GET))
         order_tab = "all" if filtered else "open"
     order_tabs = []
-    for key, label, hint in tab_rules.TABS:
+    # T-382（使用者 2026-12-01）：最前面加「全部」，對資料時不用因為階段不同來回切換；數字＝目前條件下全部符合的筆數。
+    for key, label, hint in (("all", "全部", "所有階段"), *tab_rules.TABS):
         params = request.GET.copy()
         params.pop("page", None)
         params.pop("status", None)  # 頁籤本身就是狀態分類，切換時不保留狀態篩選，避免切過去是空的。
         params["tab"] = key
-        order_tabs.append({"key": key, "label": label, "hint": hint, "count": orders.filter(tab_rules.tab_filter(key)).count(),
+        order_tabs.append({"key": key, "label": label, "hint": hint, "count": (orders if key == "all" else orders.filter(tab_rules.tab_filter(key))).count(),
                            "url": f"{reverse('order_list')}?{params.urlencode()}", "active": key == order_tab})
     if order_tab != "all":
         orders = orders.filter(tab_rules.tab_filter(order_tab))

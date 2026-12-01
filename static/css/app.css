@@ -5347,6 +5347,9 @@ html[aria-busy="true"], html[aria-busy="true"] body { cursor: progress; }
      「共 N 張訂單」與「每頁顯示」併成一行。 */
 }
 @media (prefers-reduced-motion: reduce) {.order-results .order-scope-tabs { scroll-behavior: auto; } }
+/* T-382：多了「全部」共五張卡。電腦版固定排成一列等寬（不會折成 4＋1）；601–1199px 卡片較窄，收起提示小字讓五張完整顯示。只限全部訂單頁。 */
+@media (min-width: 860.02px) { .order-results .order-scope-tabs { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } }
+@media (min-width: 600.02px) and (max-width: 1199px) { .order-results .order-scope-tabs .inventory-scope-tab small { display: none; } }
 .announcement-card h3 { margin: var(--space-3) 0; }
 .announcement-body { white-space: pre-wrap; line-height: 1.8; }
 .announcement-form { display: grid; gap: var(--stack-gap); }

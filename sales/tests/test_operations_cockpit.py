@@ -1,7 +1,8 @@
 """T-167 營運總表駕駛艙（使用者 2026-11-13 選 A 案）。"""
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
@@ -242,7 +243,9 @@ class CockpitTests(TestCase):
             params = dict(parse_qsl(urlsplit(url).query))
             self.assertEqual(filter_order_analysis(SalesOrder.objects.all(), params).count(), count, url)
 
-    def test_energy_section_renders_and_pending_follows_flow_permission(self):
+    # make_energy_orders 有一台在今天前一天，每月 1 號會落到上個月；和上面幾個 energy 測試一樣固定在 11/13（T-372）。
+    @patch("django.utils.timezone.now", return_value=datetime(2026, 11, 13, 12, 0, tzinfo=ZoneInfo("Asia/Taipei")))
+    def test_energy_section_renders_and_pending_follows_flow_permission(self, _now):
         today = timezone.localdate()
         self.make_energy_orders(today)
         self.client.force_login(self.admin)

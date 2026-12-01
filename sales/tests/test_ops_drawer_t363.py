@@ -6,8 +6,10 @@
 - 權限比照各自的完整頁。
 """
 import re
-from datetime import timedelta
+from datetime import datetime, timedelta
+from unittest.mock import patch
 from urllib.parse import parse_qsl, urlsplit
+from zoneinfo import ZoneInfo
 
 from django.core.cache import cache
 from django.urls import reverse
@@ -169,7 +171,9 @@ class DrawerPageTests(Base):
         self.assertContains(campaigns, "合成獎勵")
         self.assertContains(campaigns, "剩 5 天")
 
-    def test_card_items_open_drawer_and_reconciliation_stays_full_page(self):
+    # 單子放在今天往前 3、5 天，「車型貢獻」要本月有領牌單；固定在月中，每月 1–3 號才不會落到上個月（T-372）。
+    @patch("django.utils.timezone.now", return_value=datetime(2026, 11, 20, 12, 0, tzinfo=ZoneInfo("Asia/Taipei")))
+    def test_card_items_open_drawer_and_reconciliation_stays_full_page(self, _now):
         today = timezone.localdate()
         installment = self.make_order(today - timedelta(days=3), status="completed",
                                       payment_type=SalesOrder.PaymentType.INSTALLMENT)

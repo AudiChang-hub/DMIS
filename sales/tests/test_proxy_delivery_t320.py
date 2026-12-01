@@ -6,10 +6,12 @@
 - 一般銷售完全不受影響（各段都有對照）。Excel 匯入單只改歸類與口徑，收支與限制不回頭套用。
 """
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from io import StringIO
 from pathlib import Path
+from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -54,6 +56,7 @@ PROXY = SalesOrder.TransactionType.PROXY_DELIVERY
 PRIZE = SalesOrder.TransactionType.PRIZE
 REGULAR = SalesOrder.TransactionType.REGULAR_NEW
 TODAY = date(2026, 11, 20)
+TODAY_NOON = datetime(2026, 11, 20, 12, 0, tzinfo=ZoneInfo("Asia/Taipei"))   # 打營運總表時的「現在」（T-372）
 
 
 def mark_imported(order, fingerprint):
@@ -613,12 +616,15 @@ class CockpitTests(Base):
 
     def view(self, user=None):
         self.client.force_login(user or self.admin)
-        response = self.client.get(reverse("operations_report"), {"period": "month", "refresh": "1"})
+        # 頁面的「本月」取真實今天；資料放在固定的 TODAY，所以把頁面的今天也固定在 TODAY（T-372：12/1 起 CI 失敗）。
+        with patch("django.utils.timezone.now", return_value=TODAY_NOON):
+            response = self.client.get(reverse("operations_report"), {"period": "month", "refresh": "1"})
         self.assertEqual(response.status_code, 200)
         return response
 
     def listed(self, url):
-        response = self.client.get(url)
+        with patch("django.utils.timezone.now", return_value=TODAY_NOON):
+            response = self.client.get(url)
         self.assertEqual(response.status_code, 200, url)
         return response.context["page_obj"].paginator.count
 

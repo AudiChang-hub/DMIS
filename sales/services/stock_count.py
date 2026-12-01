@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from django.db.models import Count, F, Q
 
 from sales.models import Store, VehicleBrand, VehicleColor, VehicleInventory, VehicleModel
-from sales.reporting.classification import classification_expression, published_snapshot
+from sales.reporting.classification import classification_expression, classifier, published_snapshot
 
 # 必須與 views.inventory_list 的 current_statuses 一致；test_stock_count 以庫存頁篩選結果鎖住。
 CURRENT_STATUSES = (
@@ -200,18 +200,28 @@ def build_stock_count(brand=""):
         dealer_counts.setdefault(row["color_id"], {}).setdefault(place, 0)
         dealer_counts[row["color_id"]][place] += row["total"]
 
-    models = (
-        VehicleModel.objects.annotate(report_source_model=F("model_number"))
-        .annotate(report_category=classification_expression(snapshot))
-        .order_by("brand", "model_number", "name", "id")
-    )
+    from sales.reporting import engine
+    models = VehicleModel.objects.order_by("brand", "model_number", "name", "id")
+    if engine.CLASSIFY_IN_PYTHON:
+        # T-377（比照 T-373）：分類只看車型主檔型號（不用主檔名稱備援），不在 SQL 逐列跑每條規則；
+        # 同一份規則在 Python 對應（相同型號文字只比一次）。CLASSIFY_IN_PYTHON=False 退回原 CASE。
+        classify = classifier(snapshot)
+
+        def category_of(model):
+            return classify(model.model_number)
+    else:
+        models = models.annotate(report_source_model=F("model_number")).annotate(
+            report_category=classification_expression(snapshot))
+
+        def category_of(model):
+            return model.report_category
     groups = {}
     for model in models:
         code = (model.model_number or "").strip() or model.name
         key = (_key(model.brand), _key(code))
         group = groups.get(key)
         if group is None:
-            group = groups[key] = ModelGroup(code=code, brand=model.brand.strip(), category=model.report_category)
+            group = groups[key] = ModelGroup(code=code, brand=model.brand.strip(), category=category_of(model))
         if model.name not in group.names:
             group.names.append(model.name)
         if model.family_id:

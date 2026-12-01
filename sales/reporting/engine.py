@@ -454,7 +454,8 @@ def dimension_query(queryset, dimension, basis, alias="report_key"):
 # 設為 False 會走原本的 CASE（測試用來逐項比對新舊結果）。
 CLASSIFY_IN_PYTHON = True
 CLASSIFIED_DIMENSIONS = ("legacy_motor_type",)
-MERGEABLE_AGGREGATES = ("count", "sale_total", "dealer_commission", "financial_count")
+# dealer_bonus 只出現在資料表（summary_table，T-377）：已保存分配的加總，可直接相加。
+MERGEABLE_AGGREGATES = ("count", "sale_total", "dealer_commission", "financial_count", "dealer_bonus")
 
 
 def classified_grouping(card, *dimensions):
@@ -507,17 +508,21 @@ def sql_ordered(rows, ordering):
     from django.db import connection
     larger_nulls = connection.vendor == "postgresql"
     for field, descending, nulls_last in reversed(ordering):
-        texts = [row[field] for row in rows if isinstance(row[field], str)]
-        rank = database_text_rank(tuple(sorted(set(texts)))) if texts else {}
+        values = {row[field] for row in rows if row[field] is not None}
+        texts = {value for value in values if isinstance(value, str)}
+        # 同一欄混有文字與非文字（SQLite 的 JSON 數字型號，T-377）時整欄都向資料庫取名次；PostgreSQL 一律是文字。
+        mixed = bool(texts) and len(texts) != len(values)
+        ranked = values if mixed else texts
+        rank = database_text_rank(tuple(sorted(ranked, key=lambda value: (isinstance(value, str), value)))) if ranked else {}
         if nulls_last is None:
             nulls_last = larger_nulls != descending
         null_group = 1 if nulls_last != descending else -1
 
-        def sort_key(row, field=field, rank=rank, null_group=null_group):
+        def sort_key(row, field=field, rank=rank, null_group=null_group, mixed=mixed):
             value = row[field]
             if value is None:
                 return (null_group, 0)
-            return (0, rank[value] if isinstance(value, str) else value)
+            return (0, rank[value] if mixed or isinstance(value, str) else value)
         rows.sort(key=sort_key, reverse=descending)
     return rows
 

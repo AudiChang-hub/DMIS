@@ -52,6 +52,20 @@ for (const [label, view, box, size] of [
   });
 }
 
+// 使用者視窗（約 1862×940）以真實滑鼠重現：移到 2026/11 → 按下 → 放開。
+// 2.47.1：滑過去時卡片在游標下方沒擋到，但按下時聚焦把卡片移到長條頂端（top 323）蓋住游標，放開落在卡片上，第一下不連動。
+// 2.47.2：卡片變高，滑過去就被推到游標上（top 444）。兩條路徑都要避開。
+test('使用者視窗 1862：滑過去與按下聚焦，卡片都不擋住 2026/11 長條上的游標', () => {
+  const view = {viewWidth: 1862, viewHeight: 940}, bar = {left: 1611, right: 1671, top: 309, bottom: 567};
+  for (const height of [387, 488]) {
+    const size = {width: 410, height};
+    const hover = reportTooltipPlacement({x: 1641, y: 540, ...size, ...view});
+    assert.equal(covers(hover, size, 1641, 540), false, `滑過去 h=${height} ${JSON.stringify(hover)}`);
+    const focus = reportTooltipPlacement({x: 1641, y: bar.top, ...size, ...view, avoid: bar});
+    assert.equal(overlaps(focus, size, bar), false, `按下聚焦 h=${height} ${JSON.stringify(focus)}`);
+  }
+});
+
 test('任何游標位置與浮動框大小：都不蓋住游標、不超出畫面', () => {
   for (const [viewWidth, viewHeight, width] of [[1440, 900, 410], [1024, 700, 410], [375, 812, 351]]) {
     for (let x = 8; x <= viewWidth - 8; x += 37) {

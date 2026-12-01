@@ -4377,6 +4377,9 @@ def order_list(request):
     from sales.services.compulsory_gift import with_compulsory_gift_flag
     # 「牌險少收」要看有沒有贈送強制險（T-309），一起用子查詢取出，不逐張查詢。
     orders = with_compulsory_gift_flag(with_order_origin(orders))
+    # T-380：匯入單沒配車時機種下方顯示匯入快照的號碼，用子查詢一起取出，不逐張查詢。
+    from sales.services.legacy_vehicle_number import with_legacy_vehicle_number
+    orders = with_legacy_vehicle_number(orders)
     try:
         per_page = int(request.GET.get("per_page", ORDER_LIST_DEFAULT_PAGE_SIZE))
     except (TypeError, ValueError):

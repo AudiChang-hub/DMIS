@@ -74,6 +74,9 @@ def manage(request):
                 raise ValidationError('操作不正確。')
             if action != 'preview':
                 apply_change(version, action, data, request.user)
+                if action == 'publish':
+                    from .warm import schedule_warm
+                    schedule_warm()  # T-374：分類規則發布後在背景把常用頁先算好
                 messages.success(request, '分類已發布，正式報表改用新版本。' if action == 'publish' else '草稿已更新；按「檢查影響並發布」後，正式報表才會改變。')
                 return redirect('report_classification')
         except (ValidationError, ValueError) as exc:

@@ -29,6 +29,13 @@ def run_legacy_import_job(batch_id, actor_name):
         raise
 
 
+def run_report_warm_job():
+    """報表中心 3 個常用頁的預設篩選先算好（T-374）；由 sales.reporting.warm.schedule_warm 排入 search 佇列。"""
+    from .reporting.warm import warm_common_reports
+
+    warm_common_reports()
+
+
 def delete_id_ocr_job_files(job):
     for field_name in ("front", "back"):
         stored_file = getattr(job, field_name)

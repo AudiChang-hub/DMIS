@@ -1,0 +1,1 @@
+{# T-374：圖卡區獨立成片段，讀者頁整段放進快取（views.reader_grid）。用到的權限判斷要列在 views.GRID_ACCESS_ROUTES。 #}{% include 'sales/reporting/per_model_note.html' %}{% for result in reader_cards %}{% if result.switch %}{% include 'sales/reporting/_month_switch.html' with members=result.switch %}{% else %}{% include 'sales/reporting/result.html' %}{% endif %}{% endfor %}

@@ -381,6 +381,9 @@ def edit(request, pk=None):
                         report.published_at = timezone.now()
                     report.save()
                     ReportRevision.objects.create(report=report, version=report.version, action=action, config=config, actor=request.user)
+                if action == "publish":
+                    from .warm import schedule_warm
+                    schedule_warm()  # T-374：發布後在背景把常用頁先算好
                 messages.success(request, "報表已發布。" if action == "publish" else "草稿已儲存，已發布版本不受影響。")
                 target = reverse("report_edit", args=[report.pk])
                 return_url = designer_return_url(request, report)
@@ -432,14 +435,15 @@ def lifecycle(request, pk):
     return redirect("report_edit", pk=pk)
 
 
-@login_required
-@never_cache
-def display(request, pk):
-    report = accessible_report(request, pk)
-    if (request.GET.get("records_page") or request.GET.get("focus")) and stale_publication(request, report):
-        return render(request, "sales/reporting/stale.html", {"report": report}, status=409)
-    form = FilterForm(request.GET, date_basis=report.published["date_basis"], reader_layout=report.published.get("reader_layout", "standard"), config=report.published,
-                      tree_filter=tree_enabled(report.published))
+def reader_form(request, report):
+    return FilterForm(request.GET, date_basis=report.published["date_basis"], reader_layout=report.published.get("reader_layout", "standard"),
+                      config=report.published, tree_filter=tree_enabled(report.published))
+
+
+def reader_data(request, report, form):
+    """讀者頁的圖卡結果與明細（display 與預熱共用）；設計器預覽不走快取。"""
+    from .cache import cached_records
+    report_id = None if hasattr(request, "_designer_report") else report.pk
     items = []
     records = {}
     error = ""
@@ -449,12 +453,56 @@ def display(request, pk):
             # 大數據分析「依勾選車型各一張圖」：先依讀者條件展開圖卡，後續查詢、點選、明細都用展開後的設定。
             config, per_model = expand_cards(report.published, form.cleaned_data)
             form.cleaned_data.update(drop_stale_focus(form.cleaned_data, config))
-            items = results(config, form.cleaned_data, retain_candidates=True,
-                            report_id=None if hasattr(request, "_designer_report") else report.pk)
+            items = results(config, form.cleaned_data, retain_candidates=True, report_id=report_id)
             if report.published.get("include_records"):
-                records = record_context(config, form.cleaned_data, request.GET.get("records_page", 1))
+                page_number = request.GET.get("records_page", 1)
+                filters = form.cleaned_data
+                records = cached_records(report_id, config, filters, page_number, lambda: record_context(config, filters, page_number))
         except ValidationError as exc:
             error = "；".join(exc.messages)
+    return config, per_model, items, records, error
+
+
+# 圖卡區模板（_report_grid.html 與其引入的 result／stacked／summary_table／_month_switch）用到的權限判斷。
+# 片段快取的 key 含這些判斷對目前使用者的實際結果；模板新增 if_access 時要一併加在這裡（測試會檢查）。
+GRID_ACCESS_ROUTES = ("report_detail", "report_export")
+
+
+def _render_grid(request, context):
+    return render_to_string("sales/reporting/_report_grid.html", {**context, "request": request})
+
+
+def reader_grid(request, report, form, items, per_model, error):
+    """圖卡區 HTML（T-374 片段快取）。key 涵蓋所有會影響這段畫面的輸入，權限不同的使用者不共用。"""
+    from django.utils.safestring import mark_safe
+    from sales.templatetags.screen_access import can_access
+    from .cache import cached_fragment
+    query = filter_query(form.cleaned_data) if form.is_valid() else ""
+    query += ("&" if query else "") + urlencode({"revision": publication_key(report)})
+    context = {"report": report, "config": report.published, "reader_cards": reader_cards(report.published, items), "per_model": per_model,
+               "query": query, "publication_key": publication_key(report),
+               "reader_overview": report.published.get("reader_layout", "standard") != "standard"}
+    access = [[can_access({"request": request}, name, report.pk, item["index"]) for name in GRID_ACCESS_ROUTES] for item in items]
+    cacheable = not hasattr(request, "_designer_report") and not error and form.is_valid()
+    parts = [report.published, form.cleaned_data if form.is_valid() else {}, per_model, query, context["publication_key"],
+             is_editor(request.user), access]
+    return mark_safe(cached_fragment(report.pk if cacheable else None, parts, lambda: _render_grid(request, context)))
+
+
+@login_required
+@never_cache
+def display(request, pk):
+    report = accessible_report(request, pk)
+    if (request.GET.get("records_page") or request.GET.get("focus")) and stale_publication(request, report):
+        return render(request, "sales/reporting/stale.html", {"report": report}, status=409)
+    from .cache import page_scope
+    with page_scope():
+        form = reader_form(request, report)
+        config, per_model, items, records, error = reader_data(request, report, form)
+        if not hasattr(request, "_designer_report"):
+            from .warm import note_page_view
+            note_page_view()
+        grid_html = reader_grid(request, report, form, items, per_model, error)
     query = filter_query(form.cleaned_data) if form.is_valid() else ""
     focus_items = []
     if form.is_valid():
@@ -478,7 +526,7 @@ def display(request, pk):
                   "reader_title": reader_title(report.published),
                   "reader_overview": report.published.get('reader_layout', 'standard') != 'standard',
                   "navigation": navigation(request), "scope_labels": scope_labels(report.published.get("fixed_filters", {})),
-                  "filter_form": form, "results": items, "reader_cards": reader_cards(report.published, items), **records, "query": query, "error": error, "queried_at": timezone.now(),
+                  "filter_form": form, "results": items, "report_grid_html": grid_html, **records, "query": query, "error": error, "queried_at": timezone.now(),
                   "kpis": reader_kpis(items), "publication_key": publication_key(report), "focus_items": focus_items,
                   "reader_meta": reader_meta(items) if report.published.get('reader_layout', 'standard') != 'standard' else {},
                   "kpi_spark": kpi_spark(items, timezone.localdate().strftime("%Y/%m")) if report.published.get('reader_layout', 'standard') != 'standard' else [],

@@ -133,7 +133,7 @@ class OrderSortingTests(TestCase):
         SubsidyItem.objects.create(order=a, category=SubsidyItem.Category.OTHER, item_name="新購補助",
                                    status=SubsidyItem.Status.SUBMITTED)
         self.client.force_login(self.user)
-        response = self.client.get(reverse('order_list'))
+        response = self.client.get(reverse('order_list'), {'tab': 'open'})
         self.assertEqual(response.context['order_tab'], 'open')
         self.assertEqual({o.pk for o in response.context['orders']}, {d.pk})
         tabs = {tab['key']: tab for tab in response.context['order_tabs']}
@@ -202,7 +202,7 @@ class OrderSortingTests(TestCase):
         expected = [no_reg_new, no_reg_old, tie_a, new_reg, old_reg]
         self.client.force_login(self.user)
 
-        response = self.client.get(reverse('order_list'))
+        response = self.client.get(reverse('order_list'), {'tab': 'open'})
         self.assertEqual(response.context['order_tab'], 'open')
         self.assertEqual(list(response.context['orders'])[:5], expected)
         self.assertEqual(response.context['sort_value'], '')

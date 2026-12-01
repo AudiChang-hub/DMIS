@@ -4346,7 +4346,7 @@ def order_list(request):
     from sales.services.order_filters import filter_order_analysis, analysis_filter_context
     # 淨利待補（T-363）只給看得到淨利的人用；看不到淨利時忽略這個條件。
     orders = filter_order_analysis(orders, request.GET if profit_visible else _without_profit_filter(request.GET))
-    from sales.services.order_source_filter import source_filter_context
+    from sales.services.order_source_filter import has_source_filter, source_filter_context
     # 頁籤：全部／進行中／已交車／已結案／已取消，筆數依目前搜尋與篩選計算（services/order_tabs.py）。
     # T-382（使用者 2026-12-01）：沒指定頁籤時一律停在「全部」（含沒有任何搜尋篩選時），數字才對得上、對資料不用來回切。
     from sales.services import order_tabs as tab_rules
@@ -4354,6 +4354,11 @@ def order_list(request):
     order_tab = request.GET.get("tab")
     if order_tab not in tab_rules.TAB_KEYS:
         order_tab = "all"
+    # 匯出頁（order_exchange/scope.py）沒帶頁籤又沒有搜尋篩選時預設「進行中」；這時頁首「匯出」補 tab=all，範圍才跟列表一致。
+    # 有搜尋篩選時匯出頁本來就列全部，連結維持原樣。
+    export_needs_all_tab = order_tab == "all" and request.GET.get("tab") != "all" and not (
+        query or request.GET.get("status") or any(request.GET.get(key) for key in ORDER_LIST_FILTER_KEYS)
+        or has_source_filter(request.GET))
     order_tabs = []
     # T-382（使用者 2026-12-01）：最前面加「全部」，對資料時不用因為階段不同來回切換；數字＝目前條件下全部符合的筆數。
     for key, label, hint in (("all", "全部", "所有階段"), *tab_rules.TABS):
@@ -4418,7 +4423,7 @@ def order_list(request):
             "source_filter": source_filter_context(request.GET.get("src")),
             "drafts": Paginator(draft_rows, 25).get_page(request.GET.get("draft_page")) if show_drafts else [],
             "draft_count": draft_rows.count(), "show_drafts": show_drafts,
-            "order_tabs": order_tabs, "order_tab": order_tab,
+            "order_tabs": order_tabs, "order_tab": order_tab, "export_needs_all_tab": export_needs_all_tab,
             **sort_context(request.GET, sort_tokens, profit_unlocked=profit_visible),
             "default_sort_label": default_sort_label,
             "registration_marks": registration_marks(),

@@ -128,6 +128,42 @@ class OrderListAllTabTests(TestCase):
         self.assertEqual(back.context["page_obj"].paginator.count, 5)
         self.assertTrue(self.tabs(back)[0]["active"])
 
+    def test_default_without_tab_is_all_sorted_by_version_date(self):
+        # 與 2.47.8 版本說明一致：停在「全部」沒有自己點排序時，依訂單版本日期由新到舊。
+        response = self.client.get(reverse("order_list"))
+        self.assertEqual(response.context["order_tab"], "all")
+        self.assertEqual(response.context["sort_value"], "")
+        self.assertEqual(response.context["default_sort_label"], "訂單版本日期由新到舊")
+        self.assertContains(response, "目前排序：預設（訂單版本日期由新到舊）")
+        from config.release_notes import RELEASES
+        note = next(release for release in RELEASES if release["version"] == "2.47.8")["changes"][0]["items"][0]
+        self.assertIn("打開全部訂單時預設就停在「全部」", note)
+        self.assertIn("依訂單版本日期由新到舊排列", note)
+
+    def test_export_link_matches_list_default(self):
+        # 列表沒帶頁籤時顯示「全部」，匯出連結要帶 tab=all，匯出頁才不會落到自己的預設（進行中）。
+        def export_href(params):
+            html = self.client.get(reverse("order_list"), params).content.decode()
+            return re.search(r'href="([^"]+)" data-order-export-link', html).group(1).replace("&amp;", "&")
+
+        export = reverse("order_export")
+        self.assertEqual(export_href({}), f"{export}?tab=all")
+        self.assertEqual(self.client.get(export_href({})).context["current_tab"], "all")
+        # 只有排序、每頁筆數（不算篩選）時也要補。
+        query = parse_qs(urlsplit(export_href({"sort": "-owner_name", "per_page": 25})).query)
+        self.assertEqual((query["tab"], query["sort"]), (["all"], ["-owner_name"]))
+        # 有搜尋篩選時匯出頁本來就列全部，連結維持原樣（不加 tab）。
+        filtered = export_href({"q": "AllTab"})
+        self.assertNotIn("tab", parse_qs(urlsplit(filtered).query))
+        self.assertEqual(self.client.get(filtered).context["current_tab"], "all")
+        self.assertEqual(parse_qs(urlsplit(export_href({"tab": "all"})).query)["tab"], ["all"])
+        self.assertEqual(parse_qs(urlsplit(export_href({"tab": "open"})).query)["tab"], ["open"])
+        # 匯出頁本身的預設不變：直接打開（沒帶參數）仍是進行中。
+        self.assertEqual(self.client.get(export).context["current_tab"], "open")
+        # 局部切換後由 order-tabs.js 更新匯出連結，網址沒帶頁籤時一樣補 tab=all。
+        js = Path("static/js/order-tabs.js").read_text(encoding="utf-8")
+        self.assertIn('if (!target.searchParams.get("tab")) target.searchParams.set("tab", "all");', js)
+
     def test_all_link_drops_status_like_other_tabs(self):
         response = self.client.get(reverse("order_list"), {"status": "completed", "tab": "open"})
         for tab in self.tabs(response):

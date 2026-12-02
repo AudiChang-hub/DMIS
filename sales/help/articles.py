@@ -131,7 +131,7 @@ ARTICLES = (
         routes=("registration_save", "registration_complete", "registration_document_upload"),
         access=("registration_save",), open_route="order_list", open_label="打開全部訂單",
         replaces=("registration",),
-        depends=("sales/order_detail.html",), verified="2.50.0",
+        depends=("sales/order_detail.html",), verified="2.50.1",
     ),
     Article(
         slug="delivery", title="交車並收尾款", group="daily",
@@ -530,7 +530,7 @@ ARTICLES = (
             Faq("admin 要清掉別人的草稿？", "全部訂單的「草稿清理」可以永久刪除（不顯示客戶資料，會留稽核紀錄）。"),
         ),
         routes=("intake_drafts",), access=("order_start",),
-        depends=("sales/order_list.html", "sales/_order_wizard_nav.html", "sales/dashboard.html"), verified="2.45.1",
+        depends=("sales/order_list.html", "sales/_order_wizard_nav.html", "sales/dashboard.html"), verified="2.50.1",
     ),
     Article(
         slug="order-finance", title="整理一張訂單的收支", group="sometimes",

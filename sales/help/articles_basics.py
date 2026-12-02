@@ -48,7 +48,7 @@ BASICS = (
         steps=(
             Step("首頁由上往下：還沒送出的訂單草稿（自己有草稿才出現；admin 在其他人有草稿時也會看到「其他人還有 N 張草稿」）、待辦（有待處理的才出現）、[[常用功能]]、公告與更新。按常用功能右上角的 [[編輯常用功能]]。",
                  "",
-                 Figure("home/01-dashboard.jpg", "首頁的常用功能與公告", "① 編輯常用功能　② 公告與版本歷程")),
+                 Figure("home/01-dashboard.jpg", "首頁的草稿提醒、常用功能與公告", "① 編輯常用功能　② 公告與版本歷程")),
             Step("勾選要放到首頁的功能；功能很多時用 [[搜尋功能]]，或勾 [[只看已勾選]]。",
                  "搜尋「草稿」，勾「我的接待草稿」。",
                  Figure("home/02-favorites.jpg", "編輯常用功能頁，左邊勾選、右邊預覽", "③ 搜尋與勾選　④ 首頁顯示預覽")),
@@ -70,7 +70,7 @@ BASICS = (
         rules=("公告依「置頂 → 開始時間新到舊」排列，每頁 10 則。",),
         related=("first-use", "drafts"), routes=("dashboard", "home_favorites", "announcement_detail", "release_history"),
         replaces=("dashboard", "home-favorites", "mobile-shortcuts", "news", "personal", "command-center-update"),
-        depends=("sales/dashboard.html", "sales/home_favorites.html", "base.html"), verified="2.45.1",
+        depends=("sales/dashboard.html", "sales/home_favorites.html", "base.html"), verified="2.50.1",
     ),
     Article(
         slug="security", title="個資與帳號安全", group="basics",

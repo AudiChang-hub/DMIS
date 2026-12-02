@@ -6,11 +6,34 @@ record; this module provides a durable operational summary for administrators.
 """
 
 from datetime import date
-from .restore_drill_status import restore_drill_status
+
+from django.utils import timezone
+
+from .restore_drill_status import backup_status, restore_drill_status
 
 
 AUDIT_COMPLETED_ON = date(2026, 9, 7)
 AUDIT_REVISION = "2026-09-07.1"
+
+
+def backup_health_alerts():
+    """首頁提示用（T-398 O5）：每日備份逾 36 小時沒更新、還原演練沒通過時列出原因。
+
+    正在演練中不算異常；沒有設定狀態路徑（本機、測試）時不提示。
+    """
+    backup = backup_status()
+    if backup is None:
+        return []
+    alerts = []
+    if backup["backup_at"] is None:
+        alerts.append("找不到資料庫備份完成紀錄；若剛更新系統，每天凌晨的排程備份完成後就會消失。")
+    elif backup["stale"]:
+        when = timezone.localtime(backup["backup_at"]).strftime("%Y/%m/%d %H:%M")
+        alerts.append(f"資料庫備份最近一次在 {when}，已超過 36 小時沒有更新。")
+    drill = restore_drill_status()
+    if not drill["success"] and drill["label"] != "還原演練進行中":
+        alerts.append(f"{drill['label']}。")
+    return alerts
 
 
 def build_system_integrity_report():

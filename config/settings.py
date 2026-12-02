@@ -68,7 +68,31 @@ LOGGING = {
             "formatter": "standard",
         },
     },
+    # 正式站 DEBUG=0 時 Django 預設只把錯誤寄給 ADMINS（目前為空），500 的 traceback 會遺失；
+    # 一律輸出到 console（容器 log），sales.* 等 INFO 訊息也經 root 留下。
+    "root": {
+        "handlers": ["console"],
+        "level": "INFO",
+    },
     "loggers": {
+        "django": {
+            "handlers": ["console"],
+            "level": "INFO",
+            "propagate": False,
+        },
+        # 只留 5xx（含 traceback）；4xx 的 WARNING 不輸出，避免掃描流量洗版。
+        "django.request": {
+            "handlers": ["console"],
+            "level": "ERROR",
+            "propagate": False,
+        },
+        # 訂單篩選的日期格式錯誤用 SuspiciousOperation 回 400（sales/services/order_filters.py），
+        # 是使用者輸入問題，不印 traceback；DisallowedHost 等其他 django.security.* 照常記錄。
+        "django.security.SuspiciousOperation": {
+            "handlers": [],
+            "level": "CRITICAL",
+            "propagate": False,
+        },
         "dmis.request": {
             "handlers": ["console"],
             "level": "ERROR",

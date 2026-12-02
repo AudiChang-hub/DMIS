@@ -5,6 +5,7 @@
 {% block content %}
 {% now "G" as current_hour %}{% now "Y 年 n 月 j 日 l" as today_label %}
 <section class="hero-row compact-hero home-hero"><div><p class="eyebrow">{{ today_label }}</p><h1>{% if current_hour|add:0 < 11 %}早安{% elif current_hour|add:0 < 18 %}午安{% else %}晚安{% endif %}，{{ user.get_full_name|default:user.username }}</h1><p class="muted">{% site_text 'dashboard.710cd31a0032' %}</p></div>{% if_access 'announcement_manage' %}<div class="hero-actions"><a class="button ghost" href="{% url 'announcement_manage' %}">管理系統公告</a></div>{% endif_access %}</section>
+{% if backup_alerts %}<div class="callout callout--danger home-backup-alert" data-backup-alert><span class="callout__icon" aria-hidden="true">!</span><div><h3>備份需要檢查</h3><ul>{% for alert in backup_alerts %}<li>{{ alert }}</li>{% endfor %}</ul><p>主機或硬碟故障時，可能救不回最近的資料。請檢查主機上的備份與還原演練排程；演練結果看<a href="{% url 'system_integrity_report' %}">系統完整性報告</a>。</p></div></div>{% endif %}
 {% help_start_card %}
 {% if home_drafts and not home_drafts.count %}{% if_access 'order_create' %}<section class="home-drafts home-drafts--others" aria-labelledby="home-drafts-others-title" data-home-drafts-compact>
   <h2 id="home-drafts-others-title">其他人還有 <strong class="home-drafts__count">{{ home_drafts.others_count }}</strong> 張草稿</h2>

@@ -312,7 +312,7 @@ from .services.identity_document_pdf import (
     build_identity_document_pdf,
 )
 from .services.upload_validation import validate_image_upload, validate_order_attachment
-from .services.system_integrity import build_system_integrity_report
+from .services.system_integrity import backup_health_alerts, build_system_integrity_report
 
 
 def _form_error_text(form):
@@ -4291,6 +4291,7 @@ def dashboard(request):
         "release": RELEASE,
         "deletion_pending_count": SalesOrder.objects.filter(deletion_requested_at__isnull=False).count() if policy_for(request).root else 0,
         "unread_notification_count": request.user.dmis_notifications.filter(channel="in_app", read_at__isnull=True).count(),
+        "backup_alerts": backup_health_alerts() if request.user.is_superuser else [],
         **home_draft_context(request.user, policy_for(request)),
         **favorite_context(request.user, UserAppearancePreference.objects.filter(user=request.user).first(), policy=policy_for(request)),
         **home_news_context(request),

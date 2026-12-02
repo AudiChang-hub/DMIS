@@ -125,7 +125,8 @@ services:
     restart: unless-stopped
 
   cloudflared:
-    image: cloudflare/cloudflared:latest
+    # 鎖定正式站實際執行的版本（2026-12-02 核對 digest sha256:6b599ca3…）；升級改這裡，回切才拿得到同一版。
+    image: cloudflare/cloudflared:2026.3.0
     user: "${DJANGO_UID:-1000}:${DJANGO_GID:-1000}"
     command:
       - tunnel

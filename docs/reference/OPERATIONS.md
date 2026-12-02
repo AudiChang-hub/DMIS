@@ -72,6 +72,8 @@ daphne 取最左邊的值，用戶端可偽造，登入節流就失效）。登�
 每行一筆 JSON，`rt` 是總耗時（含使用者上傳／下載），`urt` 是 Django 處理時間，`rid` 對應畫面上的
 查修編號；只記路徑，不記查詢字串與來源 IP，`/health/` 不記。tunnel-proxy 每次啟動時把上一段改名
 壓縮為 `access-日期.log.gz`，保留 30 天。Django 處理超過 3 秒的請求另記 `slow_request` 到 web 日誌。
+500 錯誤在 web 日誌先有 `ERROR django.request` 完整 traceback，緊接著 `request_failed request_id=…`（對應查修編號）；
+4xx 不記。`sales.*` 等 INFO 訊息經 root logger 輸出到同一日誌（T-398）。
 不需要時移除 compose 的兩行掛載與 `tunnel-proxy.conf` 的 `access_log /var/log/dmis/…` 即回復。
 
 Tunnel token 只存於 `secrets/cloudflare-tunnel.token`，檔案權限設為 `600`；不得提交
@@ -133,6 +135,7 @@ chmod +x scripts/deploy_django.sh scripts/deploy_web_bluegreen.sh scripts/backup
 - 媒體每日同步目前鏡像，另建立每週與每月封存。
 - 每週與每月封存每期只建立一次；已存在（例如凌晨 root 排程已建立）就保留原檔，部署當天再跑備份不會因覆寫被拒而中止。
 - 部署前備份（`deploy_django.sh`）只做每日備份與媒體鏡像（`DMIS_BACKUP_DAILY_ONLY=1`），週／月封存只由此排程（root）建立；週日或每月 1 號凌晨排程跑完前部署也不會因封存資料夾屬 root 而中止。
+- 備份成功後寫 `restore-drills/backup-latest.json`（只有完成時間，0644；web 容器已唯讀掛載該目錄）；寫不進去只記 WARNING，不影響備份與部署。superuser 首頁在它超過 36 小時、找不到，或還原演練失敗／逾期時顯示「備份需要檢查」（T-398）。部署前備份在 `git merge` 前執行、用的是舊腳本，所以首次上線後要到下一次排程備份才會產生此檔。
 
 ```bash
 findmnt /srv/dmis-data

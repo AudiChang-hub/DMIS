@@ -8,6 +8,7 @@ COMPOSE_FILE=${DMIS_COMPOSE_FILE:-${PROJECT_DIR}/docker-compose.django.yml}
 MEDIA_DIR=${DJANGO_MEDIA_PATH:-${DATA_ROOT}/media}
 BACKUP_ROOT=${DMIS_BACKUP_ROOT:-${DATA_ROOT}/backups}
 LOCK_FILE=${DMIS_BACKUP_LOCK_FILE:-${DATA_ROOT}/.backup.lock}
+STATUS_DIR=${DMIS_BACKUP_STATUS_DIR:-${DATA_ROOT}/restore-drills}
 # 部署前備份只建立新備份；過期清理只由每日排程（root）執行，避免部署帳號刪不掉 root 檔案而中止部署。
 SKIP_PRUNE=${DMIS_BACKUP_SKIP_PRUNE:-0}
 # 部署前備份只做每日備份：週／月封存資料夾屬 root，只由每日排程（root）建立；
@@ -103,5 +104,21 @@ else
     find "$BACKUP_ROOT/media/weekly" -type f -name '*.tar.gz' -mtime +56 -delete
     find "$BACKUP_ROOT/media/monthly" -type f -name '*.tar.gz' -mtime +370 -delete
 fi
+
+# 首頁備份提示（T-398）讀這個檔：只含完成時間，放在 web 容器已唯讀掛載的演練狀態目錄。
+# 寫不進去只記警告，不讓備份或部署因此失敗；root 排程寫的檔也要讓容器帳號讀得到，所以設 0644。
+publish_backup_status() {
+    local target="$STATUS_DIR/backup-latest.json"
+    local temporary="${target}.tmp"
+    if ! {
+        printf '{"backup_at": "%s"}\n' "$(date --iso-8601=seconds)" >"$temporary" &&
+            chmod 0644 "$temporary" &&
+            mv -f "$temporary" "$target"
+    }; then
+        rm -f "$temporary" || true
+        log "WARNING: 無法更新備份狀態檔 $target（備份本身已完成）"
+    fi
+}
+publish_backup_status
 
 log "備份完成：$daily_db"

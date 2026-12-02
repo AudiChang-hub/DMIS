@@ -38,3 +38,37 @@
 @media (max-width: 600px) {
   .home-task { min-height: 0; }
 }
+/* 首頁「你有 N 張訂單還沒送出」（T-386）：左側待處理邊條，寬版標題與清單左右並排，窄版上下疊放。 */
+.home-drafts { display: grid; margin-bottom: var(--stack-gap); padding: var(--card-pad); gap: var(--stack-gap-sm) var(--stack-gap); color: var(--ink); background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--radius); box-shadow: inset 4px 0 0 var(--amber-strong), var(--shadow-soft); }
+.home-drafts__head { display: grid; min-width: 0; align-content: start; gap: var(--space-2); }
+.home-drafts__head h2 { margin: 0; font-family: var(--font-display); font-size: var(--text-xl); line-height: 1.3; text-wrap: balance; }
+.home-drafts__count { font-size: var(--text-2xl); font-weight: 800; font-variant-numeric: tabular-nums; }
+.home-drafts__head p { margin: 0; font-size: var(--text-sm); line-height: 1.6; }
+.home-drafts__links { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); padding-top: var(--space-1); }
+.home-drafts__links a { display: inline-flex; min-height: 32px; align-items: center; gap: var(--space-1); color: var(--action-text); font-weight: 750; text-underline-offset: 3px; }
+.home-drafts__links a:hover { text-decoration: underline; }
+.home-drafts__links a:focus-visible, .home-drafts__row .button:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.home-drafts__links span { transition: transform var(--dur-2) var(--ease-out); }
+.home-drafts__links a:hover span { transform: translateX(3px); }
+.home-drafts__links .home-drafts__others { color: var(--muted); font-weight: 650; }
+.home-drafts__list { display: grid; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.home-drafts__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--line-soft); }
+.home-drafts__row:first-child { padding-top: 0; border-top: 0; }
+.home-drafts__row:last-child { padding-bottom: 0; }
+.home-drafts__info { display: grid; min-width: 0; gap: var(--space-1); }
+.home-drafts__info strong { overflow-wrap: anywhere; }
+.home-drafts__meta { color: var(--muted); font-size: var(--text-sm); line-height: 1.5; overflow-wrap: anywhere; }
+.home-drafts__meta time { font-variant-numeric: tabular-nums; }
+.home-drafts__when { white-space: nowrap; }
+@media (min-width: 900px) {
+  .home-drafts { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); }
+}
+@media (max-width: 600px) {
+  .home-drafts__dot { display: none; }
+  .home-drafts__when { display: block; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-drafts__links span { transition: none; }
+  .home-drafts__links a:hover span { transform: none; }
+}
+@media print { .home-drafts { display: none; } }

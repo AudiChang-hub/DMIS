@@ -4273,6 +4273,7 @@ def dashboard(request):
     from sales.access.services import policy_for
     from config.release_notes import RELEASE
     from sales.services.home_favorites import favorite_context
+    from sales.services.home_drafts import home_draft_context
     if request.GET.get("q", "").strip():
         if not policy_for(request).route("order_list"):
             raise PermissionDenied
@@ -4281,6 +4282,7 @@ def dashboard(request):
         "release": RELEASE,
         "deletion_pending_count": SalesOrder.objects.filter(deletion_requested_at__isnull=False).count() if policy_for(request).root else 0,
         "unread_notification_count": request.user.dmis_notifications.filter(channel="in_app", read_at__isnull=True).count(),
+        **home_draft_context(request.user, policy_for(request)),
         **favorite_context(request.user, UserAppearancePreference.objects.filter(user=request.user).first(), policy=policy_for(request)),
         **home_news_context(request),
     })

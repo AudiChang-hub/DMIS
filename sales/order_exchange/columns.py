@@ -213,8 +213,10 @@ LEGACY_EXPORT = (
     Column("owner_phone", "手機", "owner", _attr("owner_phone"), editable=True),
     Column("owner_email", "Email", "owner", _attr("owner_email"), editable=True),
     Column("delivery_destination", "自送托運地點", "delivery", _attr("delivery_destination"), editable=True),
-    Column("invoice_date", "發票日期", "history", _op("invoice_date", ""), DATE),
-    Column("balance_invoice_number", "尾款發票號碼", "history", _op("balance_invoice_number", "")),
+    # T-388：發票日期與號碼改在訂單頁領牌步驟編輯，選欄畫面從「停用欄位」移到和車牌號碼、領牌日同一組；
+    # 欄名、欄位順序、預設勾選與回匯（仍只能看）都不變。
+    Column("invoice_date", "發票日期", "order", _op("invoice_date", ""), DATE),
+    Column("balance_invoice_number", "尾款發票號碼", "order", _op("balance_invoice_number", "")),
     Column("subsidy_type", "補助方案", "subsidy", _attr("subsidy_type")),
     Column("subsidy_amount", "補助金額", "subsidy", _op("subsidy_amount", 0), MONEY),
     Column("bank_name", "銀行", "pii", _op("bank_name", ""), permission="payout_account"),

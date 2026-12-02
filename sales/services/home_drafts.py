@@ -1,7 +1,7 @@
 """首頁「你有 N 張訂單還沒送出」卡片（T-386）。
 
 範圍沿用全部訂單「未完成草稿」的 scoped_drafts，再只取自己帳號（owner_account）的草稿；
-admin 另外看到其他人的草稿數，非 admin 不計算別人的草稿。沒有建單權限（order_create）時不查詢。
+admin 另外看到其他人的草稿數（自己沒有草稿時改顯示只有這一行的精簡卡片），非 admin 不計算別人的草稿。沒有建單權限（order_create）時不查詢。
 """
 from django.urls import reverse
 
@@ -31,7 +31,14 @@ def home_draft_context(user, policy):
     own = visible.filter(owner_account=user)
     count = own.count()
     if not count:
-        return {"home_drafts": None}
+        # admin 自己沒有草稿、但其他人有時，只顯示精簡卡片「其他人還有 N 張草稿」（使用者 2026-12-02）。
+        others = visible.exclude(owner_account=user).count() if policy.root else 0
+        if not others:
+            return {"home_drafts": None}
+        return {"home_drafts": {
+            "count": 0, "rows": [], "more": False, "others_count": others,
+            "list_url": f"{reverse('order_list')}?drafts=1#drafts",
+        }}
     drafts = list(own.order_by("-updated_at", "pk")[:PREVIEW_LIMIT])
     labels = _vehicle_labels(drafts)
     rows = [

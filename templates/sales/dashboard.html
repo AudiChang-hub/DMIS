@@ -6,7 +6,10 @@
 {% now "G" as current_hour %}{% now "Y 年 n 月 j 日 l" as today_label %}
 <section class="hero-row compact-hero home-hero"><div><p class="eyebrow">{{ today_label }}</p><h1>{% if current_hour|add:0 < 11 %}早安{% elif current_hour|add:0 < 18 %}午安{% else %}晚安{% endif %}，{{ user.get_full_name|default:user.username }}</h1><p class="muted">{% site_text 'dashboard.710cd31a0032' %}</p></div>{% if_access 'announcement_manage' %}<div class="hero-actions"><a class="button ghost" href="{% url 'announcement_manage' %}">管理系統公告</a></div>{% endif_access %}</section>
 {% help_start_card %}
-{% if home_drafts %}{% if_access 'order_create' %}<section class="home-drafts" aria-labelledby="home-drafts-title" data-home-drafts>
+{% if home_drafts and not home_drafts.count %}{% if_access 'order_create' %}<section class="home-drafts home-drafts--others" aria-labelledby="home-drafts-others-title" data-home-drafts-compact>
+  <h2 id="home-drafts-others-title">其他人還有 <strong class="home-drafts__count">{{ home_drafts.others_count }}</strong> 張草稿</h2>
+  <a class="home-drafts__all" href="{{ home_drafts.list_url }}" data-home-drafts-others>看全部草稿<span aria-hidden="true">→</span></a>
+</section>{% endif_access %}{% elif home_drafts %}{% if_access 'order_create' %}<section class="home-drafts" aria-labelledby="home-drafts-title" data-home-drafts>
   <div class="home-drafts__head">
     <h2 id="home-drafts-title">你有 <strong class="home-drafts__count">{{ home_drafts.count }}</strong> 張訂單還沒送出</h2>
     <p class="muted">草稿已自動儲存，按「繼續填」回到上次停下的地方。</p>

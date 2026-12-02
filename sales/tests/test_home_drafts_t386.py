@@ -143,3 +143,40 @@ class HomeDraftCardTests(TestCase):
         self.assertEqual(len(many), len(one))
         vehicle_queries = [query["sql"] for query in many.captured_queries if '"sales_vehiclemodel"' in query["sql"]]
         self.assertEqual(len(vehicle_queries), 1, vehicle_queries)
+
+    # 使用者 2026-12-02 追加：admin 自己沒有草稿、其他人有時，顯示只有「其他人還有 N 張草稿」的精簡卡片。
+    def test_admin_without_own_drafts_sees_compact_other_count_card(self):
+        self.draft(self.sales, "合成車主甲", minutes_ago=1)
+        self.draft(self.colleague, "合成車主乙", minutes_ago=2)
+        self.draft(None, "合成車主無帳號", minutes_ago=3)
+        response = self.home(self.admin)
+        card = response.context["home_drafts"]
+        self.assertEqual((card["count"], card["others_count"], card["rows"]), (0, 3, []))
+        self.assertContains(response, "data-home-drafts-compact")
+        self.assertContains(response, '其他人還有 <strong class="home-drafts__count">3</strong> 張草稿')
+        self.assertContains(response, f'href="{reverse("order_list")}?drafts=1#drafts" data-home-drafts-others')
+        self.assertNotContains(response, 'class="home-drafts__list"')
+        self.assertNotContains(response, "home-drafts__row")
+        self.assertNotContains(response, "張訂單還沒送出</h2>")
+        self.assertNotContains(response, "合成車主甲")
+        text = response.content.decode()
+        self.assertLess(text.index("data-home-drafts-compact"), text.index("待刪除審核"))
+
+    def test_admin_without_any_drafts_renders_nothing(self):
+        response = self.home(self.admin)
+        self.assertIsNone(response.context["home_drafts"])
+        self.assertNotContains(response, "data-home-drafts")
+
+    def test_non_admin_with_only_other_drafts_still_renders_nothing(self):
+        self.draft(self.colleague, "合成車主乙", minutes_ago=1)
+        self.draft(self.admin, "合成車主管理", minutes_ago=2)
+        response = self.home(self.sales)
+        self.assertIsNone(response.context["home_drafts"])
+        self.assertNotContains(response, "data-home-drafts")
+
+    def test_admin_with_own_drafts_keeps_full_card(self):
+        self.draft(self.admin, "合成車主管理", minutes_ago=1)
+        self.draft(self.sales, "合成車主甲", minutes_ago=2)
+        response = self.home(self.admin)
+        self.assertContains(response, "data-home-drafts>")
+        self.assertNotContains(response, "data-home-drafts-compact")

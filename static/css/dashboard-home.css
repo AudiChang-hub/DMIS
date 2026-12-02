@@ -45,11 +45,11 @@
 .home-drafts__count { font-size: var(--text-2xl); font-weight: 800; font-variant-numeric: tabular-nums; }
 .home-drafts__head p { margin: 0; font-size: var(--text-sm); line-height: 1.6; }
 .home-drafts__links { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); padding-top: var(--space-1); }
-.home-drafts__links a { display: inline-flex; min-height: 32px; align-items: center; gap: var(--space-1); color: var(--action-text); font-weight: 750; text-underline-offset: 3px; }
-.home-drafts__links a:hover { text-decoration: underline; }
-.home-drafts__links a:focus-visible, .home-drafts__row .button:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
-.home-drafts__links span { transition: transform var(--dur-2) var(--ease-out); }
-.home-drafts__links a:hover span { transform: translateX(3px); }
+:is(.home-drafts__links, .home-drafts--others) a { display: inline-flex; min-height: 32px; align-items: center; gap: var(--space-1); color: var(--action-text); font-weight: 750; text-underline-offset: 3px; }
+:is(.home-drafts__links, .home-drafts--others) a:hover { text-decoration: underline; }
+:is(.home-drafts__links, .home-drafts--others) a:focus-visible, .home-drafts__row .button:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+:is(.home-drafts__links, .home-drafts--others) a span { transition: transform var(--dur-2) var(--ease-out); }
+:is(.home-drafts__links, .home-drafts--others) a:hover span { transform: translateX(3px); }
 .home-drafts__links .home-drafts__others { color: var(--muted); font-weight: 650; }
 .home-drafts__list { display: grid; min-width: 0; margin: 0; padding: 0; list-style: none; }
 .home-drafts__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--line-soft); }
@@ -63,12 +63,16 @@
 @media (min-width: 900px) {
   .home-drafts { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); }
 }
+/* admin 自己沒有草稿、其他人有時的精簡卡片：單行、不加待處理邊條，醒目程度低於上面的完整卡片。 */
+.home-drafts--others { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; padding-block: var(--space-4); box-shadow: var(--shadow-soft); }
+.home-drafts--others h2 { margin: 0; font-size: var(--text-md); line-height: 1.4; }
+.home-drafts--others .home-drafts__count { font-size: inherit; }
 @media (max-width: 600px) {
   .home-drafts__dot { display: none; }
   .home-drafts__when { display: block; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .home-drafts__links span { transition: none; }
-  .home-drafts__links a:hover span { transform: none; }
+  :is(.home-drafts__links, .home-drafts--others) a span { transition: none; }
+  :is(.home-drafts__links, .home-drafts--others) a:hover span { transform: none; }
 }
 @media print { .home-drafts { display: none; } }

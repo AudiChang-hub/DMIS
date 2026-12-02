@@ -31,7 +31,7 @@ TAB_STEP = {
 
 STATE_LABELS = {
     "done": "已完成", "current": "目前步驟", "todo": "待處理", "optional": "隨時可填", "locked": "尚未開放",
-    "reference": "查閱",
+    "reference": "查閱", "na": "不適用",
 }
 
 
@@ -170,6 +170,10 @@ def build_order_steps(order, *, next_actions=None, requested=None, summary=None)
         current = ACTION_STEP.get(next_actions.primary.key)
     if order.is_cancelled_sale:
         current = "closing"
+        # 已取消／例外結案：沒做完的步驟不會再做，顯示「不適用」而不是待處理（T-397 A-30）。
+        for key in step_order:
+            if steps[key]["state"] in {"todo", "locked"}:
+                steps[key]["state"] = "na"
     if current and steps[current]["state"] in {"todo", "optional"}:
         steps[current]["state"] = "current"
     for key, step in steps.items():

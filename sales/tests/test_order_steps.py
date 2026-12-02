@@ -147,3 +147,33 @@ class OrderStepTests(TestCase):
         self.assertTrue(order.is_delivered)
         self.assertTrue(balance.confirmed)
         self.assertEqual(balance.received_amount, Decimal("75000"))
+
+    def test_delivery_message_says_awaiting_close_not_closed(self):
+        """T-397 A-01：交車完成只進入「已交車／待結案」，提示不能寫「已結案」。"""
+        order, _vehicle = self.registered_v2()
+        self.client.force_login(self.user)
+        payload = {**self.delivery_payload(), "balance-received_amount": "75000",
+                   "balance-received_on": "2026-08-05", "balance-payment_method": "現金"}
+        response = self.client.post(reverse("delivery_complete", args=[order.pk]), payload, follow=True)
+        order.refresh_from_db()
+        self.assertTrue(order.awaiting_close)
+        self.assertNotContains(response, "訂單已結案")
+        self.assertContains(response, "已交車／待結案")
+        self.assertContains(response, "確認結案")
+
+    def test_cancelled_order_unfinished_steps_are_not_applicable(self):
+        """T-397 A-30：已取消的訂單，沒做完的步驟顯示「不適用」，不再是橘色待處理。"""
+        order, _vehicle = self.make_order(deposit=Decimal("5000"))
+        SalesOrder.objects.filter(pk=order.pk).update(allocated_vehicle=None, status=SalesOrder.Status.CANCELLED)
+        order.refresh_from_db()
+        steps = build_order_steps(order, next_actions=build_order_next_actions(order))["steps"]
+        for key in ("allocation", "registration", "delivery"):
+            self.assertEqual(steps[key]["state"], "na", key)
+            self.assertEqual(steps[key]["state_label"], "不適用", key)
+        self.assertEqual(steps["order"]["state"], "done")
+        self.assertEqual(steps["closing"]["state"], "current")
+        self.client.force_login(self.user)
+        page = self.client.get(reverse("order_detail", args=[order.pk])).content.decode()
+        tab = page.split('id="tab-allocation"', 1)[0].rsplit("<a ", 1)[1]
+        self.assertIn("is-na", tab)
+        self.assertNotIn("is-todo", tab)

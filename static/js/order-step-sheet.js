@@ -16,7 +16,7 @@
   const mainTabs = () => tabs().filter((tab) => tab.classList.contains("is-main"));
   const viewing = () => tabs().find((tab) => tab.getAttribute("aria-selected") === "true") || tabs().find((tab) => tab.classList.contains("is-active"));
   const text = (tab, selector) => tab.querySelector(selector)?.textContent.trim() || "";
-  const stateOf = (tab) => (tab.className.match(/\bis-(done|current|todo|optional|locked|reference)\b/) || [])[1] || "";
+  const stateOf = (tab) => (tab.className.match(/\bis-(done|current|todo|optional|locked|reference|na)\b/) || [])[1] || "";
 
   // 「正在看」：按鈕上的第 N／7 步跟著目前打開的步驟走。
   const describe = (tab) => {

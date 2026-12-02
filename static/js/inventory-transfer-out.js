@@ -304,7 +304,20 @@
     if (!element) return;
     choose(options.findIndex((option) => option.element === element));
   });
-  nameInput.addEventListener("blur", () => setExpanded(false));
+  // T-397 B-02：按下「確認調出」等元素時輸入框會先失焦；若當下收起清單，下方按鈕往上移，
+  // 放開滑鼠時已不在按鈕上，這一下就不算點擊（要按第二次）。按住期間先不收，放開、點擊處理完再收。
+  let pressing = false;
+  form.addEventListener("pointerdown", (event) => {
+    if (event.target !== nameInput && !list.contains(event.target)) pressing = true;
+  });
+  const release = () => {
+    if (!pressing) return;
+    pressing = false;
+    window.setTimeout(() => { if (document.activeElement !== nameInput) setExpanded(false); });
+  };
+  document.addEventListener("pointerup", release);
+  document.addEventListener("pointercancel", release);
+  nameInput.addEventListener("blur", () => { if (!pressing) setExpanded(false); });
   // 原生 <dialog> 按 Esc 會直接關閉；建議清單打開時先只收起清單。
   dialog.addEventListener("cancel", (event) => {
     if (!list.hidden) {

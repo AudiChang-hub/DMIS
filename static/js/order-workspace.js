@@ -309,7 +309,7 @@
   }
   // 訂金步驟（使用者 2026-10-20 T-29）：已收妥即入帳，金額、日期、方式一起鎖定（訂單表單已不帶訂金欄位，10-21 T-44）；
   // 同步更新步驟摘要與側欄狀態，不必重新載入。
-  const STEP_STATES = ['done', 'current', 'todo', 'optional', 'locked', 'reference'];
+  const STEP_STATES = ['done', 'current', 'todo', 'optional', 'locked', 'reference', 'na'];
   function setStepState(node, state) {
     if (!node) return;
     STEP_STATES.forEach(name => node.classList.remove(`is-${name}`));

@@ -167,6 +167,14 @@
   let ocrPollTimer = null;
   let pendingOcrResult = null;
   let draftTimer = null;
+  // T-397 A-16：還沒有草稿時，等使用者真的動手（打字、選取、按按鈕）才開始自動存；
+  // 載入時程式帶入車價等值也會觸發 input／change（isTrusted 為 false），不該因此留下空草稿。
+  let draftUserEdited = Boolean(draftId.value);
+  ["input", "change", "click"].forEach(type => orderForm.addEventListener(type, event => {
+    if (!event.isTrusted) return;
+    if (type === "click" && !event.target.closest?.("button, [role='button'], [role='option']")) return;
+    draftUserEdited = true;
+  }, true));
   let draftSaving = false;
   let draftQueued = false;
   let currentPriceRecommendation = null;
@@ -2136,7 +2144,7 @@
   }
 
   function scheduleDraft() {
-    if (editingOrderId || submittingOrder) return;
+    if (editingOrderId || submittingOrder || !draftUserEdited) return;
     clearTimeout(draftTimer);
     setDraftStatus("pending", "尚有變更，將自動儲存…");
     draftTimer = window.setTimeout(saveDraft, 5000);

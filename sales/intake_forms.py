@@ -82,6 +82,8 @@ class IntakeOrderForm(SalesOrderForm):
                 field.required = False
                 self.initial[name] = None
             self.initial["compulsory_insurance_period"] = 1
+            if not self.pricing_editable:
+                self._show_plan_installment_amounts()
         # 建單填了訂金就算已收到，送出時直接入帳（使用者 2026-10-20 T-29 方案 A，含接待模式）。
         self.fields["deposit_amount"].required = False
         self.fields["deposit_amount"].help_text = "填了就視為已收到，建立訂單時直接入帳。"
@@ -104,6 +106,26 @@ class IntakeOrderForm(SalesOrderForm):
                     self.initial["installment_opening_fee"] = self.catalog_summary["opening_fee"]
             except ValidationError:
                 pass  # 保留草稿內容；送出時明確提示重新確認，不在載入時換價。
+
+    def _show_plan_installment_amounts(self):
+        """沒有調價權限時，開辦費、每期金額欄位停用且不存進草稿；改顯示所選方案的金額（T-397 A-02）。
+
+        只影響畫面顯示：第 6 步試算從欄位讀開辦費，空白會被當成 0。送出時 clean() 仍以方案金額為準。
+        """
+        source = self.data if self.is_bound else self.initial
+        if source.get("payment_type") != SalesOrder.PaymentType.INSTALLMENT:
+            return
+        try:
+            model_id, periods = int(source.get("vehicle_model")), int(source.get("installment_periods"))
+        except (TypeError, ValueError):
+            return
+        version = resolve_installment_plan_version(model_id, timezone.localdate())
+        option = version.options.filter(
+            periods=periods, company__name=source.get("installment_company"), company__active=True,
+        ).first() if version else None
+        if option:
+            self.initial["installment_monthly"] = option.monthly_amount
+            self.initial["installment_opening_fee"] = option.opening_fee
 
     def clean(self):
         data = super().clean()

@@ -232,9 +232,9 @@ def build_order_overview(order, *, include_finance=True):
             _row("費率級距", registration_rate_label(order.registration_rate_class, getattr(model, "displacement_cc", None))
                  if order.registration_rate_class else ""),
             _row("領牌完成", _join(_datetime(order.registration_completed_at), order.registration_completed_by, sep="　")),
-            # 領牌步驟的發票號碼與發票日期（T-388，營運資料既有欄位；匯入單的舊值照樣顯示）。
-            _row("發票號碼", operations.balance_invoice_number if operations else "", mono=True),
+            # 領牌步驟的發票號碼與發票日期（T-388，營運資料既有欄位；匯入單的舊值照樣顯示）。日期在前、號碼在後，和表單一致（T-391）。
             _row("發票日期", _date(operations.invoice_date) if operations else "", mono=True),
+            _row("發票號碼", operations.balance_invoice_number if operations else "", mono=True),
         ]),
         _dealer_reward_section(order, include_finance),
         _section("price", "金額與付款", [

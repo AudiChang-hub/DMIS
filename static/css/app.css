@@ -2157,7 +2157,7 @@ input[type="file"].form-control { padding: var(--space-3); }
 .registration-data-form {
   display: grid; padding: var(--inset-pad);
   grid-template-columns: minmax(160px, .8fr) minmax(200px, 1fr) auto;
-  grid-template-areas: "date plate submit" "help help ." "invoice-number invoice-date .";
+  grid-template-areas: "date plate submit" "help help ." "invoice-date invoice-number .";
   align-items: end; column-gap: var(--stack-gap-sm); row-gap: var(--space-2);
   background: var(--surface-soft); border: 1px solid var(--line); border-radius: var(--radius-lg);
 }
@@ -3933,11 +3933,11 @@ input.acquisition-choice { position: absolute; width: 1px; height: 1px; margin: 
 
   .registration-data-form, .other-insurance__form, .other-subsidy-documents__form, .reallocation-panel form { grid-template-columns: 1fr; }
   .registration-data-form {
-    grid-template-areas: "date" "plate" "help" "invoice-number" "invoice-date" "submit";
+    grid-template-areas: "date" "plate" "help" "invoice-date" "invoice-number" "submit";
     row-gap: var(--space-3);
   }
   .registration-data-form__submit { width: 100%; }
-  .registration-data-form__invoice-date { margin-top: 0; }
+  .registration-data-form__invoice-number { margin-top: 0; }
   .subsidy-summary { grid-template-columns: 1fr 1fr; }
   .subsidy-summary .button { grid-column: 1 / -1; }
   .payout-summary__action { grid-column: 1 / -1; justify-self: stretch; }

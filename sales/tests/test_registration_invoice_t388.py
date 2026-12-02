@@ -97,6 +97,21 @@ class RegistrationInvoiceTests(TestCase):
         self.assertEqual(page.count('name="invoice_date"'), 1)
         self.assertNotIn(">尾款發票號碼<", page)
 
+    def test_t391_invoice_date_left_and_number_right(self):
+        """T-391：發票日期在左（領牌日期下方）、發票號碼在右（車牌下方）；模板順序＝Tab 順序＝手機單欄順序。"""
+        from pathlib import Path
+
+        from django.conf import settings
+
+        _, form = self.registration_form_html()
+        order = [form.index(key) for key in ('name="registration_date"', 'name="final_plate_number"',
+                                             'name="invoice_date"', 'name="balance_invoice_number"', "data-autosave-status")]
+        self.assertEqual(order, sorted(order))
+        css = (Path(settings.BASE_DIR) / "static" / "css" / "app.css").read_text(encoding="utf-8")
+        self.assertIn('"date plate submit" "help help ." "invoice-date invoice-number ."', css)
+        self.assertIn('"date" "plate" "help" "invoice-date" "invoice-number" "submit"', css)
+        self.assertNotRegex(css, r"\.registration-data-form__[\w-]+\s*\{[^}]*\border\s*:")
+
     def test_autosave_writes_existing_fields_and_audits(self):
         response = self.autosave(registration_date="2026-11-20", final_plate_number="abc-0388",
                                  balance_invoice_number=f"  {INVOICE_NUMBER} ", invoice_date="2026-11-18")
@@ -183,7 +198,7 @@ class RegistrationInvoiceTests(TestCase):
         for label in ("發票號碼", "發票日期"):
             self.assertEqual((rows[label]["value"], rows[label]["copy"]), ("—", ""), "沒有值和其他空欄位一樣顯示「—」")
         labels = list(rows)
-        self.assertEqual(labels[-2:], ["發票號碼", "發票日期"])
+        self.assertEqual(labels[-2:], ["發票日期", "發票號碼"])
         self.autosave(registration_date="2026-11-20", final_plate_number="ABC-0388",
                       balance_invoice_number=INVOICE_NUMBER, invoice_date="2026-11-18")
         rows = self.overview_rows()

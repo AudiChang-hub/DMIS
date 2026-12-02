@@ -37,9 +37,13 @@ def run(page, base, out, assets, facts):
                            "return c&&c.dataset.state==='saved'&&!c.hasAttribute('data-sending')"
                            "&&document.querySelector('#registration-completion.is-ready')}", timeout=20000)
     page.wait_for_timeout(500)
+    # 2.50.0 領牌資料多了發票號碼與發票日期（T-388），「③ 確認完成」超出 1400 高的畫面；只有這張暫時拉高，拍完改回原尺寸。
+    size = page.viewport_size
+    page.set_viewport_size({"width": size["width"], "height": 1700})
     shot(page, out / "02-registration.jpg", [{"sel": mark(page, "#reg_registration_date", "reg-date", ".field"), "n": 1},
                                              {"sel": mark(page, "#reg_final_plate_number", "reg-plate", ".field"), "n": 2},
                                              {"sel": mark(page, "button:has-text('確認完成')", "reg-done"), "n": 3}], margin=30)
+    page.set_viewport_size(size)
     page.click("button:has-text('確認完成')")
     page.wait_for_timeout(700)
     lock = mark(page, "button:has-text('確認完成並鎖定')", "lock")

@@ -61,8 +61,19 @@ def home(page, base, out, assets, facts):
     page.goto(f"{base}/", wait_until="networkidle")
     if "12/1 起 SUI 125 現金價調整" not in page.evaluate(TEXT, "main"):
         raise RuntimeError("首頁沒有示範公告；請先跑 seed_help_demo --manage")
-    shot(page, out / "01-dashboard.jpg", [{"sel": "a[href$='home-favorites/']", "n": 1}, {"sel": ".news-tabs", "n": 2}],
-         margin=30, max_height=1000)
+    marks = [{"sel": "a[href$='home-favorites/']", "n": 1}, {"sel": ".news-tabs", "n": 2}]
+    if page.locator("[data-home-drafts]").count():
+        # 2.49.0 首頁最上方多了草稿卡片（T-386；topics 的 multi_payment 會留一張 admin 草稿）：從草稿卡片截到公告頁籤。
+        # 1100 高裝不下，這張暫時拉高，拍完改回。
+        page.set_viewport_size({"width": 1440, "height": 1400})
+        page.evaluate("window.scrollTo({top:0,behavior:'instant'})")
+        page.wait_for_timeout(250)
+        top, bottom = page.evaluate("()=>[document.querySelector('[data-home-drafts]').getBoundingClientRect().top,"
+                                    "document.querySelector('.news-tabs').getBoundingClientRect().bottom]")
+        clip(page, out / "01-dashboard.jpg", marks, (0, top - 24, 1440, bottom - top + 24 + 30))
+        page.set_viewport_size({"width": 1440, "height": 1100})
+    else:  # 只拍 basics 時沒有草稿，照原本的範圍
+        shot(page, out / "01-dashboard.jpg", marks, margin=30, max_height=1000)
     page.goto(f"{base}/account/home-favorites/", wait_until="networkidle")
     page.fill("[data-favorites-search]", "草稿")
     page.wait_for_timeout(400)

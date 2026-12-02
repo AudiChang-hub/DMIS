@@ -16,9 +16,11 @@ FIELDS = dict(owner_name='owner_name', number='number', machine='_sort_machine',
               profit='_sort_profit', source='_sort_source', status='_sort_status', note='note')
 
 
-# 沒指定排序時的預設（T-204，使用者 2026-11-17）：進行中／已交車／已結案先依領牌日期新→舊
-# （未領牌排最前，同使用者點選的規則），再依訂單成立日期新→舊；已取消與不分頁籤時維持訂單版本日期。
-DATE_DEFAULT_TABS = ('open', 'delivered', 'closed')
+# 沒指定排序時的預設（T-204，使用者 2026-11-17）：先依領牌日期新→舊
+# （未領牌排最前，同使用者點選的規則），再依訂單成立日期新→舊。
+# T-387（使用者 2026-12-02）：全部訂單五個頁籤（含全部、已取消）都用這個預設；其他頁籤值維持訂單版本日期。
+# 營運總表側邊明細不走這裡，固定用訂單版本日期（ops_drawer_views.ops_drawer_orders）。
+DATE_DEFAULT_TABS = ('all', 'open', 'delivered', 'closed', 'cancelled')
 DATE_DEFAULT_TOKENS = ('-registration_date', '-established_on')
 
 

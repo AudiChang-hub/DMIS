@@ -180,7 +180,7 @@ class OrderSortingTests(TestCase):
 
     def test_default_sort_by_registration_then_established_per_tab(self):
         # T-204（使用者 2026-11-17）：進行中／已交車／已結案沒指定排序時，
-        # 領牌日期新→舊（未領牌排最前）→ 訂單成立日期新→舊 → pk；已取消維持訂單版本日期。
+        # 領牌日期新→舊（未領牌排最前）→ 訂單成立日期新→舊 → pk；T-387（使用者 2026-12-02）起已取消也一樣。
         from django.utils import timezone
         template = self.orders[0]
         # 共用的 4 張單日期都放到最舊，只比對前 5 張。
@@ -216,11 +216,11 @@ class OrderSortingTests(TestCase):
                 self.assertEqual(list(rows.context['orders'])[:5], expected)
                 self.assertContains(rows, '目前排序：預設（領牌日期由新到舊 → 訂單成立日期由新到舊）')
 
-        # 已取消不動：仍是訂單版本日期新→舊。
+        # T-387：已取消也改成領牌日期新→舊 → 訂單成立日期新→舊。
         SalesOrder.objects.update(status=SalesOrder.Status.CANCELLED, closed_at=None)
         cancelled = self.client.get(reverse('order_list'), {'tab': 'cancelled'})
-        self.assertEqual(list(cancelled.context['orders'])[:5], [no_reg_old, old_reg, tie_a, no_reg_new, new_reg])
-        self.assertContains(cancelled, '目前排序：預設（訂單版本日期由新到舊）')
+        self.assertEqual(list(cancelled.context['orders'])[:5], expected)
+        self.assertContains(cancelled, '目前排序：預設（領牌日期由新到舊 → 訂單成立日期由新到舊）')
 
         # 使用者自己點的排序不受預設影響。
         SalesOrder.objects.update(status=SalesOrder.Status.ALLOCATION_PENDING)

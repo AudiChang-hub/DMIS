@@ -32,7 +32,7 @@ def ops_drawer_orders(request):
     """訂單明細：吃跟全部訂單一樣的篩選參數，張數和全部訂單相同；show=profit 時多一欄淨利（要看得到淨利）。"""
     from sales.services.order_filters import filter_order_analysis
     from sales.services.order_intake import scoped_drafts, scoped_orders
-    from sales.services.order_sorting import default_sort, sort_orders
+    from sales.services.order_sorting import sort_orders
     from sales.services.profit_access import profit_is_unlocked
     from sales.views import _without_profit_filter
 
@@ -50,8 +50,8 @@ def ops_drawer_orders(request):
         })
     orders = scoped_orders(request.user).select_related("vehicle_model", "operations", "source")
     orders = filter_order_analysis(orders, params)
-    tokens, _label = default_sort("all")
-    orders = sort_orders(orders, tokens)
+    # 訂單版本日期由新到舊（T-387 前 default_sort("all") 的結果）；全部訂單的預設排序改了，這裡維持不變。
+    orders = sort_orders(orders, [])
     total = orders.count()
     show_profit = profit_visible and params.get("show") == "profit"
     date_basis = params.get("date_basis", "")

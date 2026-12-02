@@ -40,14 +40,14 @@ class OrderListAllTabTests(TestCase):
         return response.context["order_tabs"]
 
     def test_all_tab_is_first_and_counts_every_stage(self):
-        response = self.client.get(reverse("order_list"))
+        response = self.client.get(reverse("order_list"), {"tab": "all"})
         tabs = self.tabs(response)
         self.assertEqual([tab["key"] for tab in tabs], ["all", "open", "delivered", "closed", "cancelled"])
         first = tabs[0]
         self.assertEqual((first["label"], first["hint"]), ("全部", "所有階段"))
         self.assertEqual(first["count"], 5)
         self.assertEqual(first["count"], sum(tab["count"] for tab in tabs[1:]))
-        # 使用者 2026-12-01 決定：沒帶頁籤、也沒有任何搜尋篩選時，預設停在「全部」。
+        # T-387（使用者 2026-12-02）：沒帶頁籤時預設改回「進行中」；這裡驗點了「全部」的畫面。
         self.assertEqual(response.context["order_tab"], "all")
         self.assertTrue(first["active"])
         self.assertFalse(any(tab["active"] for tab in tabs[1:]))
@@ -65,9 +65,9 @@ class OrderListAllTabTests(TestCase):
         open_tab = self.client.get(reverse("order_list"), {"tab": "open"})
         self.assertEqual(open_tab.context["order_tab"], "open")
         self.assertEqual({o.pk for o in open_tab.context["orders"]}, {self.open_a.pk, self.open_b.pk})
-        # 沒帶頁籤時每頁筆數表單不加 tab，換筆數後仍是「全部」。
+        # T-387：沒帶頁籤時換筆數停在預設「進行中」。
         again = self.client.get(reverse("order_list"), {"per_page": 25})
-        self.assertEqual(again.context["order_tab"], "all")
+        self.assertEqual(again.context["order_tab"], "open")
 
     def test_explicit_all_lists_every_stage_and_is_active(self):
         response = self.client.get(reverse("order_list"), {"tab": "all"})
@@ -129,29 +129,29 @@ class OrderListAllTabTests(TestCase):
         self.assertTrue(self.tabs(back)[0]["active"])
 
     def test_default_without_tab_is_all_sorted_by_version_date(self):
-        # 與 2.47.8 版本說明一致：停在「全部」沒有自己點排序時，依訂單版本日期由新到舊。
+        # T-387（使用者 2026-12-02）：沒帶頁籤停在「進行中」，預設排序改為領牌日期由新到舊；2.47.8 版本說明是當時的紀錄，不改。
         response = self.client.get(reverse("order_list"))
-        self.assertEqual(response.context["order_tab"], "all")
+        self.assertEqual(response.context["order_tab"], "open")
         self.assertEqual(response.context["sort_value"], "")
-        self.assertEqual(response.context["default_sort_label"], "訂單版本日期由新到舊")
-        self.assertContains(response, "目前排序：預設（訂單版本日期由新到舊）")
+        self.assertEqual(response.context["default_sort_label"], "領牌日期由新到舊 → 訂單成立日期由新到舊")
+        self.assertContains(response, "目前排序：預設（領牌日期由新到舊 → 訂單成立日期由新到舊）")
         from config.release_notes import RELEASES
         note = next(release for release in RELEASES if release["version"] == "2.47.8")["changes"][0]["items"][0]
         self.assertIn("打開全部訂單時預設就停在「全部」", note)
         self.assertIn("依訂單版本日期由新到舊排列", note)
 
     def test_export_link_matches_list_default(self):
-        # 列表沒帶頁籤時顯示「全部」，匯出連結要帶 tab=all，匯出頁才不會落到自己的預設（進行中）。
+        # T-387：列表沒帶頁籤時停在「進行中」，和匯出頁自己的預設相同，匯出連結不再補 tab=all。
         def export_href(params):
             html = self.client.get(reverse("order_list"), params).content.decode()
             return re.search(r'href="([^"]+)" data-order-export-link', html).group(1).replace("&amp;", "&")
 
         export = reverse("order_export")
-        self.assertEqual(export_href({}), f"{export}?tab=all")
-        self.assertEqual(self.client.get(export_href({})).context["current_tab"], "all")
-        # 只有排序、每頁筆數（不算篩選）時也要補。
+        self.assertEqual(export_href({}), f"{export}?")
+        self.assertEqual(self.client.get(export_href({})).context["current_tab"], "open")
+        # 只有排序、每頁筆數（不算篩選）時也不補，匯出頁同樣是進行中。
         query = parse_qs(urlsplit(export_href({"sort": "-owner_name", "per_page": 25})).query)
-        self.assertEqual((query["tab"], query["sort"]), (["all"], ["-owner_name"]))
+        self.assertEqual((query.get("tab"), query["sort"]), (None, ["-owner_name"]))
         # 有搜尋篩選時匯出頁本來就列全部，連結維持原樣（不加 tab）。
         filtered = export_href({"q": "AllTab"})
         self.assertNotIn("tab", parse_qs(urlsplit(filtered).query))
@@ -160,9 +160,9 @@ class OrderListAllTabTests(TestCase):
         self.assertEqual(parse_qs(urlsplit(export_href({"tab": "open"})).query)["tab"], ["open"])
         # 匯出頁本身的預設不變：直接打開（沒帶參數）仍是進行中。
         self.assertEqual(self.client.get(export).context["current_tab"], "open")
-        # 局部切換後由 order-tabs.js 更新匯出連結，網址沒帶頁籤時一樣補 tab=all。
+        # 局部切換後由 order-tabs.js 更新匯出連結，T-387 起網址沒帶頁籤時不再補 tab=all。
         js = Path("static/js/order-tabs.js").read_text(encoding="utf-8")
-        self.assertIn('if (!target.searchParams.get("tab")) target.searchParams.set("tab", "all");', js)
+        self.assertNotIn('if (!target.searchParams.get("tab")) target.searchParams.set("tab", "all");', js)
 
     def test_all_link_drops_status_like_other_tabs(self):
         response = self.client.get(reverse("order_list"), {"status": "completed", "tab": "open"})

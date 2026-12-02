@@ -4349,19 +4349,19 @@ def order_list(request):
     # 淨利待補（T-363）只給看得到淨利的人用；看不到淨利時忽略這個條件。
     orders = filter_order_analysis(orders, request.GET if profit_visible else _without_profit_filter(request.GET))
     from sales.services.order_source_filter import has_source_filter, source_filter_context
-    from sales.services.order_brand_filter import brand_filter_context
+    from sales.services.order_brand_filter import brand_filter_context, has_brand_filter
     # 頁籤：全部／進行中／已交車／已結案／已取消，筆數依目前搜尋與篩選計算（services/order_tabs.py）。
-    # T-382（使用者 2026-12-01）：沒指定頁籤時一律停在「全部」（含沒有任何搜尋篩選時），數字才對得上、對資料不用來回切。
+    # T-387（使用者 2026-12-02，反轉 T-382 的預設）：沒指定頁籤時停在「進行中」；「全部」卡保留，點了照常列全部。
+    # 有搜尋、狀態或營運條件（例如從營運總表點進來的明細）且沒指定頁籤時仍列出全部符合的訂單，數字才對得上。
+    # 這條規則與匯出頁（order_exchange/scope.py）相同，所以頁首「匯出」直接帶目前網址，範圍就跟列表一致。
     from sales.services import order_tabs as tab_rules
     orders = tab_rules.with_subsidy_progress(orders)
     order_tab = request.GET.get("tab")
-    if order_tab not in tab_rules.TAB_KEYS:
-        order_tab = "all"
-    # 匯出頁（order_exchange/scope.py）沒帶頁籤又沒有搜尋篩選時預設「進行中」；這時頁首「匯出」補 tab=all，範圍才跟列表一致。
-    # 有搜尋篩選時匯出頁本來就列全部，連結維持原樣。
-    export_needs_all_tab = order_tab == "all" and request.GET.get("tab") != "all" and not (
-        query or request.GET.get("status") or any(request.GET.get(key) for key in ORDER_LIST_FILTER_KEYS)
-        or has_source_filter(request.GET))
+    if order_tab != "all" and order_tab not in tab_rules.TAB_KEYS:
+        # 品牌只有空白或逗號（T-384 視為沒選）不算篩選，和車行／平台一樣用有效值判斷。
+        filtered = (query or request.GET.get("status") or any(request.GET.get(key) for key in ORDER_LIST_FILTER_KEYS if key != "brand")
+                    or has_source_filter(request.GET) or has_brand_filter(request.GET))
+        order_tab = "all" if filtered else "open"
     order_tabs = []
     # T-382（使用者 2026-12-01）：最前面加「全部」，對資料時不用因為階段不同來回切換；數字＝目前條件下全部符合的筆數。
     for key, label, hint in (("all", "全部", "所有階段"), *tab_rules.TABS):
@@ -4428,7 +4428,7 @@ def order_list(request):
             "source_filter": source_filter_context(request.GET.get("src")),
             "drafts": Paginator(draft_rows, 25).get_page(request.GET.get("draft_page")) if show_drafts else [],
             "draft_count": draft_rows.count(), "show_drafts": show_drafts,
-            "order_tabs": order_tabs, "order_tab": order_tab, "export_needs_all_tab": export_needs_all_tab,
+            "order_tabs": order_tabs, "order_tab": order_tab,
             **sort_context(request.GET, sort_tokens, profit_unlocked=profit_visible),
             "default_sort_label": default_sort_label,
             "registration_marks": registration_marks(),

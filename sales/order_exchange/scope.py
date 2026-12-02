@@ -41,8 +41,11 @@ def export_queryset(request, params):
     tab = params.get("tab")
     # 「全部」只在匯出頁與舊匯出網址明確指定（舊匯出不分頁籤）；全部訂單頁的頁籤沒有這個值。
     if tab != "all" and tab not in tab_rules.TAB_KEYS:
+        from sales.services.order_brand_filter import has_brand_filter
         from sales.services.order_source_filter import has_source_filter
-        filtered = query or params.get("status") or any(params.get(key) for key in ORDER_LIST_FILTER_KEYS) or has_source_filter(params)
+        # 與全部訂單頁（views.order_list）同一條規則：品牌只有空白或逗號不算篩選（T-387）。
+        filtered = (query or params.get("status") or any(params.get(key) for key in ORDER_LIST_FILTER_KEYS if key != "brand")
+                    or has_source_filter(params) or has_brand_filter(params))
         tab = "all" if filtered else "open"
     if tab != "all":
         orders = orders.filter(tab_rules.tab_filter(tab))

@@ -25,8 +25,6 @@
     document.querySelectorAll("[data-order-export-link]").forEach(link => {
       const target = new URL(link.href, location.href);
       target.search = new URL(url, location.href).search;
-      // T-382：沒帶頁籤的列表就是「全部」，匯出也帶 tab=all，不落到匯出頁自己的預設（進行中）。
-      if (!target.searchParams.get("tab")) target.searchParams.set("tab", "all");
       link.href = target.href;
     });
   }

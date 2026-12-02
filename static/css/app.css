@@ -2157,7 +2157,7 @@ input[type="file"].form-control { padding: var(--space-3); }
 .registration-data-form {
   display: grid; padding: var(--inset-pad);
   grid-template-columns: minmax(160px, .8fr) minmax(200px, 1fr) auto;
-  grid-template-areas: "date plate submit" "help help .";
+  grid-template-areas: "date plate submit" "help help ." "invoice-number invoice-date .";
   align-items: end; column-gap: var(--stack-gap-sm); row-gap: var(--space-2);
   background: var(--surface-soft); border: 1px solid var(--line); border-radius: var(--radius-lg);
 }
@@ -2166,6 +2166,9 @@ input[type="file"].form-control { padding: var(--space-3); }
 .registration-data-form__plate { grid-area: plate; }
 .registration-data-form__submit { min-height: 48px; grid-area: submit; }
 .registration-data-form__help { grid-area: help; margin: 0; }
+/* 發票號碼與發票日期（T-388）：另起一列，和上方領牌日說明多隔一點，看得出是另一組。 */
+.registration-data-form__invoice-number { grid-area: invoice-number; margin-top: var(--space-2); }
+.registration-data-form__invoice-date { grid-area: invoice-date; margin-top: var(--space-2); }
 .field-help { color: var(--muted); font-size: var(--text-xs); line-height: 1.45; }
 .read-only-value {
   display: grid; min-height: 48px; padding: var(--space-3) var(--space-3); align-content: center; gap: 2px;
@@ -3930,10 +3933,11 @@ input.acquisition-choice { position: absolute; width: 1px; height: 1px; margin: 
 
   .registration-data-form, .other-insurance__form, .other-subsidy-documents__form, .reallocation-panel form { grid-template-columns: 1fr; }
   .registration-data-form {
-    grid-template-areas: "date" "plate" "help" "submit";
+    grid-template-areas: "date" "plate" "help" "invoice-number" "invoice-date" "submit";
     row-gap: var(--space-3);
   }
   .registration-data-form__submit { width: 100%; }
+  .registration-data-form__invoice-date { margin-top: 0; }
   .subsidy-summary { grid-template-columns: 1fr 1fr; }
   .subsidy-summary .button { grid-column: 1 / -1; }
   .payout-summary__action { grid-column: 1 / -1; justify-self: stretch; }

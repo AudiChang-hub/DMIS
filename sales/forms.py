@@ -3517,7 +3517,7 @@ class OrderOperationsForm(forms.ModelForm):
             "vehicle_control_password_encrypted",
             "battery_password_encrypted",
             "updated_by",
-            # 本店不記錄發票；舊資料保留於資料庫與匯出，不再於畫面編輯。
+            # 發票號碼與發票日期改在領牌步驟編輯（T-388 `RegistrationInvoiceForm`），收支表單不重複顯示。
             "invoice_date",
             "balance_invoice_number",
             # 各單位補助進度改由補助申請項目彙整；舊欄位保留在資料庫，不再編輯或顯示。
@@ -5106,6 +5106,43 @@ class RegistrationStageForm(forms.ModelForm):
         if commit:
             order.save()
         return order
+
+
+class RegistrationInvoiceForm(forms.ModelForm):
+    """領牌步驟「領牌資料與文件」的發票號碼與發票日期（T-388，使用者 2026-12-02 選 A：沿用既有欄位）。
+
+    讀寫營運資料既有的 `balance_invoice_number`、`invoice_date`；畫面標籤叫「發票號碼」，
+    資料庫欄位、verbose_name 與匯出欄名不變。和領牌日、車牌同一個表單自動儲存（`registration_save`），
+    權限相同。只處理這次有送出的欄位：只送領牌日與車牌的請求不會清掉已有的發票資料。
+    """
+
+    class Meta:
+        model = OrderOperationsProfile
+        fields = ["balance_invoice_number", "invoice_date"]
+        labels = {"balance_invoice_number": "發票號碼", "invoice_date": "發票日期"}
+        widgets = {"invoice_date": DateInput()}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.previous = {name: getattr(self.instance, name) for name in self._meta.fields}
+        if self.is_bound:
+            for name in list(self.fields):
+                if self.add_prefix(name) not in self.data:
+                    self.fields.pop(name)
+        if "balance_invoice_number" in self.fields:
+            self.fields["balance_invoice_number"].widget.attrs.update(
+                {"class": "form-control", "autocomplete": "off", "spellcheck": "false", "placeholder": "例如 AB12345678"}
+            )
+        if "invoice_date" in self.fields:
+            self.fields["invoice_date"].widget.attrs["class"] = "form-control"
+
+    def changed_values(self):
+        """這次實際改變的欄位：{欄位: (改前, 改後)}；表單須已驗證。"""
+        return {
+            name: (self.previous[name], self.cleaned_data[name])
+            for name in self.fields
+            if (self.cleaned_data[name] or None) != (self.previous[name] or None)
+        }
 
 
 class DeliveryCompletionForm(forms.Form):

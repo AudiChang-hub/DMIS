@@ -9,6 +9,7 @@
 - 只改車牌：不重算任何金額。
 - 已結算台數獎金的訂單維持訂單驗證原本的阻擋，不另做跨期處理（台數獎金流程由 T-148 重新設計）。
 - 每次改領牌日或車牌都寫 OrderChange（改前、改後）。
+- 同一格的發票號碼與發票日期（T-388）一起自動儲存，不重算任何金額；有改一樣寫 OrderChange（改前、改後）。
 """
 from decimal import Decimal
 
@@ -43,6 +44,32 @@ def record_registration_change(order, *, actor_name, before_date, before_plate):
         summary = "、".join(f"{label} {value['before']} → {value['after']}" for label, value in changes.items())
         OrderChange.objects.create(order=order, actor_name=actor_name, reason=f"領牌資料：{summary}", changes=changes)
     return date_changed, plate_changed
+
+
+INVOICE_LABELS = {"balance_invoice_number": "發票號碼", "invoice_date": "發票日期"}
+
+
+def save_registration_invoice(order, form, *, actor_name):
+    """領牌區塊的發票號碼與發票日期（T-388）：只寫有改的欄位，改前、改後照領牌日與車牌的方式寫 OrderChange。
+
+    重新讀取營運資料、只存這兩欄（加上更新時間與人員），不覆蓋同一次存檔裡領牌連動剛重算的成本、獎勵與傭金；
+    照常觸發存檔訊號（搜尋索引跟著更新）。回傳有改的欄位標籤清單。"""
+    changed = form.changed_values()
+    if not changed:
+        return []
+    profile, _created = OrderOperationsProfile.objects.get_or_create(order=order)
+    for name, (_before, after) in changed.items():
+        setattr(profile, name, after)
+    profile.updated_by = actor_name
+    profile.save(update_fields=[*changed, "updated_by", "updated_at"])
+
+    def text(value):
+        return _date_text(value) if hasattr(value, "year") or value is None else (value or "未填")
+
+    changes = {INVOICE_LABELS[name]: {"before": text(before), "after": text(after)} for name, (before, after) in changed.items()}
+    summary = "、".join(f"{label} {value['before']} → {value['after']}" for label, value in changes.items())
+    OrderChange.objects.create(order=order, actor_name=actor_name, reason=f"領牌資料：{summary}", changes=changes)
+    return list(changes)
 
 
 def finish_registration(order, actor_name):

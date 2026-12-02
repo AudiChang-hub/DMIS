@@ -421,6 +421,15 @@
         <label for="{{ registration_form.final_plate_number.id_for_label }}">車牌號碼{% if order.is_registration_complete %} <span class="required-inline">必填</span>{% endif %}</label>
         {{ registration_form.final_plate_number }}
       </div>
+      {# 發票號碼與發票日期（T-388）：寫入營運資料既有欄位，和領牌日、車牌一起自動儲存。 #}
+      <div class="registration-data-form__invoice-number">
+        <label for="{{ registration_invoice_form.balance_invoice_number.id_for_label }}">發票號碼</label>
+        {{ registration_invoice_form.balance_invoice_number }}
+      </div>
+      <div class="registration-data-form__invoice-date">
+        <label for="{{ registration_invoice_form.invoice_date.id_for_label }}">發票日期</label>
+        {{ registration_invoice_form.invoice_date }}
+      </div>
       <p class="autosave-status registration-data-form__submit" data-autosave-status role="status" aria-live="polite">修改後會自動儲存</p>
     </form>
     {# 領牌帶入的金額（T-99）：與收支頁同一組標籤與等寬數字；一項一列、金額靠右，0 元淡化。 #}

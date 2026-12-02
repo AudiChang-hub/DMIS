@@ -116,6 +116,7 @@ from .forms import (
     QuickInventoryEntryFormSet,
     ReallocationForm,
     RegistrationDocumentUploadForm,
+    RegistrationInvoiceForm,
     RegistrationStageForm,
     RequiredPasswordChangeForm,
     SalesOrderForm,
@@ -252,7 +253,7 @@ from .services.order_search import (
 )
 from .status_tabs import item_status_counts, keep_status, queryset_status_counts, requested_status, status_tabs
 from .services.operations_sync import sync_order_operations
-from .services.registration_edit import apply_registration_edit, finish_registration
+from .services.registration_edit import apply_registration_edit, finish_registration, save_registration_invoice
 from .services.operations_sync import refresh_payment_confirmation
 from .services.payment_summary import payment_summary
 from .services.payment_ledger import (
@@ -5603,6 +5604,8 @@ def order_detail(request, pk, *, commission_form=None, workspace_context_only=Fa
             "reallocation_form": ReallocationForm(order),
             # 訂單表單也在同頁（含隱藏的領牌日），領牌表單改用 reg_ 前綴避免欄位 id 重複。
             "registration_form": RegistrationStageForm(instance=order, auto_id="reg_%s"),
+            # 同一格的發票號碼與發票日期（T-388），讀寫營運資料既有欄位。
+            "registration_invoice_form": RegistrationInvoiceForm(instance=operations_profile, auto_id="reg_%s"),
             "registration_document_rows": registration_document_rows,
             "order_file_groups": collect_order_file_groups(order, request),
             "document_slot_groups": slot_groups,
@@ -6821,18 +6824,28 @@ def unallocate_vehicle(request, pk):
     return redirect(detail_url)
 
 
-def _save_registration_form(request, form):
+def _save_registration_form(request, form, invoice_form=None):
     """儲存已驗證的領牌資料並連動重算（T-147）；存檔不完成領牌，要按「確認完成」（T-172 A′）。
+    同一格的發票號碼與發票日期（T-388）一起存，不參與重算。
     回傳 ([(訊息等級, 文字)], 本次是否完成領牌＝一律 False)。"""
     before_date, before_plate = form.previous_registration_date, form.previous_plate_number
     order = form.save()
     actor = _editing_name(request.user)
     result = apply_registration_edit(order, actor_name=actor, before_date=before_date, before_plate=before_plate)
+    invoice_text = ""
+    if invoice_form is not None:
+        changed = save_registration_invoice(order, invoice_form, actor_name=actor)
+        # 沒填過發票的單不在每筆處理紀錄後面多掛「發票 未填」；有值或這次有改才列。
+        if changed or any(invoice_form.cleaned_data[name] for name in invoice_form.fields):
+            invoice_text = "".join(
+                f"／{invoice_form.fields[name].label} {invoice_form.cleaned_data[name] or '未填'}"
+                for name in invoice_form.fields
+            )
     OrderEvent.objects.create(
         order=order,
         event_type="registration_data_updated",
         description=f"已更新領牌資料：{'實際' if order.registration_completed_at else '預計'}領牌日 "
-                    f"{order.registration_date or '未填'}／車牌 {order.final_plate_number or '未填'}",
+                    f"{order.registration_date or '未填'}／車牌 {order.final_plate_number or '未填'}{invoice_text}",
         actor_name=actor,
     )
     if result["notes"]:
@@ -6861,10 +6874,14 @@ def registration_save(request, pk):
         messages.error(request, "請先完成配車，再填寫領牌資料。")
         return redirect("order_detail", pk=pk)
     form = RegistrationStageForm(request.POST, instance=order)
+    invoice_form = RegistrationInvoiceForm(
+        request.POST, instance=OrderOperationsProfile.objects.filter(order=order).first()
+    )
     if workspace:
-        if not form.is_valid():
-            return order_workspace.save_error("領牌資料未保存。", forms=(form,))
-        notes, completed = _save_registration_form(request, form)
+        # 兩個表單都驗證，錯誤一起回傳（不短路），發票日期格式錯也標在欄位上。
+        if not all([form.is_valid(), invoice_form.is_valid()]):
+            return order_workspace.save_error("領牌資料未保存。", forms=(form, invoice_form))
+        notes, completed = _save_registration_form(request, form, invoice_form)
         order.refresh_from_db()
         # 回傳完整同步資料：領牌日會帶入預估成本與傭金，收支區塊的版本號要跟著更新；
         # 確認區塊（含確認卡要列的值）一起換掉，按「確認完成」時列的就是剛存下的值（T-172 A′）。
@@ -6876,8 +6893,8 @@ def registration_save(request, pk):
                 {"order": order, "registration_missing": order.missing_registration_requirements()}, request=request,
             ),
         })
-    if form.is_valid():
-        notes, _completed = _save_registration_form(request, form)
+    if all([form.is_valid(), invoice_form.is_valid()]):
+        notes, _completed = _save_registration_form(request, form, invoice_form)
         for level, text in notes:
             getattr(messages, level)(request, text)
     else:
@@ -6885,7 +6902,7 @@ def registration_save(request, pk):
             request,
             "領牌資料未保存：" + " ".join(
                 error
-                for errors in form.errors.values()
+                for errors in (*form.errors.values(), *invoice_form.errors.values())
                 for error in errors
             ),
         )

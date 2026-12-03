@@ -172,3 +172,37 @@ class ReconciliationPageTests(FinanceLedgerTestBase):
 
         page = self.client.get(reverse("reconciliation_list"))
         self.assertNotIn("is-error", self.row_html(page, row), "標紅只出現一次")
+
+    def test_reconciliation_rows_hide_order_origin_badge_but_other_pages_keep_it(self):
+        """收尾（使用者 12-03）：對帳頁每列都是系統建立的單，「手動開單」標記只佔版面，只在這頁不顯示。"""
+        manual_label = '<b class="order-origin__label">手動開單</b>'
+        row = self.payout(self.installment_order())
+        platform = self.payout(self.platform_order())
+        response, _ids = self.listed()
+        for record in (row, platform):
+            html = self.row_html(response, record)
+            self.assertIn(record.order.number, html)
+            self.assertNotIn("data-order-origin", html)
+        self.assertNotContains(response, "手動開單")
+
+        # 共用標記和其他頁面照舊。
+        self.assertContains(self.client.get(reverse("order_detail", args=[row.order_id])), manual_label)
+        self.assertContains(self.client.get(reverse("order_list"), {"q": row.order.number}), manual_label)
+
+    def test_platform_hint_row_pads_action_cell_on_desktop_only(self):
+        """收尾（使用者 12-03）：平台列金額框下有「已帶入收支的預估撥款」，入帳按鈕下補同字級、同間距的一行，按鈕和框對齊。"""
+        from pathlib import Path
+        from django.conf import settings
+
+        css = (Path(settings.BASE_DIR) / "static" / "css" / "reconciliation-page.css").read_text(encoding="utf-8")
+        desktop = css[css.index("@media (min-width: 600.02px)"):]
+        rule = re.search(
+            r"\.reconciliation-table tr:has\(\.reconciliation-money \+ \.reconciliation-hint\) "
+            r"\.inventory-row-action::after \{([^}]*)\}", desktop)
+        self.assertIsNotNone(rule, "補白只在桌面斷點，手機卡片不受影響")
+        self.assertIn("margin-top: var(--space-1)", rule.group(1))
+        self.assertIn("font-size: var(--text-2xs)", rule.group(1))
+        hint = re.search(r"^\.reconciliation-hint \{([^}]*)\}", Path(settings.BASE_DIR, "static", "css", "app.css")
+                         .read_text(encoding="utf-8"), re.M)
+        self.assertIn("margin-top: var(--space-1)", hint.group(1), "和小字同間距")
+        self.assertIn("font-size: var(--text-2xs)", hint.group(1), "和小字同字級")

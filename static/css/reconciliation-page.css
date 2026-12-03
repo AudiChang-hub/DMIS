@@ -73,4 +73,8 @@
   .reconciliation-table .inventory-row-action:has(> .reconciliation-expected-adjustment:not([open]))::before {
     content: ""; display: block; height: calc(28px + var(--space-2));
   }
+  /* 平台列金額框下多一行「已帶入收支的預估撥款」：入帳按鈕下補同字級、同間距的一行空白，按鈕和框對齊（T-403 收尾）。 */
+  .reconciliation-table tr:has(.reconciliation-money + .reconciliation-hint) .inventory-row-action::after {
+    content: "\00a0"; display: block; margin-top: var(--space-1); font-size: var(--text-2xs);
+  }
 }

@@ -84,7 +84,21 @@
     update();
     if (dirty) markDirty();
   }
-  document.querySelector("[data-report-print]")?.addEventListener("click", () => window.print());
+  // T-402 C-14：列印收進頁首「匯出」選單，連動篩選後整塊會換新，所以用委派。
+  document.addEventListener("click", event => {
+    if (!event.target.closest?.("[data-report-print]")) return;
+    event.target.closest("[data-report-export-menu]")?.removeAttribute("open");
+    window.print();
+  });
+  // 匯出選單：點外面或按 Esc 收合，焦點回到「匯出」。
+  document.addEventListener("click", event => {
+    for (const menu of document.querySelectorAll("[data-report-export-menu][open]")) if (!menu.contains(event.target) && !event.target.closest?.("dialog")) menu.removeAttribute("open");
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape") return;
+    const menu = document.querySelector("[data-report-export-menu][open]");
+    if (menu) { menu.removeAttribute("open"); menu.querySelector("summary")?.focus(); }
+  });
   document.querySelector("[data-confirm-unpublish]")?.addEventListener("submit", event => {
     if (!window.confirm("確定取消發布？讀者將無法再查看此報表，草稿與歷史版本仍會保留。")) event.preventDefault();
   });

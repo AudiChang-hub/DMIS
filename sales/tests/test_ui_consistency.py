@@ -367,13 +367,14 @@ class UiConsistencyTests(SimpleTestCase):
         self.assertIn(".desktop-data-menu:hover > a::after { position: absolute; top: 100%;", app)
 
     def test_data_menu_vehicle_group_order(self):
-        """資料維護選單「車輛與商品」順序：品牌→機種與售價→庫存→配件與工資→原廠車型比對（使用者 2026-11-13）。"""
+        """資料維護選單「車輛與商品」順序：品牌→機種與售價→配件與工資→原廠車型比對（使用者 2026-11-13）。
+        T-402 B-08（使用者 2026-12-03）：車輛庫存搬到最上方「日常作業」，這一組不再列。"""
         base = (TEMPLATES / "base.html").read_text(encoding="utf-8")
         group = base.split('<h2 id="data-menu-vehicles">', 1)[1].split("</section>", 1)[0]
         labels = re.findall(r"<strong>([^<]+)</strong>", group)
 
         # T-205：結算成本搬進機種與售價；「機種與售價・結算成本」只給沒有機種權限、有成本權限的人。
-        self.assertEqual(labels, ["車輛品牌", "機種與售價", "機種與售價・結算成本", "車輛庫存", "配件與工資", "原廠車型比對"])
+        self.assertEqual(labels, ["車輛品牌", "機種與售價", "機種與售價・結算成本", "配件與工資", "原廠車型比對"])
 
     def test_header_nav_fits_medium_screens(self):
         """861–1100px 導覽膠囊要收窄，且基礎內距規則必須在它之前，否則頁首會超出畫面。"""

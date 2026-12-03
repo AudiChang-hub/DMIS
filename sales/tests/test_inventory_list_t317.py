@@ -48,9 +48,10 @@ class InventoryListT317Tests(TestCase):
 
     def test_received_date_uses_slashes_and_carries_manufactured_month(self):
         html = self.page()
-        self.assertIn(
-            '<td data-label="進車日期／出廠" class="inventory-received-cell">2026/11/04<small class="inventory-cell-sub">出廠 2026/09</small></td>',
+        # T-402 B-04：在庫的車在進車日期下多一行「已放 N 天」（天數隨今天變動）。
+        self.assertRegex(
             html,
+            r'<td data-label="進車日期／出廠" class="inventory-received-cell">2026/11/04(<small class="stock-age[^"]*">已放 \d+ 天</small>)?<small class="inventory-cell-sub">出廠 2026/09</small></td>',
         )
         self.assertNotIn("2026年11月4日", html)
         self.assertNotIn('data-label="出廠年月"', html)

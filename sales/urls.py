@@ -157,6 +157,7 @@ urlpatterns = [
         name="legacy_odoo_vehicle_models",
     ),
     path("", views.dashboard, name="dashboard"),
+    path("home/month-summary/", views.dashboard_month_summary, name="dashboard_month_summary"),
     # T-197 新版使用說明；舊連結 ?topic= 與 help/legacy/ 會轉到對應的新文章。
     path("help/", help_views.help_home, name="user_guide"),
     path("help/legacy/", help_views.help_legacy, name="user_guide_legacy"),  # 舊版說明已移除；保留網址轉到新版

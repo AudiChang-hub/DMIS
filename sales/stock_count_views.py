@@ -33,11 +33,17 @@ def inventory_stock_count(request):
     brand, only_stock = _options(request)
     data = build_stock_count(brand)
     selected_brand = data["selected_brand"]
+    # T-402 B-05（使用者 2026-12-03 選 A）：大字「現有」口徑不變，下面多一行「其中可賣」。
+    # 可賣＝現有扣掉已配車、車況異常；放在車行還沒調出的車照配車規則算可賣，另寫其中幾台在車行。
+    totals = data["totals"]
+    sellable = {"count": totals["total"] - totals["reserved"] - totals["issue"], "dealer": 0}
     for block in data["blocks"]:
         for group in block.groups:
             for row in group.rows:
                 row.inventory_url = _inventory_url(group, row) if row.total else ""
                 row.detail_open = row.total <= DETAIL_OPEN_MAX
+                sellable["dealer"] += sum(1 for vehicle in row.vehicles
+                                          if vehicle.at_dealer and not vehicle.is_reserved and not vehicle.is_issue)
                 for vehicle in row.vehicles:
                     # 只連到車輛庫存的查詢結果（GET 唯讀）；看庫存的人都能開，不需要編輯權限。
                     vehicle.inventory_url = f"{reverse('inventory_list')}?{urlencode({'q': vehicle.identifier})}"
@@ -58,6 +64,7 @@ def inventory_stock_count(request):
     return render(request, "sales/stock_count.html", {
         **data,
         "only_stock": only_stock,
+        "sellable": sellable,
         "brand_links": brand_links,
         "show_links": [{"label": "全部車色", "url": link(selected_brand, False), "active": not only_stock},
                        {"label": "只看有車", "url": link(selected_brand, True), "active": only_stock}],

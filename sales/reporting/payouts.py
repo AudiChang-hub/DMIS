@@ -608,6 +608,7 @@ def summarize(items):
             "dealer": item.dealer, "orders": OrderedDict(), "bonuses": [],
             "unpaid_amount": ZERO, "paid_amount": ZERO, "unpaid_goods": OrderedDict(), "count": 0, "attention": 0,
             "settle_amount": ZERO, "settle_count": 0, "settle_changed": 0, "prior_settled_count": 0,
+            "prior_settled_amount": ZERO,
         })
         group["count"] += 1
         if item.kind == DealerPayoutEntry.Kind.VOLUME_BONUS:
@@ -623,6 +624,7 @@ def summarize(items):
             continue
         if item.prior_settled:
             group["prior_settled_count"] += 1
+            group["prior_settled_amount"] += item.amount
             continue
         if item.changed:
             group["attention"] += 1
@@ -639,6 +641,11 @@ def summarize(items):
     result = []
     for group in dealers.values():
         group["orders"] = list(group["orders"].values())
+        # T-402 C-15 標題列：台數只算車（不含台數獎金列）；已付含匯入前已結清（同摘要 paid_total_amount），
+        # 應付＝已付＋未給付，不含還沒結算的台數獎金與預估；實物不算金額。金額都是上面已加好的，不另算。
+        group["vehicle_count"] = len(group["orders"])
+        group["paid_total_amount"] = group["paid_amount"] + group["prior_settled_amount"]
+        group["payable_amount"] = group["paid_total_amount"] + group["unpaid_amount"]
         for row in group["orders"]:
             row["all_paid"] = all(item.settled for item in row["items"])
         group["unpaid_goods"] = [

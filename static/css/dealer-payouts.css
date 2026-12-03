@@ -43,6 +43,14 @@
 .payout-dealer__name { display: flex; align-items: baseline; gap: var(--space-3); min-width: 0; }
 .payout-dealer__name strong { font-family: var(--font-display); font-size: var(--text-lg); letter-spacing: -.01em; }
 .payout-dealer__name small { color: var(--muted); font-size: var(--text-sm); white-space: nowrap; }
+.payout-dealer__name { flex-wrap: wrap; row-gap: var(--space-1); }
+/* T-402 C-15：標題列「N 台・已付／應付・看台數報表」；各段以「・」分隔，窄版整行放到車行名稱下面。 */
+.payout-dealer__facts { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-2); white-space: normal !important; }
+.payout-dealer__facts > * + *::before { margin-right: var(--space-2); color: var(--muted); content: "・"; }
+.payout-dealer__facts > span { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.payout-dealer__facts a { color: var(--action-text); font-weight: 700; white-space: nowrap; }
+.payout-dealer__facts a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.payout-count-note { margin: 0 0 var(--space-3); color: var(--muted); font-size: var(--text-xs); }
 .payout-dealer__due { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-2); }
 .payout-dealer__amount { display: inline-flex; align-items: baseline; gap: var(--space-2); font-family: var(--font-display); font-size: var(--text-lg); font-weight: 750; font-variant-numeric: tabular-nums; }
 .payout-dealer__amount small { font-family: var(--font-sans); font-size: var(--text-xs); font-weight: 600; color: var(--muted); }
@@ -200,6 +208,7 @@
   .payout-summary__facts > div:last-child { grid-column: 1 / -1; }
   .payout-dealer__head { grid-template-columns: minmax(0, 1fr) auto; }
   .payout-dealer__due { grid-column: 1 / -1; grid-row: 2; justify-content: flex-start; }
+  .payout-dealer__name { display: grid; gap: var(--space-1); }
   .payout-item { grid-template-columns: 44px minmax(0, 1fr) auto; gap: var(--space-2) var(--space-3); }
   .payout-check { justify-content: center; width: 44px; min-height: 44px; padding: 0; }
   .payout-check__text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

@@ -27,6 +27,7 @@ from sales.models import (
     SalesOrder,
     registration_confirmed_q,
     SalesSource,
+    SubsidyItem,
     VehicleInventory,
     VehicleModel,
 )
@@ -47,7 +48,7 @@ from sales.services.sales_metrics import (CANCELLED_STATUSES, DELIVERED_STATUSES
                                           payment_category, payout_due)
 
 ZERO = Decimal("0")
-CACHE_VERSION = 4       # T-363 卡片資料多帶側邊明細用的網址與 pk
+CACHE_VERSION = 5       # T-402 多帶補助未申請（B-01）；原：T-363 卡片資料多帶側邊明細用的網址與 pk
 CACHE_SECONDS = 600
 
 # ── 顯示門檻（使用者 2026-11-13 選定；文字說明只寫在 BUSINESS_RULES「營運總表顯示門檻」）──
@@ -103,7 +104,7 @@ def _fingerprint():
     """各來源表的筆數與最後更新時間；任一筆新增、刪除或儲存都會改變。"""
     parts = []
     for model in (SalesOrder, PaymentRecord, OrderOperationsProfile, VehicleInventory, OrderDraft,
-                  IncentiveCampaign, OrderVolumeBonus, DealerPayoutEntry):
+                  IncentiveCampaign, OrderVolumeBonus, DealerPayoutEntry, SubsidyItem):
         manager = getattr(model, "all_objects", model.objects)
         row = manager.aggregate(total=Count("pk"), latest=Max("updated_at"))
         parts.append(f"{row['total']}:{row['latest'].timestamp() if row['latest'] else 0}")
@@ -604,6 +605,32 @@ def stuck_order_ids(today=None):
     return [order.pk for order in _active_orders() if is_stuck(order, today)]
 
 
+# 補助未申請（T-402 B-01，使用者 2026-12-03 方案 A）：系統建立的單（不含 Excel 匯入，T-276）、
+# 不含草稿、取消（含取消待退款）、例外結案、已確認結案；已交車還沒結案的也算。至少一個補助項目是「未申請」。
+SUBSIDY_EXCLUDED_STATUSES = (SalesOrder.Status.DRAFT, SalesOrder.Status.CANCEL_REFUND_PENDING,
+                             SalesOrder.Status.CANCELLED, SalesOrder.Status.EXCEPTION_CLOSED)
+
+
+def subsidy_pending_orders(rows=None):
+    """營運總表「補助未申請」與全部訂單 attention=subsidy 共用。"""
+    rows = SalesOrder.objects.all() if rows is None else rows
+    pending = SubsidyItem.objects.filter(status=SubsidyItem.Status.NOT_SUBMITTED).values("order_id")
+    return rows.filter(pk__in=pending, legacy_snapshot__isnull=True, closed_at__isnull=True).exclude(
+        status__in=SUBSIDY_EXCLUDED_STATUSES)
+
+
+def _subsidy_pending():
+    """張數與各補助方案的張數（一張單有兩個方案未申請時兩個方案各算一張）；方案依張數多到少。"""
+    pairs = set(SubsidyItem.objects.filter(order__in=subsidy_pending_orders(), status=SubsidyItem.Status.NOT_SUBMITTED)
+                .values_list("order_id", "program__name", "item_name"))
+    by_program = Counter()
+    for order_id, label in {(order_id, program or name) for order_id, program, name in pairs}:
+        by_program[label] += 1
+    # 有未申請項目的單就是 subsidy_pending_orders 那一批，張數直接數，不另查一次。
+    return {"count": len({order_id for order_id, _program, _name in pairs}),
+            "programs": sorted(by_program.items(), key=lambda row: (-row[1], row[0]))}
+
+
 def _flow(metrics, today, active=None):
     active = _active_orders() if active is None else active
     ages = {key: [] for key in STAGE_LIMITS}
@@ -640,6 +667,15 @@ def _flow(metrics, today, active=None):
 def aged_stock_cutoff(today, days=STOCK_AGE_ALERT_DAYS):
     """進車日在這天（含）以前＝庫齡達 days 天；營運總表與車輛庫存 age_min 共用（T-275）。"""
     return today - timedelta(days=days)
+
+
+def stock_age(vehicle, today=None):
+    """T-402 B-04：庫存列表與查看／編輯頁的「已放 N 天」；只給在庫的車（可銷售、已配車、車況異常），
+    進車日起算、當下計算不存資料庫；達 STOCK_AGE_ALERT_DAYS（同總表「庫齡 90 天以上」）標紅。"""
+    if vehicle.status not in ON_HAND_STATUSES or not vehicle.received_on:
+        return None
+    days = max(((today or timezone.localdate()) - vehicle.received_on).days, 0)
+    return {"days": days, "alert": days >= STOCK_AGE_ALERT_DAYS}
 
 
 def _on_hand():
@@ -851,6 +887,7 @@ def build(period, today):
         "reconciliation": _reconciliation(_reconciliation_queryset(_Request())),
         "payouts": _payouts(),
         "flow": _flow(metrics, today, active),
+        "subsidy": _subsidy_pending(),
         "energy": _energy_registration(windows, source, active, non_performance),
         "stock": _stock(today),
         "fee_variances": metrics["registration_fee_variances"].count(),
@@ -923,7 +960,7 @@ def viewer_flags(policy, profit):
         "links": {name: policy.route(name) for name in (
             "order_list", "inventory_list", "reconciliation_list", "dealer_payout_list", "report_center",
             "dealer_volume_bonus_list", "incentive_rule_list", "operations_report_export", "inventory_shortage",
-            "operations_dealer_credit")},
+            "operations_dealer_credit", "manufacturer_advance_list")},
     }
 
 
@@ -984,6 +1021,9 @@ def _attention_items(data, flags):
             {"key": "stuck", "label": "流程卡關訂單", "value": flow["stuck"], "unit": "張",
              "detail": "、".join(f"{stage['label']} {stage['stuck']}" for stage in stuck), "severity": "amber",
              "url": order_url({"attention": "stuck"})},
+            {"key": "subsidy", "label": "補助未申請", "value": data["subsidy"]["count"], "unit": "張",
+             "detail": "・".join(f"{label} {count}" for label, count in data["subsidy"]["programs"]),
+             "severity": "amber", "url": order_url({"attention": "subsidy"})},
             {"key": "dealer_due", "label": "車行尾款到期", "value": flow["dealer_due"], "unit": "張",
              "detail": f"交車後第 {DEALER_BALANCE_DAYS} 個工作天起尾款未收清 {flow['dealer_due_balance']} 張",
              "severity": "amber", "url": order_url({"attention": "dealer"})},
@@ -1006,7 +1046,7 @@ def _attention_items(data, flags):
 ATTENTION_GROUPS = (
     ("collect", "收錢、對帳", ("reconciliation_", "unconfirmed", "unsettled_", "dealer_due")),
     ("pay", "付錢、退錢", ("refund", "overpaid", "payouts")),
-    ("stuck", "訂單卡住", ("stuck",)),
+    ("stuck", "訂單卡住", ("stuck", "subsidy")),
     ("stock", "車與進貨", ("aged", "shortage", "campaigns")),
 )
 
@@ -1216,3 +1256,22 @@ def for_viewer(data, flags):
                                                        for stage in view["flow"]["stages"]]}
     view["headline"] = _headline(view, has_previous, len(attention))
     return view
+
+
+def home_summary(view):
+    """首頁「本月至今」摘要（T-402 C-08）：直接取營運總表 for_viewer 的結果，不另算。
+    成交額只給有財務彙總（operations）權限的帳號；需要處理的前三項與總表同順序，連結沿用各項的權限判斷。"""
+    pulse = view["pulse"]
+
+    def previous_chip(metric):
+        return next((chip for chip in metric.get("chips", []) if chip["label"] == "上月同期"), None)
+
+    attention = view["attention"]
+    return {
+        "windows": view["windows"], "generated_at": view["generated_at"],
+        "count": {"value": pulse["count"]["value"], "chip": previous_chip(pulse["count"])},
+        "sales": ({"value": pulse["sales"]["value"], "chip": previous_chip(pulse["sales"])}
+                  if view["flags"]["operations"] else None),
+        "attention": {"count": len(attention), "red": sum(1 for item in attention if item["severity"] == "red"),
+                      "top": attention[:3]},
+    }

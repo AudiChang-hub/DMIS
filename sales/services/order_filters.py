@@ -207,6 +207,10 @@ def filter_order_analysis(rows, params, *, business_default=False):
         # 營運總表「流程卡關訂單」（T-275）：四站各自超過門檻的單一起列，判斷與卡片共用 is_stuck。
         from .operations_cockpit import stuck_order_ids
         rows = rows.filter(pk__in=stuck_order_ids())
+    elif params.get("attention") == "subsidy":
+        # 營運總表「補助未申請」（T-402 B-01）：判斷與卡片共用 subsidy_pending_orders。
+        from .operations_cockpit import subsidy_pending_orders
+        rows = subsidy_pending_orders(rows)
     return rows
 
 
@@ -221,7 +225,8 @@ HIDDEN_FILTERS = {
                          "unsettled_delivered": "交車後未結清", "before_delivery": "未交車・尾款待收",
                          "awaiting_payout": "已交車待撥款"}),
     "pay": ("付款方式", dict(PAYMENT_CATEGORIES)),
-    "attention": ("作業提醒", {"dealer": "車行尾款到期", "fees": "牌險金額差異待確認", "stuck": "流程卡關"}),
+    "attention": ("作業提醒", {"dealer": "車行尾款到期", "fees": "牌險金額差異待確認", "stuck": "流程卡關",
+                                   "subsidy": "補助未申請"}),
     "business_only": ("成交範圍", {"1": "排除取消／退款"}),
     "txn": ("交易類型", {key: label for key, (label, _q) in TRANSACTION_SCOPES.items()}),
     "source_type": ("通路", SOURCE_TYPES),

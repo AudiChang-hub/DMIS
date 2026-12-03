@@ -4,6 +4,11 @@ from config.release_notes import RELEASES, LEGACY_UPDATES
 # (版本, 更新分類) 的順序與已發布內容一一對照；不覆寫歷史發布文字。
 # 每個 tuple 內全部權限皆需成立；空 tuple 表示所有已登入人員。
 RELEASE_RULES = {
+    ("2.51.0", "新增"): [("sales_source_staff_list", "screen:dealer_payouts", "internal")],
+    ("2.51.0", "改善"): [("data_maintenance", "internal"), ("dashboard_month_summary", "internal"),
+                         ("report_center", "internal"), ("dealer_payout_list", "internal"),
+                         ("operations_report", "screen:dashboard", "internal"), ("order_list", "internal"),
+                         ("inventory_list", "internal"), ("inventory_stock_count", "internal")],
     ("2.50.4", "改善"): [("order_list", "internal"), ("screen:order_finance", "internal"), ("order_create", "internal"),
                          ("refund_complete", "internal"), ("screen:order_finance", "internal"),
                          ("screen:order_finance", "internal"), ("order_list", "internal"), ("internal",), ("report_center", "internal"), ("report_center", "internal")],

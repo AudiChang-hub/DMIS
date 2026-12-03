@@ -23,7 +23,7 @@ EXPECTED_GROUPS = {
     "collect": {"reconciliation_installment", "reconciliation_platform", "unconfirmed", "unsettled_cash",
                 "unsettled_card", "unsettled_installment", "unsettled_platform", "dealer_due"},
     "pay": {"refund", "overpaid", "payouts"},
-    "stuck": {"stuck"},
+    "stuck": {"stuck", "subsidy"},  # T-402 B-01：補助未申請歸「訂單卡住」
     "stock": {"aged", "shortage", "campaigns"},
 }
 ALL_FLAGS = {"dashboard": True, "operations": True, "profit": True, "reconciliation": True,

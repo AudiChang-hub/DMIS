@@ -6,6 +6,10 @@
 {% now "G" as current_hour %}{% now "Y 年 n 月 j 日 l" as today_label %}
 <section class="hero-row compact-hero home-hero"><div><p class="eyebrow">{{ today_label }}</p><h1>{% if current_hour|add:0 < 11 %}早安{% elif current_hour|add:0 < 18 %}午安{% else %}晚安{% endif %}，{{ user.get_full_name|default:user.username }}</h1><p class="muted">{% site_text 'dashboard.710cd31a0032' %}</p></div>{% if_access 'announcement_manage' %}<div class="hero-actions"><a class="button ghost" href="{% url 'announcement_manage' %}">管理系統公告</a></div>{% endif_access %}</section>
 {% if backup_alerts %}<div class="callout callout--danger home-backup-alert" data-backup-alert><span class="callout__icon" aria-hidden="true">!</span><div><h3>備份需要檢查</h3><ul>{% for alert in backup_alerts %}<li>{{ alert }}</li>{% endfor %}</ul><p>主機或硬碟故障時，可能救不回最近的資料。請檢查主機上的備份與還原演練排程；演練結果看<a href="{% url 'system_integrity_report' %}">系統完整性報告</a>。</p></div></div>{% endif %}
+{% if month_summary_visible %}<section class="home-month" aria-labelledby="home-month-title" data-home-month="{% url 'dashboard_month_summary' %}" aria-busy="true">
+  <div class="home-month__head"><h2 id="home-month-title">本月至今</h2><a class="home-month__all" href="{% url 'operations_report' %}">看營運總表<span aria-hidden="true">→</span></a></div>
+  <p class="home-month__loading" data-home-month-status>正在整理本月數字…</p>
+</section>{% endif %}
 {% help_start_card %}
 {% if home_drafts and not home_drafts.count %}{% if_access 'order_create' %}<section class="home-drafts home-drafts--others" aria-labelledby="home-drafts-others-title" data-home-drafts-compact>
   <h2 id="home-drafts-others-title">其他人還有 <strong class="home-drafts__count">{{ home_drafts.others_count }}</strong> 張草稿</h2>
@@ -19,13 +23,16 @@
   <ol class="home-drafts__list">{% for row in home_drafts.rows %}<li class="home-drafts__row"><span class="home-drafts__info"><strong>{{ row.name }}</strong><span class="home-drafts__meta">{{ row.vehicle }}<span class="home-drafts__dot" aria-hidden="true"> · </span><span class="home-drafts__when">最後編輯 <time datetime="{{ row.updated_at|date:'c' }}">{{ row.updated_at|date:"Y/m/d H:i" }}</time></span></span></span><a class="button ghost small" href="{{ row.url }}" aria-label="繼續填：{{ row.name }}，{{ row.vehicle }}">繼續填</a></li>{% endfor %}</ol>
 </section>{% endif_access %}{% endif %}
 <section class="home-tasks" aria-label="待處理工作">
-  {% if_access 'order_deletion_queue' %}<a class="home-task{% if deletion_pending_count %} is-pending{% endif %}" href="{% url 'order_deletion_queue' %}" aria-label="待刪除審核：{{ deletion_pending_count }} 筆，查看刪除申請"><span class="home-task__label">待刪除審核</span><strong class="home-task__count">{{ deletion_pending_count }}<small>筆</small></strong><span class="home-task__hint">{% site_text 'dashboard.4ec07225adc7' %}</span><span class="home-task__go">查看刪除申請<span aria-hidden="true">→</span></span></a>{% endif_access %}
+  {% if_access 'order_deletion_queue' %}{% if deletion_pending_count %}<a class="home-task is-pending" href="{% url 'order_deletion_queue' %}" aria-label="待刪除審核：{{ deletion_pending_count }} 筆，查看刪除申請"><span class="home-task__label">待刪除審核</span><strong class="home-task__count">{{ deletion_pending_count }}<small>筆</small></strong><span class="home-task__hint">{% site_text 'dashboard.4ec07225adc7' %}</span><span class="home-task__go">查看刪除申請<span aria-hidden="true">→</span></span></a>{% endif %}{% endif_access %}
   {% if unread_notification_count %}<a class="home-task is-pending" href="{% url 'notification_list' %}" aria-label="未讀通知：{{ unread_notification_count }} 則，查看通知"><span class="home-task__label">未讀通知</span><strong class="home-task__count">{{ unread_notification_count }}<small>則</small></strong><span class="home-task__hint">取消、退款結算、分期核貸與帳務差額等需要跟進的事件。</span><span class="home-task__go">查看通知<span aria-hidden="true">→</span></span></a>{% endif %}
 </section>
+{# T-402 C-08：待刪除審核 0 筆時不佔大卡，只留一行小字。 #}
+{% if_access 'order_deletion_queue' %}{% if not deletion_pending_count %}<p class="home-task-quiet"><a href="{% url 'order_deletion_queue' %}">待刪除審核 0 筆<span aria-hidden="true">→</span></a></p>{% endif %}{% endif_access %}
 <section class="section-block home-favorites" aria-labelledby="home-favorites-title">
   <div class="section-title"><div><h2 id="home-favorites-title">常用功能</h2><p class="muted">{% if favorites_customized %}你的工作入口，依你設定的順序排列。{% else %}先提供常用入口，你可以勾選與排列自己的常用功能。{% endif %}</p></div><a class="button ghost small" href="{% url 'home_favorites' %}">編輯常用功能</a></div>
   <div class="home-links" data-home-favorites>{% for link in favorite_links %}<a class="home-link" href="{{ link.url }}" data-home-favorite="{{ link.key }}"{% if link.new_tab %} target="_blank" rel="noopener"{% endif %}><span class="home-link__mark" aria-hidden="true">{{ link.label|slice:":1" }}</span><span class="home-link__label">{{ link.label }}</span><span class="home-link__arrow" aria-hidden="true">{% if link.new_tab %}↗{% else %}→{% endif %}</span></a>{% empty %}<p class="muted">{% site_text 'dashboard.0b8a01010b2c' %}</p>{% endfor %}</div>
   <p class="section-body home-favorites__note muted">{% site_text 'dashboard.b7947760861b' %}</p>
 </section>
 {% include 'sales/_home_news.html' %}
+{% if month_summary_visible %}<script src="{% static 'js/home-month-summary.js' %}" defer></script>{% endif %}
 {% endblock %}

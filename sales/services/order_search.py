@@ -440,7 +440,7 @@ def condense_order_matches(order, matches, search_terms):
     回傳 (最多 MATCH_HINT_LIMIT 項的摘要, 其餘符合的欄位數)。該列已顯示的欄位、與姓名／編號／車牌同值的欄位、
     系統稽核資料都不列；同一欄位只列一次；每項只留符合處前後一小段。
     """
-    prepared = [(str(term or "").strip().casefold(), _normalise(term)) for term in search_terms]
+    prepared = prepare_terms(search_terms)
     visible_values = {
         _normalise(value) for value in (order.owner_name, order.number, order.final_plate_number) if value
     }
@@ -463,6 +463,23 @@ def condense_order_matches(order, matches, search_terms):
         else:
             extra_labels.add(label)
     return shown, len(extra_labels)
+
+
+def prepare_terms(search_terms):
+    return [(str(term or "").strip().casefold(), _normalise(term)) for term in search_terms]
+
+
+def row_visible_hits(matches, search_terms):
+    """T-402 B-09：列上本來就看得到、而且這次符合的欄位（ROW_VISIBLE_LABELS 的標籤）。
+    結果列在那一格把符合的字標底色、下面寫「符合：欄位」；搜尋範圍、筆數、排序都不變。"""
+    prepared = prepare_terms(search_terms)
+    return {item["label"] for item in matches
+            if item["label"] in ROW_VISIBLE_LABELS and _contains_any(" ".join(str(item["value"]).split()), prepared)}
+
+
+def mark_span(text, prepared_terms):
+    """text 中第一個符合處 (start, end)；比對規則同 _locate_term。"""
+    return _locate_term(str(text or ""), prepared_terms)
 
 
 def _index_item(items, label, value, sensitive=False, *, private=False, search_only=False):

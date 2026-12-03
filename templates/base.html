@@ -38,19 +38,36 @@
           {% if_access 'data_maintenance' %}<div class="desktop-data-menu{% if is_data_maintenance_section %} active{% endif %}">
             {% if_access 'data_maintenance' %}<a href="{% url 'data_maintenance' %}">資料維護區 <span class="ui-chevron desktop-data-menu__chevron" aria-hidden="true"></span></a>{% endif_access %}
             <div class="data-menu-popover" aria-label="資料維護選單">
+              {# T-402 B-07／B-08：每天會用的頁面集中在最上方一列；車輛庫存、客戶查詢從下方分組搬來（原位置不留）。 #}
+              {% if data_daily_visible %}<section class="data-menu-tools data-menu-admin data-menu-daily" aria-label="日常作業">
+                <h2>日常作業</h2>
+                <div class="data-menu-tool-group"><h3>庫存與客戶</h3>
+                  {% if_access 'inventory_list' %}<a href="{% url 'inventory_list' %}"><strong>車輛庫存</strong></a>{% endif_access %}
+                  {% if_access 'inventory_stock_count' %}<a href="{% url 'inventory_stock_count' %}"><strong>現有台數表</strong></a>{% endif_access %}
+                  {% if_access 'customer_list' %}<a href="{% url 'customer_list' %}"><strong>客戶查詢</strong></a>{% endif_access %}
+                </div>
+                <div class="data-menu-tool-group"><h3>撥款與代墊</h3>
+                  {% if_access 'reconciliation_list' %}<a href="{% url 'reconciliation_list' %}"><strong>統一撥款對帳</strong></a>{% endif_access %}
+                  {% if_access 'manufacturer_advance_list' %}<a href="{% url 'manufacturer_advance_list' %}"><strong>原廠代墊／代轉</strong></a>{% endif_access %}
+                </div>
+                <div class="data-menu-tool-group"><h3>車行給付</h3>
+                  {% if_access 'dealer_payout_list' %}<a href="{% url 'dealer_payout_list' %}"><strong>車行傭金／獎金給付</strong></a>{% endif_access %}
+                </div>
+                <div class="data-menu-tool-group"><h3>補助</h3>
+                  {% if_access 'order_list' %}<a href="{% url 'order_list' %}?attention=subsidy"><strong>補助未申請</strong></a>{% endif_access %}
+                </div>
+              </section>{% endif %}
               {% if data_vehicle_visible %}<section class="data-menu-group" aria-labelledby="data-menu-vehicles">
                 <h2 id="data-menu-vehicles">車輛與商品</h2>
                 {% if_access 'vehicle_brand_list' %}<a href="{% url 'vehicle_brand_list' %}"><strong>車輛品牌</strong><small>共用品牌名稱與別名</small></a>{% endif_access %}
                 {% if_access 'vehicle_model_list' %}<a href="{% url 'vehicle_model_list' %}"><strong>機種與售價</strong><small>年式、規格、顏色與價格</small></a>{% endif_access %}
                 {# T-205：結算成本在機種與售價的分頁；只有結算成本權限的人直接連到結算成本。 #}
                 {% can_access 'vehicle_model_list' as menu_models %}{% if not menu_models %}{% if_access 'settlement_cost_rule_list' %}<a href="{% url 'settlement_cost_rule_list' %}"><strong>機種與售價・結算成本</strong><small>依機種與領牌日生效</small></a>{% endif_access %}{% endif %}
-                {% if_access 'inventory_list' %}<a href="{% url 'inventory_list' %}"><strong>車輛庫存</strong><small>進車、車況與調車歷程</small></a>{% endif_access %}
                 {% if_access 'accessory_product_list' %}<a href="{% url 'accessory_product_list' %}"><strong>配件與工資</strong><small>售價、安裝工資與參考成本</small></a>{% endif_access %}
                 {% if can_manage_screen_access %}<a href="{% url 'official_catalog' %}"><strong>原廠車型比對</strong><small>SYM／SUZUKI 官網車型、車色與圖片</small></a>{% endif %}
               </section>{% endif %}
               {% if data_people_visible %}<section class="data-menu-group" aria-labelledby="data-menu-channels">
                 <h2 id="data-menu-channels">通路、客戶與人員</h2>
-                {% if_access 'customer_list' %}<a href="{% url 'customer_list' %}"><strong>客戶查詢</strong><small>聯絡資料與歷史訂單</small></a>{% endif_access %}
                 {% if_access 'sales_source_list' %}<a href="{% url 'sales_source_list' %}"><strong>車行</strong><small>聯絡資料、品牌合作與傭金加減</small></a>{% endif_access %}
                 {% if_access 'sales_source_platform_list' %}<a href="{% url 'sales_source_platform_list' %}"><strong>網路平台</strong><small>平台資料與聯絡方式</small></a>{% endif_access %}
                 {% if_access 'sales_source_staff_list' %}<a href="{% url 'sales_source_staff_list' %}"><strong>本店人員</strong><small>人員、所在店與每筆傭金</small></a>{% endif_access %}
@@ -131,6 +148,12 @@
               <a href="{{ shortcut.url }}" data-mobile-quick-link="{{ shortcut.key }}"{% if shortcut.new_tab %} target="_blank" rel="noopener"{% endif %}><span>{{ shortcut.icon }}</span><strong>{{ shortcut.label }}</strong></a>
             {% endfor %}
           </div>
+          {# T-402 B-07：待辦追蹤三頁的小按鈕，捷徑格子不變；三頁都沒有權限時整塊不顯示（CSS :has）。 #}
+          <div class="mobile-data-popover__todo" aria-label="待辦追蹤"><small>待辦追蹤</small><div>
+            {% if_access 'reconciliation_list' %}<a href="{% url 'reconciliation_list' %}">撥款對帳</a>{% endif_access %}
+            {% if_access 'manufacturer_advance_list' %}<a href="{% url 'manufacturer_advance_list' %}">原廠代墊／代轉</a>{% endif_access %}
+            {% if_access 'dealer_payout_list' %}<a href="{% url 'dealer_payout_list' %}">車行給付</a>{% endif_access %}
+          </div></div>
           {% if_access 'report_center' %}<a class="mobile-data-popover__all" href="{% url 'report_center' %}">報表中心 →</a>{% endif_access %}
           {% if_access 'suzuki_parts_manual' %}<a class="mobile-data-popover__all" href="{% url 'suzuki_parts_manual' %}" target="_blank" rel="noopener">SUZUKI 零件圖冊 ↗</a>{% endif_access %}
           {% if_access 'data_maintenance' %}<a class="mobile-data-popover__all" href="{% url 'data_maintenance' %}">查看全部功能 →</a>{% endif_access %}

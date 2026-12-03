@@ -10,6 +10,11 @@
   color: var(--ink); font-family: var(--font-display); font-size: clamp(44px, 6vw, 64px); font-weight: 800;
   line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums;
 }
+/* T-402 B-05：大字「現有」下面一行「其中可賣」，口徑不變。 */
+.stock-count-summary__main { flex-wrap: wrap; }
+.stock-count-summary__sellable { flex-basis: 100%; margin: var(--space-1) 0 0; color: var(--ink-soft); font-size: var(--text-sm); font-weight: 700; }
+.stock-count-summary__sellable b { color: var(--green); font-variant-numeric: tabular-nums; }
+.stock-count-summary__sellable small { display: block; margin-top: 2px; color: var(--muted); font-size: var(--text-xs); font-weight: 600; }
 .stock-count-summary__parts { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; }
 .stock-count-summary__parts > div {
   display: grid; min-width: 96px; padding: var(--space-2) var(--space-4); background: var(--surface-soft);

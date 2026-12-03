@@ -251,6 +251,8 @@ from .services.order_search import (
     condense_order_matches,
     order_match_terms,
     build_order_search_query,
+    prepare_terms,
+    row_visible_hits,
 )
 from .status_tabs import item_status_counts, keep_status, queryset_status_counts, requested_status, status_tabs
 from .services.operations_sync import sync_order_operations
@@ -2397,7 +2399,7 @@ def vehicle_brand_list(request):
     )
 
 
-def _sales_source_simple_list(request, source_type, *, title, description, route_name):
+def _sales_source_simple_list(request, source_type, *, title, description, route_name, extra=None):
     keyword = request.GET.get("q", "").strip()
     status = request.GET.get("status", "active").strip()
     if status not in {"active", "inactive"}:
@@ -2451,6 +2453,7 @@ def _sales_source_simple_list(request, source_type, *, title, description, route
             "status_tabs": {"status": status, "counts": source_status_counts, "urls": status_urls},
             "is_platform_list": source_type == SalesSource.SourceType.PLATFORM,
             "is_staff_list": source_type == SalesSource.SourceType.STORE,
+            **(extra or {}),
         },
     )
 
@@ -2463,7 +2466,23 @@ def sales_source_staff_list(request):
         title="本店人員",
         description="管理本店銷售與作業人員、所在店及每筆傭金；不混入車行或網路平台。",
         route_name="sales_source_staff_list",
+        extra=_staff_performance_context(request),
     )
+
+
+def _staff_performance_context(request):
+    """T-402 C-03：每月業績與傭金（唯讀）；查看權限比照「車行傭金／獎金給付」，沒有權限就整塊不出現。"""
+    from sales.access.services import policy_for
+    from sales.services import staff_performance
+    policy = policy_for(request)
+    if not policy.screen("dealer_payouts"):
+        return {}
+    month = staff_performance.parse_month(request.GET.get("month"))
+    performance = staff_performance.monthly(month, link_orders=policy.route("order_list"))
+    months = staff_performance.month_choices()
+    if performance["value"] not in dict(months):
+        months.append((performance["value"], performance["label"]))
+    return {"staff_performance": performance, "staff_performance_months": months}
 
 
 @login_required
@@ -4289,6 +4308,7 @@ def dashboard(request):
         return redirect(f"{reverse('order_list')}?{request.GET.urlencode()}")
     return render(request, "sales/dashboard.html", {
         "release": RELEASE,
+        "month_summary_visible": policy_for(request).route("dashboard_month_summary"),
         "deletion_pending_count": SalesOrder.objects.filter(deletion_requested_at__isnull=False).count() if policy_for(request).root else 0,
         "unread_notification_count": request.user.dmis_notifications.filter(channel="in_app", read_at__isnull=True).count(),
         "backup_alerts": backup_health_alerts() if request.user.is_superuser else [],
@@ -4296,6 +4316,17 @@ def dashboard(request):
         **favorite_context(request.user, UserAppearancePreference.objects.filter(user=request.user).first(), policy=policy_for(request)),
         **home_news_context(request),
     })
+
+
+def dashboard_month_summary(request):
+    """首頁「本月至今」摘要卡（T-402 C-08）：頁面出來後才載入，數字與營運總表「本月至今」同一份快取。"""
+    from sales.access.services import policy_for
+    from sales.services import operations_cockpit
+    from sales.services.profit_access import profit_is_unlocked
+    policy = policy_for(request)
+    flags = operations_cockpit.viewer_flags(policy, profit_is_unlocked(request))
+    view = operations_cockpit.for_viewer(operations_cockpit.load("month"), flags)
+    return render(request, "sales/_home_month_summary.html", {"summary": operations_cockpit.home_summary(view)})
 
 
 @login_required
@@ -4415,13 +4446,14 @@ def order_list(request):
         mark_outstanding(page.object_list)
     if query:
         search_terms = order_match_terms(query)  # 整頁共用，不逐列查品牌別名（T-281）
+        mark_terms = prepare_terms(search_terms)
         for order in page.object_list:
+            matches = build_order_match_summary(order, query, profit_unlocked=profit_visible, search_terms=search_terms)
             # T-319：只列短摘要（最多 2 項、不列該列已顯示的欄位與系統稽核資料），其餘只算數量。
-            order.search_matches, order.search_match_more = condense_order_matches(
-                order,
-                build_order_match_summary(order, query, profit_unlocked=profit_visible, search_terms=search_terms),
-                search_terms,
-            )
+            order.search_matches, order.search_match_more = condense_order_matches(order, matches, search_terms)
+            # T-402 B-09：列上已顯示的欄位符合時，就地標色並寫「符合：欄位」（search_mark 標籤）。
+            order.search_row_hits = row_visible_hits(matches, search_terms)
+            order.search_mark_terms = mark_terms
     query_params = request.GET.copy()
     query_params.pop("page", None)
     draft_rows = scoped_drafts(request.user)
@@ -8671,6 +8703,12 @@ def inventory_list(request):
     vehicles = vehicles.order_by(*sort_options[sort])
     paginator = Paginator(vehicles, 100)
     page = paginator.get_page(request.GET.get("page"))
+    # T-402 B-04：進車日期下的「已放 N 天」（只給在庫的車，當下計算）。
+    from sales.services.operations_cockpit import stock_age
+    page.object_list = list(page.object_list)
+    age_today = timezone.localdate()
+    for vehicle in page.object_list:
+        vehicle.stock_age = stock_age(vehicle, age_today)
     # T-308 B：現有庫存的實際位置直接下拉改。整頁共用一份選項（<template>），每列只放目前位置，
     # 點開時才換成完整選單，車行再多也不會讓每列都帶一整份。沒有操作權限只看文字。
     location_options = None
@@ -10551,8 +10589,14 @@ def inventory_edit(request, pk):
             "inventory_history": inventory_history,
             "transfer_history": transfer_history,
             "restore": inventory_restore_summary(vehicle, request.user),
+            "stock_age": _inventory_stock_age(vehicle),
         },
     )
+
+
+def _inventory_stock_age(vehicle):
+    from sales.services.operations_cockpit import stock_age
+    return stock_age(vehicle)
 
 
 @login_required

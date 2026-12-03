@@ -79,3 +79,40 @@
   :is(.home-drafts__links, .home-drafts--others) a:hover span { transform: none; }
 }
 @media print { .home-drafts { display: none; } }
+/* T-402 C-08：首頁「本月至今」摘要卡；三格與營運總表同一份數字，需要處理列前三項（紅色在前）。 */
+.home-month { display: grid; margin-bottom: var(--stack-gap); padding: var(--card-pad); gap: var(--stack-gap-sm); color: var(--ink); background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--radius); box-shadow: var(--shadow-soft); }
+.home-month__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+.home-month__head h2 { margin: 0; font-size: var(--text-lg); }
+.home-month__head h2 small { color: var(--muted); font-size: var(--text-xs); font-weight: 600; }
+.home-month__all { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--action-text); font-size: var(--text-sm-plus); font-weight: 750; }
+.home-month__all span { transition: transform var(--dur-2) var(--ease-out); }
+.home-month__all:hover span { transform: translateX(3px); }
+.home-month__loading { margin: 0; color: var(--muted); font-size: var(--text-sm); }
+.home-month.is-error .home-month__loading { color: var(--red); }
+.home-month__stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-3); }
+.home-month__stat { display: grid; min-width: 0; padding: var(--space-4); gap: var(--space-1); color: var(--ink); background: var(--surface-soft); border: 1px solid transparent; border-radius: var(--radius-md); text-decoration: none; transition: border-color var(--dur-2) var(--ease-out); }
+.home-month__stat:hover, .home-month__stat:focus-visible { border-color: var(--line); }
+.home-month__stat.is-alert { background: var(--amber-soft); }
+.home-month__label { color: var(--muted); font-size: var(--text-sm); font-weight: 700; }
+.home-month__stat.is-alert .home-month__label, .home-month__stat.is-alert .home-month__compare { color: var(--amber-ink); }
+.home-month__value { display: flex; align-items: baseline; gap: var(--space-1); font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.home-month__value small { color: var(--muted); font-family: var(--font-sans); font-size: var(--text-sm); font-weight: 700; }
+.home-month__compare { color: var(--muted); font-size: var(--text-sm); }
+.home-month__todo { display: grid; margin: 0; padding: 0; gap: var(--space-1); list-style: none; }
+.home-month__item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-2) var(--space-3); min-height: 36px; }
+.home-month__dot { box-sizing: border-box; width: 10px; height: 10px; border: 2px solid var(--amber-strong); border-radius: 50%; }
+.home-month__item--red .home-month__dot { background: var(--red); border-color: var(--red); }
+.home-month__item a, .home-month__item-value { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.home-month__item a { display: inline-flex; min-height: 36px; align-items: center; gap: var(--space-1); color: var(--action-text); }
+.home-task-quiet { margin: 0 0 var(--stack-gap); font-size: var(--text-sm); }
+.home-task-quiet a { display: inline-flex; min-height: 36px; align-items: center; gap: var(--space-1); color: var(--muted); font-weight: 700; }
+.home-task-quiet a:hover { color: var(--action-text); }
+@media (max-width: 600px) {
+  .home-month__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+  .home-month__stat { padding: var(--space-3); }
+  .home-month__stat.is-alert { grid-column: 1 / -1; }
+  .home-month__value { font-size: var(--text-xl); }
+  .home-month__compare { font-size: var(--text-xs); }
+}
+@media (prefers-reduced-motion: reduce) { .home-month__all span, .home-month__stat { transition: none; } .home-month__all:hover span { transform: none; } }
+@media print { .home-month { display: none; } }

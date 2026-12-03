@@ -22,6 +22,7 @@ T-363：卡片裡的數字、項目點下去從側邊滑出明細（{% templatet
     <a class="button ghost small" href="?period={{ c.period }}&amp;refresh=1" title="重新計算最新數字">重新整理</a>
     {% if c.links.operations_report_export %}<a class="button ghost small" href="{% url 'operations_report_export' %}?date_from={{ c.windows.current.0|date:'Y-m-d' }}&amp;date_to={{ c.windows.current.1|date:'Y-m-d' }}">匯出本期營運明細</a>{% endif %}
     {% if c.links.reconciliation_list %}<a class="button ghost small" href="{% url 'reconciliation_list' %}">統一撥款對帳</a>{% endif %}
+    {% if c.links.manufacturer_advance_list %}<a class="button ghost small" href="{% url 'manufacturer_advance_list' %}">原廠代墊／代轉</a>{% endif %}
     {% if c.links.order_list %}<a class="button primary small" href="{% url 'order_list' %}">前往全部訂單</a>{% endif %}
   </div>
 </section>

@@ -104,6 +104,8 @@ register("work", "form_print_id_crop", "operate")  # T-190：套表預覽調整�
 register("work", "order_owner_declaration_pdf", "export")
 register("work", "order_id_copy", "export")  # T-208：單張訂單的身分證影本頁（預覽與列印同套表列印權限）
 register("operations", "operations_report")
+# T-402 C-08 首頁「本月至今」摘要卡：誰看得到比照營運總表（services.route 特例：財務彙總或戰情指標）。
+register("operations", "dashboard_month_summary")
 register("operations", "operations_dealer_credit")  # T-275：營運總表「車行未付」明細（T-288 起不分額度），同財務彙總權限
 register("operations", "operations_report_export", "export")
 # T-363 營運總表側邊明細：權限比照各自的完整頁（訂單明細＝全部訂單、庫存＝車輛庫存……）。

@@ -139,7 +139,7 @@
         {% for vehicle in vehicles %}
         <tr{% if vehicle.status == 'condition_issue' %} class="inventory-row--condition-issue"{% endif %}>
           {% if transfer_out_names %}<td class="inventory-select-cell">{% if vehicle.status == 'reserved' %}<input class="inventory-select" type="checkbox" disabled aria-label="{{ vehicle.identifier }} 已配給訂單，不能調出" title="已配給訂單，不能調出">{% else %}<input class="inventory-select" type="checkbox" value="{{ vehicle.pk }}" aria-label="選 {{ vehicle.identifier }} 調出" data-transfer-out-check data-model="{{ vehicle.vehicle_model.name }}" data-color="{{ vehicle.color.label }}" data-identifier="{{ vehicle.identifier }}">{% endif %}</td>{% endif %}
-          <td data-label="進車日期／出廠" class="inventory-received-cell">{{ vehicle.received_on|date:"Y/m/d" }}<small class="inventory-cell-sub">出廠 {{ vehicle.manufactured_year_month|default:"未填寫" }}</small></td>
+          <td data-label="進車日期／出廠" class="inventory-received-cell">{{ vehicle.received_on|date:"Y/m/d" }}{% if vehicle.stock_age %}<small class="stock-age{% if vehicle.stock_age.alert %} is-alert{% endif %}">已放 {{ vehicle.stock_age.days }} 天</small>{% endif %}<small class="inventory-cell-sub">出廠 {{ vehicle.manufactured_year_month|default:"未填寫" }}</small></td>
           {% if selected.scope == 'current' %}
           <td data-label="優先配車" class="inventory-priority-cell">
             {% with locked=vehicle.allocation_priority_auto manual=vehicle.allocation_priority_override %}

@@ -346,7 +346,7 @@ class CockpitTests(TestCase):
 
     # ── 效能（T-170）：查詢次數固定，不隨訂單張數增加；結果和原本逐項查詢相同 ──
 
-    BUILD_QUERIES = 33
+    BUILD_QUERIES = 34  # T-402 B-01 補助未申請多一次固定查詢（不隨張數增加）
 
     def test_query_count_is_fixed_regardless_of_order_volume(self):
         today = timezone.localdate()

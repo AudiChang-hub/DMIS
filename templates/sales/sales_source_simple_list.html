@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load pagination_tags %}
+{% load pagination_tags sales_format %}
 {% block title %}{{ page_title }}｜車輛銷售管理{% endblock %}
 {% block page_class %}page-shell--wide{% endblock %}
 {% block content %}
@@ -30,6 +30,26 @@
     <button class="button primary">搜尋</button>
   </div>
 </form>
+{% if staff_performance %}{% with perf=staff_performance %}
+{# T-402 C-03：每月業績與傭金（唯讀）；口徑見 BUSINESS_RULES「本店人員每月業績與傭金」。 #}
+<section class="section-block staff-performance" aria-labelledby="staff-performance-title">
+  <div class="staff-performance__head">
+    <div><h2 id="staff-performance-title">每月業績與傭金</h2><p class="muted">依實際領牌日；不含代交車、中獎車、取消與例外結案。傭金取各單「收入與支出」的傭金支出。</p></div>
+    <form method="get" class="staff-performance__month">
+      {% if selected.q %}<input type="hidden" name="q" value="{{ selected.q }}">{% endif %}<input type="hidden" name="status" value="{{ selected.status }}">
+      <label for="staff-performance-month">領牌月份</label>
+      <div><select id="staff-performance-month" name="month">{% for value, label in staff_performance_months %}<option value="{{ value }}"{% if value == perf.value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="button ghost">套用</button></div>
+    </form>
+  </div>
+  {% if perf.rows %}<table class="inventory-table staff-performance__table">
+    <caption class="visually-hidden">{{ perf.label }}每位人員的台數與傭金合計</caption>
+    <thead><tr><th scope="col">人員</th><th scope="col">台數</th><th scope="col">傭金合計</th><th scope="col"><span class="visually-hidden">訂單</span></th></tr></thead>
+    <tbody>{% for row in perf.rows %}<tr><th scope="row">{{ row.name }}</th><td data-label="台數">{{ row.count }} 台</td><td data-label="傭金合計">${{ row.commission|number_with_commas }}</td><td class="staff-performance__link">{% if row.url %}<a href="{{ row.url }}">看 {{ row.count }} 張訂單<span aria-hidden="true"> →</span></a>{% endif %}</td></tr>{% endfor %}</tbody>
+    <tfoot><tr><th scope="row">合計</th><td data-label="台數">{{ perf.total.count }} 台</td><td data-label="傭金合計">${{ perf.total.commission|number_with_commas }}</td><td></td></tr></tfoot>
+  </table>{% else %}<p class="staff-performance__empty">{{ perf.label }}沒有指定人員的本店單領牌。</p>{% endif %}
+  {% if perf.unassigned %}<p class="staff-performance__note">另有 {{ perf.unassigned }} 張本店單沒有指定人員，不列入上表。</p>{% endif %}
+</section>
+{% endwith %}{% endif %}
 
 <section class="inventory-list-panel" data-status-tab="{{ selected.status }}" data-status-tab-labels="啟用中,已停用">
   <div class="inventory-list-summary source-list-summary">

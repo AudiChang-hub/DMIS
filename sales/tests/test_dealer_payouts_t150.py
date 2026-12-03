@@ -203,7 +203,8 @@ class PayoutViewTests(PayoutTestBase):
         # T-259：給付頁移到資料維護區，報表中心不再導到這裡、也不列入口。
         center = self.client.get(reverse("report_center"))
         self.assertEqual(center.status_code, 200)
-        self.assertNotContains(center, reverse("dealer_payout_list"))
+        # 只看頁面內容：T-402 B-07 起頁首選單「日常作業」有給付頁的入口。
+        self.assertNotIn(reverse("dealer_payout_list"), center.content.decode().split('id="main-content"', 1)[1])
 
     def test_get_does_not_write(self):
         self.registered()

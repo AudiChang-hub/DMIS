@@ -145,8 +145,13 @@ class ProductExperienceTests(TestCase):
             Path("templates/sales/data_maintenance.html"),
         ):
             source = template_path.read_text(encoding="utf-8")
+            routes = daily_routes
+            if template_path.name == "base.html":
+                # T-402 B-08（使用者 2026-12-03）：選單的車輛庫存、客戶查詢搬到最上方「日常作業」，其餘照原順序。
+                source = source.split('aria-label="日常作業"', 1)[0] + source.split('aria-label="日常作業"', 1)[1].split("</section>", 1)[1]
+                routes = tuple(route for route in daily_routes if route not in {"inventory_list", "customer_list"})
             with self.subTest(template_path=template_path, group="daily"):
-                positions = [source.index(f"url '{route}'") for route in daily_routes]
+                positions = [source.index(f"url '{route}'") for route in routes]
                 self.assertEqual(positions, sorted(positions))
             with self.subTest(template_path=template_path, group="rules"):
                 positions = [source.index(f"url '{route}'") for route in rule_routes]

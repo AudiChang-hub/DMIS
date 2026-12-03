@@ -396,6 +396,33 @@
 .report-reader-shell .report-overview-tools > summary::-webkit-details-marker { display: none; }
 .report-reader-shell .report-overview-tools > summary::before, .report-reader-shell .report-overview-tools > summary::after { content: none; display: none; }
 .report-reader-shell .report-overview-tools > summary svg { display: block; width: 18px; height: 18px; margin: 0; fill: currentColor; }
+/* T-402 C-14：⋯ 旁邊加看得到的「更多」，按鈕從正方形改成自動寬度。 */
+.report-reader-shell .report-overview-tools > summary:has(.report-overview-tools__label) { display: inline-flex; width: auto; gap: var(--space-1); padding: 0 var(--space-2); align-items: center; }
+.report-overview-tools__label { font-size: var(--text-xs); font-weight: 700; }
+/* T-402 C-14：報表頁首「匯出 ▾」總入口。 */
+.report-export-menu { position: relative; display: inline-block; }
+.report-export-menu > summary { display: inline-flex; align-items: center; gap: var(--space-2); list-style: none; cursor: pointer; }
+.report-export-menu > summary::-webkit-details-marker { display: none; }
+.report-export-menu__caret { margin-top: calc(-1 * var(--space-1)); }
+.report-export-menu[open] .report-export-menu__caret { margin-top: var(--space-1); transform: rotate(225deg); }
+.report-export-menu__panel { position: absolute; z-index: 40; top: calc(100% + var(--space-2)); right: 0; display: grid; width: min(320px, calc(100vw - 32px)); max-height: min(70vh, 520px); padding: var(--space-2); gap: 2px; overflow-y: auto; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: 0 18px 38px color-mix(in srgb, var(--shadow-ink) 18%, transparent); }
+.report-export-menu__item { display: grid; width: 100%; min-height: 44px; padding: var(--space-2) var(--space-3); gap: 2px; align-content: center; color: var(--ink); background: transparent; border: 0; border-radius: var(--radius-sm); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.report-export-menu__item:hover, .report-export-menu__item:focus-visible { background: var(--surface-soft); }
+.report-export-menu__item strong { font-size: var(--text-sm-plus); }
+.report-export-menu__item small { color: var(--muted); font-size: var(--text-xs); }
+.report-export-menu a.report-export-menu__item { color: var(--ink); white-space: normal; text-decoration: none; }
+.report-export-menu a.report-export-menu__item:hover, .report-export-menu a.report-export-menu__item:focus-visible { color: var(--action-text); }
+.report-export-menu .report-export-menu__item--chart { min-height: 40px; font-size: var(--text-sm); font-weight: 600; }
+.report-export-menu__group { margin: var(--space-2) var(--space-3) 0; color: var(--muted); font-size: var(--text-xs); font-weight: 800; }
+/* 篩選區（.report-filter）是 z-index 50；選單打開時要蓋在它上面。手機改以整個頁首為基準，選單和頁首同寬、不超出畫面。 */
+.report-export-menu[open] { z-index: 70; }
+@media (max-width: 700px) {
+  .report-heading:has(.report-export-menu[open]) { position: relative; z-index: 70; }
+  .report-export-menu { position: static; }
+  .report-export-menu__panel { left: 0; right: 0; width: auto; }
+}
+@media (prefers-reduced-motion: reduce) { .report-export-menu__caret { transition: none; } }
+@media print { .report-export-menu { display: none !important; } }
 .report-reader-shell .report-overview-tools > summary:hover, .report-reader-shell .report-overview-tools[open] > summary { background: var(--surface-soft); border-color: var(--line-soft); color: var(--ink); }
 .report-reader-shell .report-overview-tools > summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .report-reader-shell .report-overview-tool-list { top: calc(100% + var(--space-1)); border-color: var(--line-soft); border-radius: var(--radius-lg); }

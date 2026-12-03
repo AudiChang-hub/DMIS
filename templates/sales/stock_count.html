@@ -14,6 +14,7 @@
   <div class="stock-count-summary__main">
     <span>{% if selected_brand %}{{ selected_brand }} {% endif %}現有</span>
     <strong data-stock-total>{{ totals.total }}</strong><span>台</span>
+    <p class="stock-count-summary__sellable" data-stock-sellable>其中可賣 <b>{{ sellable.count }}</b> 台（扣掉已配車 {{ totals.reserved }}、車況異常 {{ totals.issue }}）{% if sellable.dealer %}<small>含放在車行 {{ sellable.dealer }} 台</small>{% endif %}</p>
   </div>
   <dl class="stock-count-summary__parts">
     <div><dt>本店</dt><dd>{{ totals.store }}</dd></div>

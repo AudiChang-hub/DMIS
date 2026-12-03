@@ -79,10 +79,12 @@
   </div>
   {% endif %}
 
+  {% if groups %}<p class="payout-count-note">各車行標題的台數含獎勵預先觸發、還沒領牌的單，所以會比報表的車行台數多幾張。</p>{% endif %}
   {% for group in groups %}
   <details class="payout-dealer" {% if group.unpaid_amount or group.unpaid_goods or group.attention or group.settle_count or group.settle_changed or groups|length <= 3 %}open{% endif %}>
     <summary class="payout-dealer__head">
-      <span class="payout-dealer__name"><strong>{{ group.dealer.name }}</strong><small>{{ group.count }} 個項目</small></span>
+      {# T-402 C-15：台數只算車、應付不含待結算的台數獎金；報表連結只在看得到那張報表時出現。 #}
+      <span class="payout-dealer__name"><strong>{{ group.dealer.name }}</strong><small class="payout-dealer__facts"><span>{{ group.vehicle_count }} 台</span><span>已付 ${{ group.paid_total_amount|number_with_commas }}／應付 ${{ group.payable_amount|number_with_commas }}</span>{% for link in group.report_links %}<a href="{{ link.url }}">{% if group.report_links|length > 1 %}{{ link.title }}{% else %}看這家的台數報表{% endif %}<span aria-hidden="true"> →</span></a>{% endfor %}</small></span>
       <span class="payout-dealer__due">
         {% if group.unpaid_amount %}<span class="payout-dealer__amount"><small>未給付</small>${{ group.unpaid_amount|number_with_commas }}</span>{% endif %}
         {% for goods in group.unpaid_goods %}<span class="payout-goods">{{ goods.label }} × {{ goods.quantity }}{{ goods.unit }}</span>{% endfor %}

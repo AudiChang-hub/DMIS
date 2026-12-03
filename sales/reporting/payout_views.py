@@ -5,6 +5,7 @@ GET 只讀；勾選、取消、備註、確認差額走 POST，寫歷程後導�
 """
 import csv
 from datetime import date
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -84,6 +85,26 @@ def _context(request):
     return selected, items, every, dealers
 
 
+# T-402 C-15：車行標題列的「看這家的台數報表 →」；只連這個帳號看得到的「車行台數」版型報表，
+# 帶入車行（報表的車行分組名稱：去空白、轉大寫，同 source_dealer_query）與給付頁相同的期間。
+def _count_reports(policy):
+    from .models import ReportDefinition
+    from .views import reader_title
+    reports = [report for report in ReportDefinition.objects.filter(published__isnull=False)
+               if report.published.get("reader_layout") == "count_overview" and policy.report(report)]
+    reports.sort(key=lambda report: (report.published.get("page_order") or 0, report.pk))
+    return [(report, reader_title(report.published)) for report in reports]
+
+
+def _count_report_links(reports, dealer, selected):
+    label = "".join(dealer.name.split()).upper()
+    links = []
+    for report, title in reports:
+        params = [("legacy_dealer", label)] + [(key, selected[key]) for key in ("start", "end") if selected[key]]
+        links.append({"title": title, "url": f"{reverse('report_display', args=[report.pk])}?{urlencode(params)}"})
+    return links
+
+
 @login_required
 @never_cache
 @require_GET
@@ -97,9 +118,13 @@ def dealer_payout_list(request):
     totals = payouts.totals(items)
     orphans = [entry for entry in payouts.orphan_entries(every)
                if not selected["dealer"] or str(entry.dealer_id) == selected["dealer"]]
+    groups = payouts.summarize(items)
+    reports = _count_reports(policy)
+    for group in groups:
+        group["report_links"] = _count_report_links(reports, group["dealer"], selected)
     return render(request, "sales/reporting/dealer_payouts.html", {
         "selected": selected,
-        "groups": payouts.summarize(items),
+        "groups": groups,
         "totals": totals,
         "orphans": orphans,
         "attention_count": totals["changed_count"] + totals["settle_changed_count"] + len(orphans),

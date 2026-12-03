@@ -295,3 +295,7 @@
 .order-stage-age.is-stuck { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--amber); font-weight: 800; }
 .order-stage-age.is-stuck::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .order-row-status .order-outstanding, .order-row-status .order-stage-age { margin-top: 0; }
+/* T-402 B-09：列上已顯示的欄位符合搜尋時，就地標出符合的字，下面寫「符合：欄位」。 */
+:is(.order-sort-table, .order-row--detailed) mark { padding: 0 1px; color: inherit; background: var(--amber-soft); border-radius: var(--radius-xs); }
+.search-hit-note { display: block; margin-top: 2px; color: var(--action-text); font-size: var(--text-2xs); font-weight: 700; letter-spacing: 0; white-space: nowrap; }
+.order-owner-line .search-hit-note, .order-number-stack .search-hit-note { display: block; }

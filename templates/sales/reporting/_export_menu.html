@@ -1,0 +1,10 @@
+{% load screen_access %}{# T-402 C-14：報表頁首的匯出總入口；每一項沿用原本的權限，圖卡上原本的「匯出 CSV」與「⋯」照舊。連動篩選後整塊跟著換新（report-interactions.js）。 #}
+{% if_access 'report_records_export' report.pk %}<details class="report-export-menu" data-report-export-menu>
+  <summary class="button primary">匯出<span class="ui-chevron report-export-menu__caret" aria-hidden="true"></span></summary>
+  <div class="report-export-menu__panel" role="group" aria-label="匯出選項">
+    <button type="button" class="report-export-menu__item" data-report-print><strong>列印／另存 PDF</strong><small>整頁，含圖表與明細</small></button>
+    {% if not designer_frame and records_headers %}<a class="report-export-menu__item" href="{% url 'report_records_export' report.pk %}?{{ query }}" data-report-records-export><strong>全部符合明細（CSV）</strong><small>依目前篩選{% if not records_grouped %}，{{ records_page.paginator.count }} 張{% endif %}</small></a>{% endif %}
+    {% if not designer_frame and results %}<p class="report-export-menu__group">單張圖表（CSV）</p>
+    {% for result in results %}{% if result.card.title %}{% if_access 'report_export' report.pk result.index %}<a class="report-export report-export-menu__item report-export-menu__item--chart" href="{% url 'report_export' report.pk result.index %}?{{ query }}">{{ result.card.title }}</a>{% endif_access %}{% endif %}{% endfor %}{% endif %}
+  </div>
+</details>{% endif_access %}

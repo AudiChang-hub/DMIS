@@ -70,7 +70,8 @@ class DealerPayoutTabTests(TestCase):
         self.client.force_login(self.root)
         center = self.client.get(reverse("report_center"), follow=True)
         self.assertEqual(center.status_code, 200)
-        html = center.content.decode()
+        # 只看頁面內容：T-402 B-07 起頁首選單「日常作業」有給付頁的入口。
+        html = center.content.decode().split('id="main-content"', 1)[1]
         self.assertNotIn(reverse("dealer_payout_list"), html)
         self.assertNotIn("給付追蹤", html)
 

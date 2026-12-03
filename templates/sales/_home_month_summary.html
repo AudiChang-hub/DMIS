@@ -1,0 +1,11 @@
+{% load sales_format %}{# T-402 C-08：首頁「本月至今」摘要；數字與營運總表同一份快取，連結各自照權限（沒有權限就只有文字）。 #}
+<div class="home-month__head">
+  <h2 id="home-month-title">本月至今 <small>（{{ summary.windows.current.0|date:"n/j" }}–{{ summary.windows.current.1|date:"n/j" }}・資料時間 {{ summary.generated_at|date:"H:i" }}）</small></h2>
+  <a class="home-month__all" href="{% url 'operations_report' %}">看營運總表<span aria-hidden="true">→</span></a>
+</div>
+<div class="home-month__stats">
+  <a class="home-month__stat" href="{% url 'operations_report' %}"><span class="home-month__label">領牌台數</span><strong class="home-month__value">{{ summary.count.value|number_with_commas }}<small>台</small></strong>{% if summary.count.chip %}<span class="home-month__compare">{{ summary.count.chip.label }} {{ summary.count.chip.base }}</span>{% endif %}</a>
+  {% if summary.sales %}<a class="home-month__stat" href="{% url 'operations_report' %}"><span class="home-month__label">車款成交額</span><strong class="home-month__value">${{ summary.sales.value|number_with_commas }}</strong>{% if summary.sales.chip %}<span class="home-month__compare">{{ summary.sales.chip.label }} {{ summary.sales.chip.base }}</span>{% endif %}</a>{% endif %}
+  <a class="home-month__stat{% if summary.attention.count %} is-alert{% endif %}" href="{% url 'operations_report' %}#ops-attention-title"><span class="home-month__label">需要處理</span><strong class="home-month__value">{{ summary.attention.count }}<small>件</small></strong><span class="home-month__compare">{% if summary.attention.red %}紅色 {{ summary.attention.red }} 件{% elif summary.attention.count %}沒有紅色項目{% else %}目前沒有{% endif %}</span></a>
+</div>
+{% if summary.attention.top %}<ul class="home-month__todo" aria-label="需要處理的前三項">{% for item in summary.attention.top %}<li class="home-month__item home-month__item--{{ item.severity }}"><span class="home-month__dot" aria-hidden="true"></span><span class="home-month__item-label">{{ item.label }}</span>{% if item.url %}<a href="{{ item.url }}">{{ item.value }} {{ item.unit }}<span aria-hidden="true">→</span></a>{% else %}<span class="home-month__item-value">{{ item.value }} {{ item.unit }}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}

@@ -102,7 +102,7 @@ class AccessPolicy:
             return self.screen("orders") or self.screen("order_intake", "operate")
         if name == "protected_media" and kwargs.get("model_name") == "draft":
             return self.screen("orders") or self.screen("order_intake", "operate")
-        if name == "operations_report":
+        if name in {"operations_report", "dashboard_month_summary"}:
             return self.screen("operations") or self.screen("dashboard")
         if name == "data_maintenance":
             from .registry import SCREEN_GROUPS

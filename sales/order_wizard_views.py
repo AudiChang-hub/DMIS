@@ -207,16 +207,29 @@ def _payment_split_rows(form):
     return [("付款方式", "\n".join(SalesOrder(payment_splits=splits).payment_split_lines))]
 
 
+def _hidden_plate(form, formset):
+    """牌險費留空、由系統試算時，確認頁不顯示的試算牌險；使用者手填時回傳 0（總價照舊含牌險）。"""
+    from sales.services.compulsory_gift import intake_plate_fee
+    return intake_plate_fee(form, formset) if form.instance.plate_insurance_auto else Decimal("0")
+
+
 def _discount_rows(form, formset, fee_formset):
     from sales.services.order_discount import intake_discount_preview
     preview = intake_discount_preview(form, formset, fee_formset)
     if not preview:
         return []  # 沒有優惠就不列，確認頁會給客人看
     rate = f"（{preview['rate'].normalize():f} 折）" if preview["mode"] == "rate" else ""
+    # T-399 收尾（使用者 2026-12-03）：確認頁所有金額同一口徑。牌險由系統試算時，優惠前／後總價都扣掉試算牌險並註明
+    # 「（牌險另計）」，與最上面的「金額」一致，任兩個數字相減都推不出試算牌險；只改顯示，優惠金額與存檔的值不變。
+    from django.utils.html import format_html
+
+    hidden_plate = _hidden_plate(form, formset)
+    # 標籤欄 9em 放不下，「（牌險另計）」整段不拆，換行時落在括號前。
+    label = (lambda text: format_html('{}<span class="wizard-summary__note">（牌險另計）</span>', text)) if hidden_plate         else (lambda text: text)
     return [
-        ("優惠前總價", f"{preview['before']:,.0f} 元"),
+        (label("優惠前總價"), f"{preview['before'] - hidden_plate:,.0f} 元"),
         ("總價優惠", f"−{preview['amount']:,.0f} 元{rate}，送出即生效"),
-        ("優惠後總價", f"{preview['after']:,.0f} 元"),
+        (label("優惠後總價"), f"{preview['after'] - hidden_plate:,.0f} 元"),
     ]
 
 
@@ -227,7 +240,6 @@ def confirm_amounts(form, formset, fee_formset):
     「（牌險另計）」（10-20 決定，同 contract_payment_amounts）。分期單再列車價分期金額與分期外應收。
     車行單的應收要扣傭金、建單前還算不出來（B-11 決定建單畫面不顯示傭金），先不列，待使用者決定。算不出來時回傳 None。
     """
-    from sales.services.compulsory_gift import intake_plate_fee
     from sales.services.order_discount import discount_error, intake_discount_preview, intake_pre_discount_total
 
     instance = form.instance
@@ -241,7 +253,7 @@ def confirm_amounts(form, formset, fee_formset):
     if preview is not None and not discount_error(preview["amount"], preview["before"]):
         total = preview["after"]
     zero = Decimal("0")
-    hidden_plate = intake_plate_fee(form, formset) if instance.plate_insurance_auto else zero
+    hidden_plate = _hidden_plate(form, formset)
     note = "（牌險另計）" if hidden_plate else ""
     total -= hidden_plate
     deposit = form.cleaned_data.get("deposit_amount") or zero

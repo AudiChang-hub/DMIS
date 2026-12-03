@@ -5,8 +5,8 @@
 {% site_navigation %}
 <section class="hero-row compact-hero"><div><p class="eyebrow">建立訂單完成</p><h1 id="submitted-title">訂單已成立</h1><p class="muted">訂單編號 <strong>{{ order.number }}</strong></p></div></section>
 <section class="card reception-confirmation" aria-labelledby="submitted-title">
-  {# T-399 A-06：金額放最上面，同印出來的訂購單（contract_payment_amounts）；接待畫面不列車主姓名（照舊）。 #}
-  <dl{% if submitted_amounts %} class="reception-confirmation__money"{% endif %}>{% if submitted_amounts %}{% for label, amount, result in submitted_amounts %}<dt{% if result %} class="is-result"{% endif %}>{{ label }}</dt><dd class="reception-confirmation__amount{% if result %} is-result{% endif %}">${{ amount|number_with_commas }}</dd>{% endfor %}{% endif %}<dt>訂購車款</dt><dd>{{ order.vehicle_model }}</dd><dt>顏色</dt><dd>{{ order.color.label }}</dd>
+  {# T-399 A-06：金額放最上面，同印出來的訂購單（contract_payment_amounts）；車主姓名只給看得到這筆訂單的一般帳號，接待帳號照舊不列。 #}
+  <dl{% if submitted_amounts %} class="reception-confirmation__money"{% endif %}>{% if show_owner %}<dt>車主</dt><dd>{{ order.owner_name }}</dd>{% endif %}{% if submitted_amounts %}{% for label, amount, result in submitted_amounts %}<dt{% if result %} class="is-result"{% endif %}>{{ label }}</dt><dd class="reception-confirmation__amount{% if result %} is-result{% endif %}">${{ amount|number_with_commas }}</dd>{% endfor %}{% endif %}<dt>訂購車款</dt><dd>{{ order.vehicle_model }}</dd><dt>顏色</dt><dd>{{ order.color.label }}</dd>
   <dt>目前狀態</dt><dd>{{ order.get_status_display }}</dd></dl>
   {% if order.accepted_at %}<p>{% site_text 'order_submitted.f3e4dbab124d' %}</p>{% else %}<p>{% site_text 'order_submitted.47c0a43d4711' %}</p>{% endif %}
   <p>開單公司：{{ order.print_company_snapshot.legal_name|default:"待 admin 確認" }}</p>

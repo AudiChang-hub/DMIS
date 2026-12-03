@@ -101,10 +101,16 @@ def order_intake_attachment(request, pk):
 @require_http_methods(["GET", "HEAD"])
 def order_submitted(request, pk):
     """接待確認只讀本人建立的本筆摘要，不載入內部財務明細。"""
+    from sales.access.services import policy_for
+
     order = get_object_or_404(scoped_orders(request.user).select_related("vehicle_model", "color"),
                               pk=pk, submitted_by=request.user)
+    # T-399 收尾（使用者 2026-12-03）：看得到這筆訂單的一般帳號，金額區列車主姓名；
+    # 只有建單權限的接待帳號（開不了訂單詳情）照舊不列。
+    show_owner = policy_for(request).route("order_detail", kwargs={"pk": order.pk})
     return render(request, "sales/order_submitted.html", {"order": order, "reception_mode": True,
-                                                           "submitted_amounts": submitted_amounts(order)})
+                                                           "submitted_amounts": submitted_amounts(order),
+                                                           "show_owner": show_owner})
 
 
 def submitted_amounts(order):

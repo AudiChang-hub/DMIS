@@ -241,7 +241,7 @@ class IntakeBalanceA06Tests(TestCase):
                          [("總價（牌險另計）", amounts["total"], False), ("已收訂金", amounts["deposit"], False),
                           ("尾款（牌險另計）", amounts["balance"], True)])
         html = submitted.content.decode()
-        self.assertNotIn("測試車主", html)  # 接待畫面照舊不列車主姓名
+        self.assertIn("測試車主", html)  # 一般帳號列車主
         self.assertIn(f'<dd class="reception-confirmation__amount is-result">${money(amounts["balance"])}</dd>', html)
 
     def test_typed_plate_has_no_pending_note(self):

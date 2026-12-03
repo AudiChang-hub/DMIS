@@ -32,6 +32,7 @@ button.wizard-bar__link:hover { border-color: var(--line-strong); }
 .wizard-summary dl { display: grid; gap: var(--space-2); margin: var(--space-3) 0 0; }
 .wizard-summary dl > div { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: var(--space-3); }
 .wizard-summary dt { color: var(--muted); }
+.wizard-summary__note { white-space: nowrap; }
 .wizard-summary dd { margin: 0; overflow-wrap: anywhere; }
 /* T-399 A-06：確認頁「金額」的尾款那行加粗、品牌色。 */
 .wizard-summary__amounts .is-result dt, .wizard-summary__amounts .is-result dd { color: var(--action-text); font-weight: 800; }

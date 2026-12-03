@@ -90,7 +90,7 @@ def scope_labels(params, tab):
         "risk": ("收款風險", {"outstanding": "待收款", "unconfirmed": "已有收款待確認", "refund": "取消待退款"}),
         "brand": ("品牌", None),
         "energy_type": ("能源別", None),
-        "payment_status": ("收款確認", {"confirmed": "已確認", "pending": "待確認"}),
+        "payment_status": ("收款狀態", {"confirmed": "已收清", "pending": "未收清"}),
         "registered": ("領牌", {"yes": "已領牌", "no": "未領牌"}),
         "attention": ("作業提醒", {"dealer": "車行到期提醒", "fees": "牌險金額差異待確認"}),
         "business_only": ("成交範圍", {"1": "排除取消／退款", "0": "包含取消／退款"}),

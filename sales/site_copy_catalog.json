@@ -1716,9 +1716,9 @@
     "default": "本店來源不套車行傭金；車行與網路平台會進入各自對帳流程。",
     "template": "sales/forms.py"
   },
-  "field_help.5786ad329e57": {
+  "field_help.871a9d9d96f7": {
     "page": "欄位提示說明",
-    "default": "請先逐項確認金額，並填寫本次更新說明；不會變更收款確認狀態。",
+    "default": "請先逐項確認金額，並填寫本次更新說明；不會變更收款狀態。",
     "template": "sales/forms.py"
   },
   "field_help.52812e992b28": {

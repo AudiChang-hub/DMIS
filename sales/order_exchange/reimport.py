@@ -135,6 +135,12 @@ def normalize_cell(value, column, *, formula=False):
         if value in (False, "否"):
             return "否", ""
         return str(value).strip(), "請填「是」或「否」"
+    if column.kind == cols.SETTLED:
+        # 只能看的「收款狀態」（T-411）：舊檔的是／否視為已收清／未收清，沒改就不列「只能看，已忽略」。
+        if isinstance(value, bool):
+            return cols.SETTLED_TEXT[value], ""
+        text = str(value).strip()
+        return cols.SETTLED_LEGACY_TEXT.get(text, text), ""
     if isinstance(value, float) and value.is_integer():
         value = int(value)
     text = _unsanitize(str(value)).strip()

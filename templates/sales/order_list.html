@@ -62,7 +62,7 @@
     {{ brand_filter.groups|json_script:"order-brand-options" }}
   </div>
   <label class="order-filter-choice">能源別<select name="energy_type"><option value="">全部</option>{% for value,label in energy_types %}<option value="{{ value }}"{% if request.GET.energy_type == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
-  <label class="order-filter-choice">收款確認<select name="payment_status"><option value="">全部</option><option value="confirmed"{% if request.GET.payment_status == 'confirmed' %} selected{% endif %}>已確認</option><option value="pending"{% if request.GET.payment_status == 'pending' %} selected{% endif %}>待確認</option></select></label>
+  <label class="order-filter-choice">收款狀態<select name="payment_status"><option value="">全部</option><option value="confirmed"{% if request.GET.payment_status == 'confirmed' %} selected{% endif %}>已收清</option><option value="pending"{% if request.GET.payment_status == 'pending' %} selected{% endif %}>未收清</option></select></label>
   <label class="order-filter-choice">領牌<select name="registered"><option value="">全部</option><option value="no"{% if request.GET.registered == 'no' %} selected{% endif %}>未領牌</option><option value="yes"{% if request.GET.registered == 'yes' %} selected{% endif %}>已領牌</option></select></label>
   <label class="order-filter-status">狀態
     <select name="status">

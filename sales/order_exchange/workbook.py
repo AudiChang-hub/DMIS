@@ -20,7 +20,7 @@ from openpyxl.worksheet.datavalidation import DataValidation
 
 from sales.services.excel_export import sanitize_excel_value
 
-from .columns import BOOL, DATE, MONEY, NUMBER, display_text
+from .columns import BOOL, DATE, MONEY, NUMBER, SETTLED, display_text, settled_text
 
 SHEET_TITLE = "訂單"
 META_SHEET = "_dmis"
@@ -51,6 +51,8 @@ def _cell_value(value, kind):
         return None
     if kind == BOOL:
         return "是" if value else "否"
+    if kind == SETTLED:
+        return settled_text(value)
     if kind == DATE and isinstance(value, (date, datetime)):
         return value
     if kind in (MONEY, NUMBER) and isinstance(value, (Decimal, int, float)):

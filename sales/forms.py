@@ -3462,7 +3462,7 @@ def non_performance_ledger(profile):
 class OrderOperationsForm(forms.ModelForm):
     confirm_legacy_finance = forms.BooleanField(
         label="我已核對本單收支，採目前金額計入淨利", required=False,
-        help_text="請先逐項確認金額，並填寫本次更新說明；不會變更收款確認狀態。",
+        help_text="請先逐項確認金額，並填寫本次更新說明；不會變更收款狀態。",
     )
     financial_revision = forms.CharField(required=False, widget=forms.HiddenInput())
     # 系統同步、不能在此修改的欄位：說明從哪裡來、要改去哪裡（使用者 2026-11-03 p3：「自動同步」不算說明清楚）。

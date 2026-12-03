@@ -3,8 +3,9 @@
 每一欄只在這裡宣告一次：代碼、名稱、群組、取值、格式，以及之後的回匯能不能修改（`editable`）。
 
 - 前 92 欄依序就是舊「匯出營運資料（目前篩選）」的欄位（Q9）：表頭名稱、順序、取值與舊匯出相同，
-  預設全勾，不改勾選直接匯出時欄位內容跟舊的一樣（例外：「確認收款」「分期公司確認匯款」對 Excel 匯入的歷史單
-  一律輸出「是」，T-276）；其後是舊匯出沒有的欄位，預設不勾。
+  預設全勾，不改勾選直接匯出時欄位內容跟舊的一樣（例外：「分期公司確認匯款」對 Excel 匯入的歷史單一律輸出「是」，
+  T-276；「收款狀態」（舊表頭「確認收款」，值是／否）2026-12-03 T-411 改為「已收清／未收清」，與報表一致，
+  匯入單一律已收清）；其後是舊匯出沒有的欄位，預設不勾。
 - `editable`（使用者 2026-11-18 Q2／Q4）：訂單頁人工可以改的欄位都可回匯——車主資料、交車與選號、備註、
   舊車牌與舊車主、舊車與報廢、車控電池帳號，以及成交車價、牌險、付款與分期、來源與歸屬車行、收支頁人工金額。
   系統算出來的、同步帶入的、已停用的欄位與狀態只能看；個別訂單已鎖定（例如已入帳的撥款）由回匯逐張判斷。
@@ -22,6 +23,11 @@ from sales.models import OrderOperationsProfile, SalesOrder
 from sales.templatetags.sales_format import signed_money
 
 TEXT, DATE, MONEY, NUMBER, BOOL = "text", "date", "money", "number", "bool"
+# 整張訂單收清了沒有（T-411）：取值同 BOOL，文字為「已收清／未收清」（與報表「收款狀態」一致）。
+SETTLED = "settled"
+SETTLED_TEXT = {True: "已收清", False: "未收清"}
+# T-411 前匯出的檔案這欄是「是／否」：回匯時視為對應的新值，不列「只能看，已忽略」。
+SETTLED_LEGACY_TEXT = {"是": SETTLED_TEXT[True], "否": SETTLED_TEXT[False]}
 # 匯出／預覽上限（方案 Q8）。
 EXPORT_LIMIT = 5000
 PREVIEW_ROWS = 50
@@ -119,7 +125,7 @@ def _flag(name):
 
 
 def _settled_flag(name):
-    """Excel 匯入的歷史單＝已人工處理完，「確認收款」「分期公司確認匯款」一律輸出「是」；系統單照存檔值（T-276）。
+    """Excel 匯入的歷史單＝已人工處理完，「收款狀態」一律已收清、「分期公司確認匯款」一律「是」；系統單照存檔值（T-276）。
     判斷與 payment_summary 的 settled 同一口徑（is_settled_history）。"""
     from sales.services.payment_summary import is_settled_history
     stored = _flag(name)
@@ -201,7 +207,7 @@ LEGACY_EXPORT = (
     Column("actual_disbursement", "實際撥款", "finance", _op("actual_disbursement", 0), MONEY, editable=True),
     Column("vehicle_cost", "成本", "finance", _op("vehicle_cost", 0), MONEY, editable=True),
     Column("total_received", "總收款金額", "finance", lambda o: _profile(o).total_received if _profile(o) else 0, MONEY),
-    Column("payment_confirmed", "確認收款", "pricing", _settled_flag("payment_confirmed"), BOOL),
+    Column("payment_confirmed", "收款狀態", "pricing", _settled_flag("payment_confirmed"), SETTLED),
     Column("installment_company", "分期公司", "pricing", _attr("installment_company"), editable=True),
     Column("installment_periods", "期數", "pricing", _attr("installment_periods"), NUMBER, editable=True),
     Column("installment_monthly", "每期金額", "pricing", _attr("installment_monthly"), MONEY, editable=True),
@@ -398,12 +404,19 @@ def row_values(order, columns):
     return [column.getter(order) for column in columns]
 
 
+def settled_text(value):
+    """收款狀態的文字；已經是文字（例如讀回 xlsx 儲存格）就原樣回傳。"""
+    return value if isinstance(value, str) else SETTLED_TEXT[bool(value)]
+
+
 def display_text(value, kind):
     """預覽與匯出共用的文字格式（xlsx 另保留原生日期與數字）。"""
     if value is None or value == "":
         return ""
     if kind == BOOL:
         return "是" if value else "否"
+    if kind == SETTLED:
+        return settled_text(value)
     if isinstance(value, datetime):
         value = _local_date(value)
     if isinstance(value, date):
@@ -419,6 +432,8 @@ def baseline_text(value, kind):
         return ""
     if kind == BOOL:
         return "是" if value else "否"
+    if kind == SETTLED:
+        return settled_text(value)
     if isinstance(value, datetime):
         value = _local_date(value)
     if isinstance(value, date):

@@ -14,8 +14,10 @@ from django.db import transaction
 from django.db.models import Q
 from django.forms import BaseFormSet, formset_factory, inlineformset_factory
 from django.forms.models import BaseInlineFormSet
+from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.html import format_html
+from django.utils.safestring import mark_safe
 
 from .models import (
     allocation_priority_age_months,
@@ -191,6 +193,19 @@ class DateInput(forms.DateInput):
     def __init__(self, *args, **kwargs):
         kwargs.setdefault("format", "%Y-%m-%d")
         super().__init__(*args, **kwargs)
+
+
+class IdPhotoInput(forms.ClearableFileInput):
+    """證件照欄位（T-413）：不輸出 Django 預設的「目前：檔名／清除／修改」文字。
+
+    畫面已有預覽、「查看原圖」與「移除照片」；清除勾選框照樣輸出（隱藏），送出的欄位名稱與行為不變。
+    樣板放在專案 templates/，預設的表單 renderer 找不到，所以用專案的樣板引擎輸出。
+    """
+
+    template_name = "sales/widgets/id_photo_input.html"
+
+    def _render(self, template_name, context, renderer=None):
+        return mark_safe(render_to_string(template_name, context))
 
 
 class YearMonthSelect(forms.Select):
@@ -465,10 +480,10 @@ class SalesOrderForm(forms.ModelForm):
             "plate_preference_note": forms.Textarea(
                 attrs={"rows": 2, "placeholder": "例如：不要諧音、避開 4、尾數要大"}
             ),
-            "id_front": forms.ClearableFileInput(
+            "id_front": IdPhotoInput(
                 attrs={"accept": "image/*"}
             ),
-            "id_back": forms.ClearableFileInput(
+            "id_back": IdPhotoInput(
                 attrs={"accept": "image/*"}
             ),
         }

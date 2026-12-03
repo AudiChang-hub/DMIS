@@ -1090,6 +1090,60 @@
     return ownerType.value === "foreign" ? "居留證" : "身分證";
   }
 
+  // T-413：伺服器上的證件照預覽在傳輸途中斷掉時，不能只留破圖。先自動重試一次（加時間參數避開快取），
+  // 仍失敗就藏起破圖、顯示說明與「重新載入照片／查看原圖」。本機剛選的照片（blob）不需要重試。
+  const photoRetried = {id_front: false, id_back: false};
+  const photoErrorBox = fieldName => document.querySelector(`[data-photo-error="${fieldName}"]`);
+
+  function hidePhotoError(fieldName) {
+    const box = photoErrorBox(fieldName);
+    if (box) box.hidden = true;
+  }
+
+  function photoRetryUrl(url) {
+    return `${url}${url.includes("?") ? "&" : "?"}r=${Date.now()}`;
+  }
+
+  // 改成顯示伺服器上的照片（url 為空＝本機預覽或沒有照片，不重試）。原網址另外記住，重試不會累加參數。
+  function setServerPhoto(preview, url) {
+    const fieldName = preview.dataset.photoPreview;
+    photoRetried[fieldName] = false;
+    hidePhotoError(fieldName);
+    if (!url) {
+      delete preview.dataset.photoSrc;
+      return;
+    }
+    preview.dataset.photoSrc = url;
+    photoErrorBox(fieldName)?.querySelector("[data-photo-original]")?.setAttribute("href", url);
+  }
+
+  function photoLoadFailed(preview) {
+    const fieldName = preview.dataset.photoPreview;
+    const url = preview.dataset.photoSrc;
+    if (!url || !preview.getAttribute("src")) return;
+    if (!photoRetried[fieldName]) {
+      photoRetried[fieldName] = true;
+      preview.src = photoRetryUrl(url);
+      return;
+    }
+    preview.hidden = true;
+    const box = photoErrorBox(fieldName);
+    if (box) box.hidden = false;
+    renderIdCard(fieldName);
+  }
+
+  function reloadServerPhoto(fieldName) {
+    const preview = document.querySelector(`[data-photo-preview="${fieldName}"]`);
+    const url = preview?.dataset.photoSrc;
+    if (!url) return;
+    photoRetried[fieldName] = false;
+    hidePhotoError(fieldName);
+    // renderIdCard 以 !preview.hidden 判斷有沒有照片，要先顯示回來再載入。
+    preview.hidden = false;
+    preview.src = photoRetryUrl(url);
+    renderIdCard(fieldName);
+  }
+
   // 依裁切參數把照片畫成卡片；參數不屬於這張照片（尺寸不符）時顯示原圖。
   // 沒有已存參數就用自動偵測的結果；只上傳一面或重開草稿也會馬上偵測（T-194），辨識仍照原規則要兩面。
   function renderIdCard(fieldName) {
@@ -1281,6 +1335,7 @@
       `[data-photo-preview="${event.target.name}"]`
     );
     if (preview && event.target.files[0]) {
+      setServerPhoto(preview, "");
       preview.src = URL.createObjectURL(event.target.files[0]);
       preview.hidden = false;
       renderIdCard(event.target.name);
@@ -1311,6 +1366,7 @@
         `[data-photo-preview="${fieldName}"]`
       );
       if (preview) {
+        setServerPhoto(preview, "");
         preview.removeAttribute("src");
         preview.hidden = true;
       }
@@ -1332,6 +1388,17 @@
   // 點照片或卡片開調整視窗（T-190）；原圖用「查看原圖」另開。
   document.querySelectorAll("[data-photo-preview]").forEach(preview => {
     preview.addEventListener("click", () => openIdCropEditor(preview.dataset.photoPreview, preview));
+    preview.addEventListener("error", () => photoLoadFailed(preview));
+    preview.addEventListener("load", () => {
+      if (preview.dataset.photoSrc) hidePhotoError(preview.dataset.photoPreview);
+    });
+    const src = preview.getAttribute("src");
+    if (src) setServerPhoto(preview, src);
+    // JS 綁定前就已經載入失敗（大圖傳輸中斷得早）：error 事件已經錯過，直接當成失敗處理。
+    if (src && preview.complete && !preview.naturalWidth) photoLoadFailed(preview);
+  });
+  document.querySelectorAll("[data-photo-reload]").forEach(button => {
+    button.addEventListener("click", () => reloadServerPhoto(button.dataset.photoReload));
   });
   document.querySelectorAll("[data-id-crop-editor]").forEach(button => {
     button.addEventListener("click", () => openIdCropEditor(button.dataset.idCropEditor, button));
@@ -2113,6 +2180,7 @@
       card.classList.remove("has-saved-photo");
       clearButton.dataset.existingPhoto = "0";
       if (preview) {
+        setServerPhoto(preview, "");
         preview.removeAttribute("src");
         preview.hidden = true;
       }
@@ -2134,6 +2202,7 @@
     }
     state.querySelector("a").href = url;
     if (preview) {
+      setServerPhoto(preview, url);
       preview.src = url;
       preview.hidden = false;
       renderIdCard(fieldName);

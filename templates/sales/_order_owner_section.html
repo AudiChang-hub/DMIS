@@ -33,6 +33,15 @@
             <span class="id-card-view__action"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14"></path><path d="M18 22V8a2 2 0 0 0-2-2H2"></path></svg>調整裁切／旋轉</span></span>
           </button>
           <img class="identity-preview" data-photo-preview="id_front" {% if document_source.id_front %}src="{% url 'protected_media' document_model document_source.pk 'id_front' %}"{% else %}hidden{% endif %} alt="證件正面預覽">
+          {# T-413：預覽圖傳輸中斷時自動重試一次；仍失敗就藏起破圖，改顯示這段說明。 #}
+          <div class="photo-load-error" data-photo-error="id_front" role="status" hidden>
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 2l20 20"></path><path d="M9 9H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h14"></path><path d="M21 15V7a2 2 0 0 0-2-2h-6"></path><circle cx="12" cy="13" r="3"></circle></svg>
+            <div><strong>正面照片沒有載入成功</strong><p>已自動重試一次。照片仍保存在系統裡，多半是網路暫時中斷。</p></div>
+            <div class="photo-load-error__actions">
+              <button type="button" data-photo-reload="id_front">重新載入照片</button>
+              <a data-photo-original {% if document_source.id_front %}href="{% url 'protected_media' document_model document_source.pk 'id_front' %}"{% endif %} target="_blank" rel="noopener">查看原圖</a>
+            </div>
+          </div>
           {% if document_source.id_front %}
           <div class="saved-photo-state" data-saved-photo="id_front">
             <span><strong>已暫存正面照片</strong><small>點卡片可調整裁切／旋轉</small></span>
@@ -60,6 +69,15 @@
             <span class="id-card-view__action"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14"></path><path d="M18 22V8a2 2 0 0 0-2-2H2"></path></svg>調整裁切／旋轉</span></span>
           </button>
           <img class="identity-preview" data-photo-preview="id_back" {% if document_source.id_back %}src="{% url 'protected_media' document_model document_source.pk 'id_back' %}"{% else %}hidden{% endif %} alt="證件反面預覽">
+          {# T-413：預覽圖傳輸中斷時自動重試一次；仍失敗就藏起破圖，改顯示這段說明。 #}
+          <div class="photo-load-error" data-photo-error="id_back" role="status" hidden>
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 2l20 20"></path><path d="M9 9H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h14"></path><path d="M21 15V7a2 2 0 0 0-2-2h-6"></path><circle cx="12" cy="13" r="3"></circle></svg>
+            <div><strong>反面照片沒有載入成功</strong><p>已自動重試一次。照片仍保存在系統裡，多半是網路暫時中斷。</p></div>
+            <div class="photo-load-error__actions">
+              <button type="button" data-photo-reload="id_back">重新載入照片</button>
+              <a data-photo-original {% if document_source.id_back %}href="{% url 'protected_media' document_model document_source.pk 'id_back' %}"{% endif %} target="_blank" rel="noopener">查看原圖</a>
+            </div>
+          </div>
           {% if document_source.id_back %}
           <div class="saved-photo-state" data-saved-photo="id_back">
             <span><strong>已暫存反面照片</strong><small>可直接與戶籍地址對照</small></span>

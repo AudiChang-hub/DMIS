@@ -1484,6 +1484,26 @@ input[type="file"].form-control { padding: var(--space-3); }
   object-fit: contain; background: var(--surface-soft); border-radius: var(--radius-md); cursor: zoom-in;
 }
 .identity-preview[hidden] { display: none; }
+/* T-413：預覽圖重試後仍載入失敗，藏起破圖改顯示說明與「重新載入照片／查看原圖」。 */
+.photo-load-error {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2) var(--space-3); align-items: start;
+  margin: var(--space-3) 0; padding: var(--space-3) var(--space-4); color: var(--amber-ink);
+  background: var(--amber-soft); border: 1px solid var(--amber-border); border-radius: var(--radius-md);
+}
+.photo-load-error[hidden] { display: none; }
+.photo-load-error svg { margin-top: 2px; }
+.photo-load-error strong { display: block; font-size: var(--text-sm); }
+.photo-load-error p { margin: var(--space-1) 0 0; color: var(--amber-ink); font-size: var(--text-xs); line-height: 1.5; }
+.photo-load-error__actions { grid-column: 2; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.photo-load-error__actions button, .photo-load-error__actions a {
+  padding: var(--space-2) var(--space-3); color: var(--amber-ink); background: var(--surface);
+  border: 1px solid var(--amber-border-strong); border-radius: var(--radius-sm);
+  font-size: var(--text-xs); font-weight: 800; line-height: 1.4; text-decoration: none; cursor: pointer;
+  transition: border-color var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out);
+}
+.photo-load-error__actions button:hover, .photo-load-error__actions a:hover { border-color: var(--amber-strong); background: var(--amber-soft); }
+.photo-load-error__actions button:focus-visible, .photo-load-error__actions a:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .photo-load-error__actions button, .photo-load-error__actions a { transition: none; } }
 /* 證件裁切（T-190）：卡片依裁切參數由原圖算出，點一下開調整視窗；有卡片時收起原圖。 */
 .capture-card.has-card-view .identity-preview { display: none; }
 .id-card-view {

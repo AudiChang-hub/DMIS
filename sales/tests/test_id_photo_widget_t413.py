@@ -13,7 +13,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from sales.forms import SalesOrderForm
-from sales.models import SalesOrder, SalesSource, VehicleColor, VehicleModel
+from sales.models import OrderDraft, SalesOrder, SalesSource, VehicleColor, VehicleModel
 
 MEDIA = tempfile.mkdtemp(prefix="t413-widget-")
 
@@ -59,6 +59,31 @@ class IdPhotoWidgetTests(TestCase):
             self.assertEqual(section.count(f'<input type="checkbox" name="{field}-clear" id="{field}-clear_id" hidden>'), 1)
             # 載入失敗說明：預設隱藏，「查看原圖」連到受保護的網址。
             original = reverse("protected_media", args=["order", self.order.pk, field])
+            self.assertEqual(section.count(f'data-photo-error="{field}" role="status" hidden'), 1)
+            self.assertEqual(section.count(f'<a data-photo-original href="{original}" target="_blank" rel="noopener">查看原圖</a>'), 1)
+
+    def test_wizard_owner_step_with_draft_photos_hides_default_widget_text(self):
+        # 建單精靈「車主與證件」和訂單頁共用同一個區塊；草稿的證件照一樣在 drafts/id/。
+        draft = OrderDraft.objects.create(
+            owner_account=self.user, data={"owner_type": "local", "owner_name": "示範草稿車主"},
+            id_front="drafts/id/2026/11/front.jpg", id_back="drafts/id/2026/11/back.jpg",
+        )
+        response = self.client.get(reverse("order_create"), {"draft": draft.pk, "step": "owner"}, follow=True)
+
+        self.assertEqual(response.status_code, 200)
+        section = re.search(r'<details class="form-section" id="owner".*?</details>', response.content.decode(), re.S).group(0)
+        self.assertIn("車主與證件", section)
+        self.assertNotIn("目前:", section)
+        self.assertNotIn("drafts/id/", section)
+        self.assertNotIn("修改:", section)
+        page = response.content.decode()
+        for field in ("id_front", "id_back"):
+            self.assertEqual(section.count(f'<input type="file" name="{field}"'), 1)
+            # 精靈的表單初始值來自草稿 JSON、不含檔案，所以改前改後都沒有 clear 勾選框；
+            # 移除照片走 _remove_id_front／_remove_id_back，照舊。
+            self.assertNotIn(f'name="{field}-clear"', section)
+            self.assertIn(f'<input type="hidden" name="_remove_{field}" id="remove-{field.replace("_", "-")}" value="0">', page)
+            original = reverse("protected_media", args=["draft", draft.pk, field])
             self.assertEqual(section.count(f'data-photo-error="{field}" role="status" hidden'), 1)
             self.assertEqual(section.count(f'<a data-photo-original href="{original}" target="_blank" rel="noopener">查看原圖</a>'), 1)
 

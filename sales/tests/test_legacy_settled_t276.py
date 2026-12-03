@@ -1,7 +1,7 @@
 """T-276（使用者 2026-11-21 選 B）：Excel 匯入單＝已人工處理完的歷史資料，款項、補助一律算已完成。
 
 - 收款：payment_summary 的 settled 對已離開進行中狀態的匯入單一律為 True，訂單頁收款狀態卡、全部訂單
-  「收款確認」篩選、報表明細「收款確認」欄、存檔重算（payment_confirmation_changes）都跟著算已收清；
+  「收款確認」篩選、報表明細「收款狀態」欄（T-407 C-04 前叫「收款確認」）、存檔重算（payment_confirmation_changes）都跟著算已收清；
   應收、尾款、legacy_settled 與統計不變。進行中的匯入單仍依實收判斷。
 - 補助：匯入單不追蹤補助缺件（_subsidy_action、_subsidy_step、訂單頁 subsidy_missing），不預設打開補助分頁。
 - 訂單匯出：「確認收款」「分期公司確認匯款」匯入單輸出「是」。
@@ -136,7 +136,7 @@ class LegacySettledTests(FinanceLedgerTestBase):
         system, imported = self.pair(confirmed=False)
         cells = {order.pk: record_cells(order, ["payment_confirmed"])[0]["value"]
                  for order in record_queryset(self.report_config(), {})}
-        self.assertEqual((cells[system.pk], cells[imported.pk]), ("未收款", "已收款"))
+        self.assertEqual((cells[system.pk], cells[imported.pk]), ("未收清", "已收清"))
         ordered = [o.pk for o in record_queryset(self.report_config(), {"records_sort": "payment_confirmed"})]
         self.assertEqual(ordered, [system.pk, imported.pk])
         ordered = [o.pk for o in record_queryset(self.report_config(), {"records_sort": "-payment_confirmed"})]
@@ -209,7 +209,7 @@ class LegacySettledTests(FinanceLedgerTestBase):
         self.assertTrue(receipt_status(order, payment_summary(order))["settled"])
         rows = SalesOrder.objects.filter(pk=order.pk)
         self.assertFalse(filter_order_analysis(rows, {"payment_status": "pending"}).exists())
-        self.assertEqual(record_cells(order, ["payment_confirmed"])[0]["value"], "已收款")
+        self.assertEqual(record_cells(order, ["payment_confirmed"])[0]["value"], "已收清")
         for key in ("payment_confirmed", "installment_transfer_confirmed"):
             self.assertIs(COLUMN_BY_KEY[key].getter(order), True, key)
         self.assertEqual(_subsidy_step(order), ("done", "匯入前已處理"))

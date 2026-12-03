@@ -34,7 +34,7 @@ RECORD_COLUMNS = {
     "number": "訂單編號", "registration_date": "領牌日期", "source": "目前銷售通路",
     "legacy_source_name": "售出車行", "model_number": "車型／型號", "identifier": "引擎／車身號碼",
     "energy": "能源別", "color": "車色", "owner_name": "車主姓名", "subsidy": "補助方案",
-    "payment_confirmed": "收款確認", "total_received": "DMIS 已確認實收",
+    "payment_confirmed": "收款狀態", "total_received": "DMIS 已確認實收",
     "historical_received_price": "收款價",
     "legacy_gift_card": "歷史公司禮券／匯款",
     "legacy_platform_gift": "歷史平台贈品",
@@ -56,9 +56,10 @@ def visible_record_columns(config):
     return [key for key in columns if key != 'total_received'] if config.get('reader_layout', 'standard') != 'standard' else columns
 
 
-# T-407（使用者 12-03）：報表中心內建報表頁的明細表「車型／型號」改顯示車種名稱，並一定有「車號」欄（放在領牌日期右邊）。
+# T-407（使用者 12-03）：報表中心內建報表頁的明細表「車型／型號」改成「車種／型號」——第一行車種名稱、下一行小字型號，
+# 並一定有「車號」欄（放在領牌日期右邊）。
 # 只換畫面：CSV 匯出、側邊明細與報表設計器的欄位清單仍用 RECORD_COLUMNS 與 record_cells，內容不變。
-SCREEN_RECORD_COLUMNS = {"model_family": "車種", "plate": "車號"}
+SCREEN_RECORD_COLUMNS = {"model_family": "車種／型號", "plate": "車號"}
 SCREEN_RECORD_SORTS = {"model_family": "record_sort_family", "plate": "record_sort_plate"}
 SCREEN_REPLACES = {"model_number": "model_family", "plate_number": "plate"}
 
@@ -86,6 +87,12 @@ def screen_cell_value(order, key):
         raw = legacy.import_row.mapped_data.get("model_number") if legacy else ""
         return (family_name(order.vehicle_model) or "").strip() or str(raw or "").strip() or "未填寫"
     return (order.final_plate_number or "").strip() or "—"
+
+
+def screen_model_number(order, name):
+    """車種／型號欄下一行的小字：與 CSV 同一個型號值（匯入單是原始型號文字）；和第一行相同或空白就不重複顯示。"""
+    number = str(record_cells(order, ["model_number"])[0]["value"] or "").strip()
+    return "" if number in ("", "未填寫") or number.casefold() == name.casefold() else number
 
 
 def selling_dealer_expression():
@@ -131,7 +138,7 @@ def record_queryset(config, filters):
             received = PaymentRecord.objects.filter(order_id=OuterRef('pk'), confirmed=True).values('order_id').annotate(total=Sum('received_amount')).values('total')
             queryset = queryset.annotate(record_sort_received=Case(When(operations__isnull=True, then=Value(None, output_field=money)), default=Coalesce(Subquery(received, output_field=money), Value(0, output_field=money)), output_field=money))
         if sort_name == 'payment_confirmed':
-            # 與明細顯示同一口徑：Excel 匯入的歷史單排在「已收款」（T-276）。
+            # 與明細顯示同一口徑：Excel 匯入的歷史單排在「已收清」（T-276）。
             from sales.services.payment_summary import settled_history_q
             queryset = queryset.annotate(record_sort_confirmed=Case(
                 When(operations__isnull=True, then=Value(None, output_field=BooleanField())),
@@ -193,8 +200,9 @@ def record_cells(order, columns):
         "identifier": identifier or (legacy.vehicle_identifier if legacy else "") or "尚未填寫",
         "energy": order.vehicle_model.get_energy_type_display(), "color": order.color.label, "owner_name": order.owner_name,
         "subsidy": order.subsidy_type or "未填寫",
-        # Excel 匯入的歷史單一律算已收款（T-276），不論存檔時的收款確認。
-        "payment_confirmed": ("已收款" if operations.payment_confirmed or is_settled_history(order) else "未收款") if operations else "待補收支資料",
+        # Excel 匯入的歷史單一律算已收清（T-276），不論存檔時的收款確認。
+        # T-407 C-04（使用者 12-03 選 A）：用詞同訂單頁「收入與支出」的收款狀態；CSV 一起改。
+        "payment_confirmed": ("已收清" if operations.payment_confirmed or is_settled_history(order) else "未收清") if operations else "待補收支資料",
         "total_received": str(operations.total_received) if operations else "待補收支資料",
         "historical_received_price": str(legacy.historical_received_price) if legacy else "非歷史匯入",
         "legacy_gift_card": original_text("公司禮卷、匯款"),
@@ -239,8 +247,12 @@ def record_context(config, filters, page_number=1):
 
     def cells(order):
         data = {cell["key"]: cell for cell in record_cells(order, data_columns)}
-        return [{**(data.get(key) or {"key": key, "label": labels[key], "value": screen_cell_value(order, key)}),
-                 "label": display_header(config, labels[key]), "extra": key in extra} for key in columns]
+        row = [{**(data.get(key) or {"key": key, "label": labels[key], "value": screen_cell_value(order, key)}),
+                "label": display_header(config, labels[key]), "extra": key in extra} for key in columns]
+        for cell in row:
+            if cell["key"] == "model_family":
+                cell["sub"] = screen_model_number(order, cell["value"])
+        return row
     return {"records_page": page, "records_headers": [display_header(config, labels[key]) for key in columns], "records_sort_headers": headers,
             "records_rows": [{"pk": order.pk, "cells": cells(order)} for order in page], "records_note": RECORD_NOTE,
             "records_extra_count": len(extra)}

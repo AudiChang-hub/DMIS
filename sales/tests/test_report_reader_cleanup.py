@@ -34,7 +34,7 @@ class ReportReaderCleanupTests(TestCase):
         config = {**self.config, 'reader_layout':'sales_overview', 'records_columns':['legacy_source_name','energy','payment_confirmed','historical_received_price','total_received']}
         rows = record_context(config, {})
         # T-407：內建報表頁的明細一定有「車號」欄（沒有領牌日期欄時排最前面）。
-        self.assertEqual(rows['records_headers'], ['車號','售出車行','能源別','收款確認','收款價'])
+        self.assertEqual(rows['records_headers'], ['車號','售出車行','能源別','收款狀態','收款價'])
         sorted_orders = list(record_queryset(config, {'records_sort':'legacy_source_name'}))
         names = [record_cells(order, ['legacy_source_name'])[0]['value'] for order in sorted_orders]
         self.assertEqual(names, ['阿明','馭盛','馭盛'])
@@ -42,11 +42,11 @@ class ReportReaderCleanupTests(TestCase):
         order = sorted_orders[0]
         if getattr(order, 'operations', None):
             order.operations.payment_confirmed = True
-            self.assertEqual(record_cells(order, ['payment_confirmed'])[0]['value'], '已收款')
+            self.assertEqual(record_cells(order, ['payment_confirmed'])[0]['value'], '已收清')
             order.operations.payment_confirmed = False
             # T-276（使用者 2026-11-21 選 B）：Excel 匯入的歷史單一律算已收款，不論存檔值；
-            # 系統單存檔未收款＝「未收款」改由 test_legacy_settled_t276.test_report_record_column_and_sort 鎖住。
-            self.assertEqual(record_cells(order, ['payment_confirmed'])[0]['value'], '已收款')
+            # 系統單存檔未收款＝「未收清」（T-407 C-04 前叫「未收款」）改由 test_legacy_settled_t276.test_report_record_column_and_sort 鎖住。
+            self.assertEqual(record_cells(order, ['payment_confirmed'])[0]['value'], '已收清')
 
     def test_csv_and_reader_share_columns(self):
         self.login()
@@ -55,10 +55,10 @@ class ReportReaderCleanupTests(TestCase):
         self.report.published = config
         self.report.save(update_fields=['published'])
         response = self.client.get(reverse('report_display', args=[self.report.pk]))
-        self.assertContains(response, '收款確認')
+        self.assertContains(response, '收款狀態')
         self.assertNotContains(response, 'DMIS 已確認實收')
         response = self.client.get(f'/reports/{self.report.pk}/orders/export/')
         self.assertEqual(response.status_code, 200)
         csv = response.content.decode('utf-8-sig')
-        self.assertIn('訂單編號,收款確認,能源別', csv)
+        self.assertIn('訂單編號,收款狀態,能源別', csv)
         self.assertNotIn('DMIS 已確認實收', csv)

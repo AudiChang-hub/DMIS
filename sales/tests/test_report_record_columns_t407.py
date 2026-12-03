@@ -1,4 +1,5 @@
-"""T-407（使用者 12-03）：報表中心內建報表頁的來源訂單明細顯示車種名稱、加上車號欄；CSV 匯出不變。"""
+"""T-407（使用者 12-03）：報表中心內建報表頁的來源訂單明細「車種／型號」兩行顯示、加上車號欄（CSV 不變）；
+C-04（使用者選 A）：「收款確認」改「收款狀態」、已收款／未收款改已收清／未收清，畫面與 CSV 一起改。"""
 import csv
 import io
 from datetime import date
@@ -54,21 +55,19 @@ class ReportRecordColumnsT407Tests(TestCase):
         cls.config = validate_config(electric_vehicle_sales())
 
     @staticmethod
-    def column(context, label):
+    def column(context, label, field="value"):
         index = [header["label"] for header in context["records_sort_headers"]].index(label)
-        return {row["pk"]: row["cells"][index]["value"] for row in context["records_rows"]}
+        return {row["pk"]: row["cells"][index].get(field, "") for row in context["records_rows"]}
 
-    def test_model_column_shows_family_name_not_model_code(self):
+    def test_model_column_shows_family_name_with_model_number_below(self):
         context = record_context(self.config, {})
         labels = [header["label"] for header in context["records_sort_headers"]]
-        self.assertIn("車種", labels)
+        self.assertIn("車種／型號", labels)
         self.assertNotIn("車型／型號", labels)
-        models = self.column(context, "車種")
-        self.assertEqual(models[self.plate_a.pk], "測試車種甲")
-        # 歷史單查不到車種：照舊顯示匯入的原始型號文字。
-        self.assertEqual(models[self.legacy.pk], "ZZ-OLD9")
-        values = [cell["value"] for row in context["records_rows"] for cell in row["cells"]]
-        self.assertNotIn("ZZ060T", values)
+        names, numbers = self.column(context, "車種／型號"), self.column(context, "車種／型號", "sub")
+        self.assertEqual((names[self.plate_a.pk], numbers[self.plate_a.pk]), ("測試車種甲", "ZZ060T"))
+        # 歷史單查不到車種：第一行照舊顯示匯入的原始型號文字，下一行不重複。
+        self.assertEqual((names[self.legacy.pk], numbers[self.legacy.pk]), ("ZZ-OLD9", ""))
 
     def test_plate_column_sits_next_to_registration_date_with_dash_for_unplated(self):
         context = record_context(self.config, {})
@@ -80,7 +79,7 @@ class ReportRecordColumnsT407Tests(TestCase):
         self.assertEqual(plates[self.legacy.pk], "—")
         # 車種、車號都是常用欄，「收起其他欄」時照樣看得到。
         extra = {header["label"] for header in context["records_sort_headers"] if header["extra"]}
-        self.assertFalse({"車種", "車號"} & extra)
+        self.assertFalse({"車種／型號", "車號"} & extra)
         self.assertTrue(extra)
 
     def test_plate_and_family_columns_sort(self):
@@ -93,7 +92,7 @@ class ReportRecordColumnsT407Tests(TestCase):
         self.assertEqual(header["direction"], "ascending")
         family = record_context(self.config, {"records_sort": "model_family"})
         self.assertEqual(family["records_rows"][0]["pk"], self.legacy.pk)  # ZZ-OLD9 排在「測試車種甲」前
-        self.assertTrue(next(item for item in family["records_sort_headers"] if item["label"] == "車種")["sortable"])
+        self.assertTrue(next(item for item in family["records_sort_headers"] if item["label"] == "車種／型號")["sortable"])
 
     def test_page_and_csv(self):
         report = ReportDefinition.objects.create(draft=self.config, published=self.config, version=1)
@@ -106,21 +105,42 @@ class ReportRecordColumnsT407Tests(TestCase):
         self.assertIn("車號 ▼", section)
         self.assertIn("records_sort=-model_family", section.replace("&amp;", "&"))
         self.assertIn("TST-2002", section)
-        self.assertNotIn("ZZ060T", section)
+        self.assertIn('測試車種甲<small class="report-record-sub">ZZ060T</small>', section)
+        self.assertIn(">ZZ-OLD9</td>", section)
         self.assertNotIn("車型／型號", section)
-        # CSV 匯出先不改：欄名、內容照舊（仍是型號代碼、沒有車號欄）。
+        # CSV 匯出的車型欄不改：欄名、內容照舊（仍是型號代碼、沒有車號欄）。
         exported = self.client.get(reverse("report_records_export", args=[report.pk]))
         rows = list(csv.reader(io.StringIO(exported.content.decode("utf-8-sig"))))
         self.assertIn("車型／型號", rows[3])
         self.assertNotIn("車號", rows[3])
         self.assertIn("ZZ060T", [cell for row in rows[4:] for cell in row])
+        # C-04：收款狀態的欄名與值，CSV 和畫面一起改。
+        self.assertIn("收款狀態", rows[3])
+        self.assertNotIn("收款確認", rows[3])
+        index = rows[3].index("收款狀態")
+        self.assertLessEqual({row[index] for row in rows[4:]}, {"已收清", "未收清", "待補收支資料"})
+        self.assertIn("已收清", {row[index] for row in rows[4:]})
+
+    def test_payment_status_wording(self):
+        from sales.models import OrderOperationsProfile
+        for order in (self.plate_a, self.legacy):
+            OrderOperationsProfile.objects.update_or_create(order=order, defaults={"payment_confirmed": False})
+        OrderOperationsProfile.objects.filter(order=self.unplated).delete()
+        context = record_context(self.config, {})
+        self.assertIn("收款狀態", [header["label"] for header in context["records_sort_headers"]])
+        status = self.column(context, "收款狀態")
+        self.assertEqual(status[self.plate_a.pk], "未收清")
+        self.assertEqual(status[self.legacy.pk], "已收清")  # Excel 匯入的歷史單一律算已收清（T-276）
+        self.assertEqual(status[self.unplated.pk], "待補收支資料")
+        OrderOperationsProfile.objects.filter(order=self.plate_a).update(payment_confirmed=True)
+        self.assertEqual(self.column(record_context(self.config, {}), "收款狀態")[self.plate_a.pk], "已收清")
 
     def test_count_page_plate_column_and_custom_reports_unchanged(self):
         count = record_context(validate_config(dealer_counts()), {})
         labels = [header["label"] for header in count["records_sort_headers"]]
         self.assertEqual(labels.count("車號"), 1)
         self.assertNotIn("車牌號碼", labels)
-        self.assertIn("車種", labels)
+        self.assertIn("車種／型號", labels)
         # 一般自訂報表照設計器勾的欄位，不換欄。
         custom = {**initial_config(), "include_records": True, "records_columns": ["registration_date", "model_number", "plate_number"]}
         labels = [header["label"] for header in record_context(custom, {})["records_sort_headers"]]

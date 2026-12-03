@@ -27,6 +27,7 @@ from django.template.loader import render_to_string
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.response import TemplateResponse
 from django.urls import reverse
+from django.utils.html import format_html
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods
@@ -609,6 +610,13 @@ ORDER_PRESENCE_TIMEOUT = timedelta(seconds=90)
 
 def _editing_name(user):
     return user.get_full_name() or user.get_username()
+
+
+def _message_with_link(text, url=None, label=""):
+    """提示文字後面可接一個選用連結（T-397 A-01）；沒傳網址時原樣回傳純文字，提示外觀與行為不變。"""
+    if not url:
+        return text
+    return format_html('{} <a class="message-link" href="{}">{}</a>', text, url, label)
 
 
 def _document_upload_response(
@@ -7183,7 +7191,10 @@ def delivery_complete(request, pk):
     )
     # 交車只進入「已交車／待結案」，結案要人員另按（T-397 A-01）；提示照實際狀態寫。
     if order.awaiting_close:
-        messages.success(request, "車輛交付完成，訂單進入「已交車／待結案」；補助與文件處理完，再到「取消與結案」按「確認結案」。")
+        messages.success(request, _message_with_link(
+            "車輛交付完成，訂單進入「已交車／待結案」；補助與文件處理完，再到「取消與結案」按「確認結案」。",
+            order_step_url(order.pk, "closing"), "前往結案",
+        ))
     else:
         messages.success(request, f"車輛交付完成，訂單目前為「{order.display_status}」。")
     return redirect(detail_url)

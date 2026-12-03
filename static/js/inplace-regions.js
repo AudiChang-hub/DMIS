@@ -54,7 +54,22 @@
     return "未能完成，請確認內容後再試一次。";
   }
 
-  if (typeof module !== "undefined") module.exports = {formKey, mergeClassNames, classify, failureText, sameDocument};
+  // 提示可帶一個選用連結（T-397 A-01，伺服器以 a.message-link 輸出）；只接受站內路徑。沒有連結時回傳 null，提示照舊只有文字。
+  function messageLink(item) {
+    const link = item?.querySelector?.("a.message-link");
+    const href = link?.getAttribute("href") || "";
+    if (!link || !href.startsWith("/") || href.startsWith("//")) return null;
+    return {href, label: link.textContent.trim()};
+  }
+
+  // 提示文字去掉結尾的連結文字（換成浮動提示時連結另外接回）；沒有連結時原樣回傳。
+  function withoutLink(text, link) {
+    if (!link) return text;
+    const at = text.lastIndexOf(link.label);
+    return at < 0 ? text : text.slice(0, at).trim();
+  }
+
+  if (typeof module !== "undefined") module.exports = {formKey, mergeClassNames, classify, failureText, sameDocument, messageLink, withoutLink};
   if (typeof document === "undefined") return;
 
   function parse(html) {
@@ -224,7 +239,7 @@
     return container;
   }
 
-  function toast(level, text) {
+  function toast(level, text, link = null) {
     if (!text) return;
     const node = document.createElement("div");
     node.className = `message ${level}`;
@@ -232,6 +247,13 @@
     const span = document.createElement("span");
     span.className = "message-text";
     span.textContent = text;
+    if (link?.href) {
+      const anchor = document.createElement("a");
+      anchor.className = "message-link";
+      anchor.href = link.href;
+      anchor.textContent = link.label;
+      span.append(" ", anchor);
+    }
     const close = document.createElement("button");
     close.className = "message-close";
     close.type = "button";
@@ -247,7 +269,8 @@
   function showMessages(doc) {
     doc.querySelectorAll(".messages [data-message-toast]").forEach((item) => {
       const level = ["error", "warning", "success", "info"].find((name) => item.classList.contains(name)) || "info";
-      toast(level, item.querySelector(".message-text")?.textContent.trim() || item.textContent.trim());
+      const link = messageLink(item);
+      toast(level, withoutLink(item.querySelector(".message-text")?.textContent.trim() || item.textContent.trim(), link), link);
     });
   }
 
@@ -329,10 +352,14 @@
   const MESSAGES_KEY = "dmis:inplace-messages";
   // 導回頁面帶的訊息已被這次請求取走，存起來在換頁或重新載入後顯示。
   function stashMessages(doc, path) {
-    const notes = doc ? Array.from(doc.querySelectorAll(".messages [data-message-toast]")).map((item) => ({
-      level: ["error", "warning", "success", "info"].find((name) => item.classList.contains(name)) || "info",
-      text: (item.querySelector(".message-text") || item).textContent.trim(),
-    })) : [];
+    const notes = doc ? Array.from(doc.querySelectorAll(".messages [data-message-toast]")).map((item) => {
+      const link = messageLink(item);
+      return {
+        level: ["error", "warning", "success", "info"].find((name) => item.classList.contains(name)) || "info",
+        text: withoutLink((item.querySelector(".message-text") || item).textContent.trim(), link),
+        ...(link ? {link} : {}),
+      };
+    }) : [];
     try {
       if (notes.length) window.sessionStorage.setItem(MESSAGES_KEY, JSON.stringify({path, notes, at: Date.now()}));
     } catch (_error) { /* 無法暫存時略過提示 */ }
@@ -461,7 +488,7 @@
       window.sessionStorage.removeItem(MESSAGES_KEY);
       const data = raw ? JSON.parse(raw) : null;
       if (data && data.path === window.location.pathname && Date.now() - data.at < 30000) {
-        data.notes.forEach((note) => toast(note.level, note.text));
+        data.notes.forEach((note) => toast(note.level, note.text, note.link));
       }
     } catch (_error) { /* 沒有暫存的提示 */ }
   });

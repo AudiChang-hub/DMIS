@@ -903,6 +903,12 @@ h2 { margin-bottom: 0; font-size: var(--text-md); font-weight: 750; letter-spaci
 .message.warning { border-left-color: var(--amber-strong); }
 .message.error { border-left-color: var(--red); }
 .message-text { overflow-wrap: anywhere; }
+.message-link {
+  color: var(--action-text); font-weight: 800; white-space: nowrap;
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px;
+}
+.message-link:hover { text-decoration-thickness: 2px; }
+.message-link:focus-visible { border-radius: 2px; outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 .message-close {
   position: absolute; top: 50%; right: 6px; width: 40px; height: 40px; padding: 0;
   color: var(--muted); background: transparent; border: 0; border-radius: var(--radius-sm);

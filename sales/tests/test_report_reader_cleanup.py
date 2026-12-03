@@ -33,7 +33,8 @@ class ReportReaderCleanupTests(TestCase):
             LegacySalesSnapshot.objects.create(order=order, import_row=row)
         config = {**self.config, 'reader_layout':'sales_overview', 'records_columns':['legacy_source_name','energy','payment_confirmed','historical_received_price','total_received']}
         rows = record_context(config, {})
-        self.assertEqual(rows['records_headers'], ['售出車行','能源別','收款確認','收款價'])
+        # T-407：內建報表頁的明細一定有「車號」欄（沒有領牌日期欄時排最前面）。
+        self.assertEqual(rows['records_headers'], ['車號','售出車行','能源別','收款確認','收款價'])
         sorted_orders = list(record_queryset(config, {'records_sort':'legacy_source_name'}))
         names = [record_cells(order, ['legacy_source_name'])[0]['value'] for order in sorted_orders]
         self.assertEqual(names, ['阿明','馭盛','馭盛'])

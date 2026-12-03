@@ -1036,7 +1036,8 @@ class ReportingTests(TestCase):
         self.assertEqual(result["count"], 3)
         self.assertEqual({s["label"] for r in result["rows"] for s in r["segments"]}, {"PC", "DEMOMALL"})
         rows = record_context(config, {})["records_rows"]
-        self.assertEqual({r["cells"][1]["value"] for r in rows}, {"PC", "DEMOMALL"})
+        # T-407：領牌日期右邊多了「車號」欄，車行／平台名稱移到第 3 欄。
+        self.assertEqual({r["cells"][2]["value"] for r in rows}, {"PC", "DEMOMALL"})
         self.assertEqual(card_result(config, config["cards"][0], {"legacy_source": ["車行"]})["count"], 0)
         self.assertEqual(card_result(config, config["cards"][0], {"legacy_energy": ["油車"]})["count"], 0)
 

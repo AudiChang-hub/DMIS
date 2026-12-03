@@ -2,10 +2,10 @@ Django==5.2.17
 Pillow==13.0.0
 # T-190: ID card corner detection and perspective crop (sales/services/id_card_crop.py); headless build needs no libGL.
 opencv-python-headless==4.13.0.92
-numpy==2.4.4
-psycopg[binary]==3.2.9
-whitenoise==6.9.0
-google-cloud-vision==3.10.1
+numpy==2.5.5
+psycopg[binary]==3.3.9
+whitenoise==6.12.0
+google-cloud-vision==3.16.0
 channels==4.3.2
 channels-redis==4.3.0
 daphne==4.2.3
@@ -15,7 +15,7 @@ redis==6.4.0
 django-rq==3.1
 reportlab==4.4.3
 pypdf==6.21.4
-pypdfium2==5.13.0
-cryptography==50.0.0
+pypdfium2==5.15.2
+cryptography==50.0.2
 defusedxml==0.7.1
 openpyxl==3.1.5

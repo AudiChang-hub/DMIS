@@ -86,7 +86,7 @@
 
 <nav class="model-tool-switch model-tool-switch--modes" aria-label="沿用方式">
   <a href="?mode=date{% if fixed_ids %}&amp;ids={{ fixed_ids|join:',' }}{% elif filter_query %}&amp;{{ filter_query }}{% endif %}" class="model-tool-switch__item{% if mode == 'date' %} is-active{% endif %}"{% if mode == 'date' %} aria-current="page"{% endif %}>
-    <strong>沿用到新生效日</strong><span>新月份價格、成本或獎勵沿用目前版本，再改差異</span>
+    <strong>沿用到新生效日</strong><span>新月份的售價、分期或成本沿用目前版本，再改差異</span>
   </a>
   <a href="?mode=year{% if fixed_ids %}&amp;ids={{ fixed_ids|join:',' }}{% elif filter_query %}&amp;{{ filter_query }}{% endif %}" class="model-tool-switch__item{% if mode == 'year' %} is-active{% endif %}"{% if mode == 'year' %} aria-current="page"{% endif %}>
     <strong>沿用到新年式</strong><span>建立下一年式，帶入規格、車色與目前設定</span>

@@ -56,6 +56,38 @@ def visible_record_columns(config):
     return [key for key in columns if key != 'total_received'] if config.get('reader_layout', 'standard') != 'standard' else columns
 
 
+# T-407（使用者 12-03）：報表中心內建報表頁的明細表「車型／型號」改顯示車種名稱，並一定有「車號」欄（放在領牌日期右邊）。
+# 只換畫面：CSV 匯出、側邊明細與報表設計器的欄位清單仍用 RECORD_COLUMNS 與 record_cells，內容不變。
+SCREEN_RECORD_COLUMNS = {"model_family": "車種", "plate": "車號"}
+SCREEN_RECORD_SORTS = {"model_family": "record_sort_family", "plate": "record_sort_plate"}
+SCREEN_REPLACES = {"model_number": "model_family", "plate_number": "plate"}
+
+
+def record_sort_choices():
+    labels = {**RECORD_COLUMNS, **SCREEN_RECORD_COLUMNS}
+    return [(prefix + key, labels[key]) for key in [*RECORD_SORTS, *SCREEN_RECORD_SORTS] for prefix in ('', '-')]
+
+
+def screen_record_columns(config, columns):
+    """內建報表頁（閱讀版型）才換；一般自訂報表的明細照設計器勾的欄位。"""
+    if config.get("reader_layout", "standard") == "standard":
+        return list(columns)
+    screen = [SCREEN_REPLACES.get(key, key) for key in columns]
+    if "plate" not in screen:
+        screen.insert(screen.index("registration_date") + 1 if "registration_date" in screen else 0, "plate")
+    return screen
+
+
+def screen_cell_value(order, key):
+    if key == "model_family":
+        from .tree_filter import family_name
+        # 匯入時沒對上主檔的歷史單掛「歷史資料」佔位車型，車型名稱就是原始型號文字；空白才退回匯入文字。
+        legacy = getattr(order, "legacy_snapshot", None)
+        raw = legacy.import_row.mapped_data.get("model_number") if legacy else ""
+        return (family_name(order.vehicle_model) or "").strip() or str(raw or "").strip() or "未填寫"
+    return (order.final_plate_number or "").strip() or "—"
+
+
 def selling_dealer_expression():
     from .source_compatibility import imported_text
     return Coalesce(NullIf(Trim(Case(
@@ -83,7 +115,15 @@ def record_queryset(config, filters):
         queryset = source_dealer_query(queryset)
     sort_key = filters.get('records_sort', '')
     sort_name = sort_key.removeprefix('-')
-    if sort_name in columns and sort_name in RECORD_SORTS:
+    if sort_name in screen_record_columns(config, columns) and sort_name in SCREEN_RECORD_SORTS:
+        # T-407：畫面的車種、車號欄；CSV 也照這個順序匯出（內容不變）。
+        if sort_name == 'model_family':
+            queryset = queryset.annotate(record_sort_family=Coalesce(NullIf(Trim(F('vehicle_model__family__name')), Value('')), Trim(F('vehicle_model__name')), output_field=CharField()))
+        else:
+            queryset = queryset.annotate(record_sort_plate=NullIf(Trim(F('final_plate_number')), Value('')))
+        expression = F(SCREEN_RECORD_SORTS[sort_name])
+        ordering = expression.desc(nulls_last=True) if sort_key.startswith('-') else expression.asc(nulls_first=True)
+    elif sort_name in columns and sort_name in RECORD_SORTS:
         text = CharField()
         if sort_name == 'total_received':
             from sales.models import PaymentRecord
@@ -123,7 +163,7 @@ def record_queryset(config, filters):
     else:
         ordering = F(config['date_basis']).desc(nulls_first=True)
     return queryset.select_related(
-        "source", "commission_recipient", "vehicle_model", "color", "allocated_vehicle", "legacy_snapshot__import_row", "operations",
+        "source", "commission_recipient", "vehicle_model__family", "color", "allocated_vehicle", "legacy_snapshot__import_row", "operations",
     ).prefetch_related("payment_records").order_by(ordering, "-pk")
 
 
@@ -181,7 +221,7 @@ def record_context(config, filters, page_number=1):
         from .population_table import population_context
         return population_context(config, filters, page_number)
     from .reader_layouts import display_header, record_extra_columns
-    columns = visible_record_columns(config)
+    columns = screen_record_columns(config, visible_record_columns(config))
     extra = record_extra_columns(config, columns)
     # T-373：先只取當頁的 pk（排序與篩選同 record_queryset，LIMIT 子查詢），再用 select_related 抓這幾筆；
     # 避免資料庫把整個範圍連同 7 張關聯表的寬欄位一起排序後才取 10 筆。查詢次數不變（筆數、當頁、付款紀錄）。
@@ -191,9 +231,16 @@ def record_context(config, filters, page_number=1):
     from .views import filter_query
     sort = filters.get('records_sort', '')
     headers = []
+    labels = {**RECORD_COLUMNS, **SCREEN_RECORD_COLUMNS}
     for key in columns:
-        headers.append({'extra': key in extra, 'label': display_header(config, RECORD_COLUMNS[key]), 'query': filter_query({**filters, 'records_sort': key if sort == '-' + key else '-' + key}),
-                        'sortable': key in RECORD_SORTS, 'direction': 'descending' if sort == '-' + key else 'ascending' if sort == key else 'none'})
-    return {"records_page": page, "records_headers": [display_header(config, RECORD_COLUMNS[key]) for key in columns], "records_sort_headers": headers,
-            "records_rows": [{"pk": order.pk, "cells": [{**cell, "label": display_header(config, cell["label"]), "extra": cell["key"] in extra} for cell in record_cells(order, columns)]} for order in page], "records_note": RECORD_NOTE,
+        headers.append({'extra': key in extra, 'label': display_header(config, labels[key]), 'query': filter_query({**filters, 'records_sort': key if sort == '-' + key else '-' + key}),
+                        'sortable': key in RECORD_SORTS or key in SCREEN_RECORD_SORTS, 'direction': 'descending' if sort == '-' + key else 'ascending' if sort == key else 'none'})
+    data_columns = [key for key in columns if key in RECORD_COLUMNS]
+
+    def cells(order):
+        data = {cell["key"]: cell for cell in record_cells(order, data_columns)}
+        return [{**(data.get(key) or {"key": key, "label": labels[key], "value": screen_cell_value(order, key)}),
+                 "label": display_header(config, labels[key]), "extra": key in extra} for key in columns]
+    return {"records_page": page, "records_headers": [display_header(config, labels[key]) for key in columns], "records_sort_headers": headers,
+            "records_rows": [{"pk": order.pk, "cells": cells(order)} for order in page], "records_note": RECORD_NOTE,
             "records_extra_count": len(extra)}

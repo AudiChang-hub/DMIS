@@ -52,12 +52,13 @@ def reader_cards(config, items):
 
 # T-311 共用基礎：閱讀版型的明細預設只顯示常用欄，其他欄用「顯示其他 N 欄」打開（欄位、排序、CSV 都不變）。
 # 台數統計明細整段預設收合、人口分組名單也收合，所以不在這裡縮欄。
+# T-407：畫面上車型欄換成車種（model_family）、領牌日期右邊加車號（plate），兩者都是常用欄。
 RECORD_PRIMARY_COLUMNS = {
-    "sales_overview": ("registration_date", "legacy_source_name", "model_number", "legacy_energy", "color", "owner_name", "payment_confirmed"),
-    "electric_overview": ("registration_date", "legacy_source_name", "legacy_sales_source", "model_number", "color", "owner_name"),
-    "gasoline_overview": ("registration_date", "legacy_source_name", "legacy_sales_source", "model_number", "color", "owner_name"),
-    "platform_overview": ("registration_date", "legacy_dealer", "model_number", "color", "owner_name", "payment_confirmed"),
-    "dealer_overview": ("registration_date", "legacy_dealer", "model_number", "color", "owner_name", "payment_confirmed"),
+    "sales_overview": ("registration_date", "plate", "legacy_source_name", "model_number", "model_family", "legacy_energy", "color", "owner_name", "payment_confirmed"),
+    "electric_overview": ("registration_date", "plate", "legacy_source_name", "legacy_sales_source", "model_number", "model_family", "color", "owner_name"),
+    "gasoline_overview": ("registration_date", "plate", "legacy_source_name", "legacy_sales_source", "model_number", "model_family", "color", "owner_name"),
+    "platform_overview": ("registration_date", "plate", "legacy_dealer", "model_number", "model_family", "color", "owner_name", "payment_confirmed"),
+    "dealer_overview": ("registration_date", "plate", "legacy_dealer", "model_number", "model_family", "color", "owner_name", "payment_confirmed"),
 }
 
 

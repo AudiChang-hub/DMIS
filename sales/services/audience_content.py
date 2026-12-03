@@ -6,7 +6,7 @@ from config.release_notes import RELEASES, LEGACY_UPDATES
 RELEASE_RULES = {
     ("2.50.4", "改善"): [("order_list", "internal"), ("screen:order_finance", "internal"), ("order_create", "internal"),
                          ("refund_complete", "internal"), ("screen:order_finance", "internal"),
-                         ("screen:order_finance", "internal"), ("order_list", "internal"), ("internal",)],
+                         ("screen:order_finance", "internal"), ("order_list", "internal"), ("internal",), ("report_center", "internal")],
     ("2.50.3", "改善"): [("root",), ("root",), ("reconciliation_list", "internal")],
     ("2.50.3", "修正"): [("order_list", "internal"), ("order_create", "internal"), ("inventory_transfer_out", "internal"),
                          ("order_create", "internal"), ("order_list", "internal"), ("root",), ("reconciliation_list", "internal")],

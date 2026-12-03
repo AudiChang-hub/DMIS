@@ -386,8 +386,9 @@ class FilterForm(forms.Form):
     empty_months = forms.BooleanField(required=False, widget=forms.HiddenInput)
     empty_legacy_source = forms.BooleanField(required=False, widget=forms.HiddenInput)
     empty_legacy_dealer = forms.BooleanField(required=False, widget=forms.HiddenInput)
-    from .records import RECORD_SORTS
-    records_sort = forms.ChoiceField(required=False, widget=forms.HiddenInput, choices=[('', '預設排序')] + [(prefix + key, RECORD_COLUMNS[key]) for key in RECORD_SORTS for prefix in ('', '-')])
+    from .records import RECORD_SORTS, record_sort_choices
+    # T-407：畫面明細的車種、車號欄另有排序鍵。
+    records_sort = forms.ChoiceField(required=False, widget=forms.HiddenInput, choices=[('', '預設排序')] + record_sort_choices())
     grain = forms.ChoiceField(label="日期圖表層級", required=False, choices=[("", "依原設計"), ("year", "按年"), ("month", "按月"), ("day", "按日")])
     start = forms.DateField(label="開始日期", required=False, widget=forms.DateInput(attrs={"type": "date"}))
     end = forms.DateField(label="結束日期", required=False, widget=forms.DateInput(attrs={"type": "date"}))

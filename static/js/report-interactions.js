@@ -164,7 +164,7 @@ function reportStackPlot(chart, groups, totalsRows, {interactiveSegments = false
       item.group.querySelectorAll('[data-stack-segment]').forEach(segment => {
         const value = Math.max(0, Number(segment.dataset.pointValue || 0)), h = value / maximum * plotHeight;
         if (!h) return;
-        const rect = element('rect', {x, y:bottom - offset - h, width:barWidth, height:h, fill:colorOf(segment.dataset.seriesLabel, segment.style.backgroundColor), class:'report-plot-segment'});
+        const rect = element('rect', {x, y:bottom - offset - h, width:barWidth, height:h, fill:colorOf(segment.dataset.colorKey || segment.dataset.seriesLabel, segment.style.backgroundColor), class:'report-plot-segment'});
         if (interactiveSegments) attach(rect, segment); else rect.setAttribute('aria-hidden', 'true');
         offset += h;
       });
@@ -218,7 +218,7 @@ function reportStackPlot(chart, groups, totalsRows, {interactiveSegments = false
       item.group.querySelectorAll('[data-stack-segment]').forEach(segment => {
         const value = Math.max(0, Number(segment.dataset.pointValue || 0)), w = value / maximum * plotWidth;
         if (!w) return;
-        const rect = element('rect', {x:labelWidth + offset, y:barY, width:w, height:barHeight, fill:colorOf(segment.dataset.seriesLabel, segment.style.backgroundColor), class:'report-plot-segment'});
+        const rect = element('rect', {x:labelWidth + offset, y:barY, width:w, height:barHeight, fill:colorOf(segment.dataset.colorKey || segment.dataset.seriesLabel, segment.style.backgroundColor), class:'report-plot-segment'});
         if (interactiveSegments) attach(rect, segment); else rect.setAttribute('aria-hidden', 'true');
         offset += w;
       });
@@ -570,12 +570,13 @@ function initReportVisuals(root) {
     };
     const overview = chart.closest('.report-sales-overview');
     const layout = overview?.dataset.readerLayout;
-    const legendColors = new Map([...chart.querySelectorAll('.report-series-legend span')].map((entry,i)=>[entry.textContent.trim(),REPORT_NEUTRAL_LABELS.has(entry.textContent.trim()) ? REPORT_OTHER_COLOR : reportSlotColor(i)]));
+    // T-410：型號圖的標籤改成「車種（型號）」，取色一律用原型號文字（data-color-key），沒有才用標籤文字，顏色和改前一致。
+    const legendColors = new Map([...chart.querySelectorAll('.report-series-legend span')].map((entry,i)=>[entry.dataset.colorKey || entry.textContent.trim(),REPORT_NEUTRAL_LABELS.has(entry.textContent.trim()) ? REPORT_OTHER_COLOR : reportSlotColor(i)]));
     const overviewColor = (label, fallback) => reportChartOverviewColor(chart.dataset, label, fallback, {layout, legendColors, energy: overview?.dataset.reportEnergy});
     if (overview || chart.dataset.palette === 'accessible') {
-      rows.forEach(row => { row.dataset.pointColor = overviewColor(row.dataset.pointLabel, row.dataset.pointColor); });
+      rows.forEach(row => { row.dataset.pointColor = overviewColor(row.dataset.colorKey || row.dataset.pointLabel, row.dataset.pointColor); });
       chart.querySelectorAll('.report-series-legend span').forEach(entry => {
-        const dot = entry.querySelector('i'); if (dot) dot.style.background = overviewColor(entry.textContent.trim(), dot.style.background);
+        const dot = entry.querySelector('i'); if (dot) dot.style.background = overviewColor(entry.dataset.colorKey || entry.textContent.trim(), dot.style.background);
       });
       rows.forEach(row => {
         row.dataset.pointScope = chart.querySelector('.report-candidate-note') ? '候選分類範圍' : '完整篩選範圍';
@@ -599,8 +600,8 @@ function initReportVisuals(root) {
         if (bar && !overview && chart.dataset.palette !== 'accessible') row.dataset.pointColor = getComputedStyle(bar.firstElementChild).backgroundColor;
         if (bar && chart.dataset.palette === 'accessible') bar.firstElementChild.style.backgroundColor = row.dataset.pointColor;
         const values = segments?.map(segment => ({label:segment.dataset.seriesLabel,value:segment.dataset.pointValue,
-          display:segment.dataset.pointDisplay,color:(overview || chart.dataset.palette === 'accessible') ? overviewColor(segment.dataset.seriesLabel,segment.style.backgroundColor) : segment.style.backgroundColor}));
-        if (chart.dataset.palette === 'accessible') segments?.forEach(segment => { segment.style.backgroundColor = overviewColor(segment.dataset.seriesLabel, segment.style.backgroundColor); });
+          display:segment.dataset.pointDisplay,color:(overview || chart.dataset.palette === 'accessible') ? overviewColor(segment.dataset.colorKey || segment.dataset.seriesLabel,segment.style.backgroundColor) : segment.style.backgroundColor}));
+        if (chart.dataset.palette === 'accessible') segments?.forEach(segment => { segment.style.backgroundColor = overviewColor(segment.dataset.colorKey || segment.dataset.seriesLabel, segment.style.backgroundColor); });
         // T-367：圖上沒畫的系列（不在前 N 名）由伺服器另附，浮動框逐一列出。
         const hidden = segments ? [...groups[index].querySelectorAll('[data-stack-hidden]')].map(item => ({label:item.dataset.hiddenLabel,value:item.dataset.hiddenValue,display:item.dataset.hiddenDisplay})) : [];
         row.reportTooltip = reportBarTooltip(row.dataset,values,chart.dataset.metricLabel,chart.dataset.total,chart.querySelector('.report-candidate-note') ? '候選分類範圍' : '完整篩選範圍',hidden);

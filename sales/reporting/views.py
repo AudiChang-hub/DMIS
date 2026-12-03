@@ -24,7 +24,7 @@ from .reader_layouts import kpi_spark, reader_cards, reader_meta
 from .forms import CardFormSet, FilterForm, ReportForm
 from .tree_filter import build_tree, drop_stale_focus, expand_cards, tree_enabled
 from .models import ReportDefinition, ReportRevision
-from .records import RECORD_COLUMNS, DEFAULT_RECORD_COLUMNS, RECORD_NOTE, record_context, record_queryset, record_cells, visible_record_columns
+from .records import RECORD_COLUMNS, DEFAULT_RECORD_COLUMNS, RECORD_NOTE, record_context, record_queryset, record_cells, screen_cell_value, screen_model_number, visible_record_columns
 
 
 def is_editor(user):
@@ -86,7 +86,8 @@ def _results(config, filters, *, retain_candidates=False):
             if value and key not in (f"sort_{index}", f"grain_{index}") and not key.startswith("_")
             for entry in (value if isinstance(value, (list, tuple)) else [value])]
         items.append(result)
-    return items
+    from .model_labels import apply_family_model_labels
+    return apply_family_model_labels(config, items)
 
 
 def accessible_report(request, pk):
@@ -631,12 +632,18 @@ def _count_money(text):
     return f"{value:,.0f}" if value == value.to_integral_value() else f"{value:,.2f}"
 
 
+def _family_cells(order, cells):
+    """T-410：兩個側邊清單比照 T-407 來源訂單明細——第一行車種名稱，下一行小字型號（和第一行相同或空白就不顯示）。"""
+    family = screen_cell_value(order, "model_family")
+    return {"family": family, "model_sub": screen_model_number(order, family, cells["model_number"])}
+
+
 def count_orders(request, report, card, queryset):
     from .financial_query import with_saved_bonus
     from django.db.models import F
     ordering = F(report.published.get("date_basis", "registration_date")).desc(nulls_first=True)
     queryset = with_saved_bonus(queryset).select_related(
-        "source", "commission_recipient", "vehicle_model", "color", "allocated_vehicle", "legacy_snapshot__import_row", "operations",
+        "source", "commission_recipient", "vehicle_model__family", "color", "allocated_vehicle", "legacy_snapshot__import_row", "operations",
     ).order_by(ordering, "-pk")
     page = Paginator(queryset, 50).get_page(request.GET.get("page"))
     dealer = request.GET.get("label", "")
@@ -645,7 +652,7 @@ def count_orders(request, report, card, queryset):
         cells = {cell["key"]: cell["value"] for cell in record_cells(order, COUNT_ORDER_COLUMNS)}
         for key in ("dealer_bonus", "dealer_commission"):
             cells[key] = _count_money(cells[key])
-        rows.append({"pk": order.pk, **cells, "other_recipient": bool(dealer) and cells["commission_recipient"] != dealer})
+        rows.append({"pk": order.pk, **cells, **_family_cells(order, cells), "other_recipient": bool(dealer) and cells["commission_recipient"] != dealer})
     query = request.GET.copy()
     query.pop("page", None)
     return render(request, "sales/reporting/_count_orders.html", {"report": report, "card": card, "page_obj": page, "rows": rows,
@@ -664,10 +671,13 @@ def heat_cell_orders(request, report, card, queryset):
     from django.db.models import F
     ordering = F(report.published.get("date_basis", "registration_date")).desc(nulls_first=True)
     queryset = queryset.select_related(
-        "source", "vehicle_model", "color", "allocated_vehicle", "legacy_snapshot__import_row", "operations",
+        "source", "vehicle_model__family", "color", "allocated_vehicle", "legacy_snapshot__import_row", "operations",
     ).order_by(ordering, "-pk")
     page = Paginator(queryset, 50).get_page(1)
-    rows = [{"pk": order.pk, **{cell["key"]: cell["value"] for cell in record_cells(order, HEAT_CELL_COLUMNS)}} for order in page]
+    rows = []
+    for order in page:
+        cells = {cell["key"]: cell["value"] for cell in record_cells(order, HEAT_CELL_COLUMNS)}
+        rows.append({"pk": order.pk, **cells, **_family_cells(order, cells)})
     query = request.GET.copy()
     for key in ("inline", "view", "page"):
         query.pop(key, None)

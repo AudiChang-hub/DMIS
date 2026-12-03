@@ -89,9 +89,10 @@ def screen_cell_value(order, key):
     return (order.final_plate_number or "").strip() or "—"
 
 
-def screen_model_number(order, name):
-    """車種／型號欄下一行的小字：與 CSV 同一個型號值（匯入單是原始型號文字）；和第一行相同或空白就不重複顯示。"""
-    number = str(record_cells(order, ["model_number"])[0]["value"] or "").strip()
+def screen_model_number(order, name, number=None):
+    """車種／型號欄下一行的小字：與 CSV 同一個型號值（匯入單是原始型號文字）；和第一行相同或空白就不重複顯示。
+    number：呼叫端已用 record_cells 取過型號值時直接帶入，不再整列重算（T-410 側邊清單）。"""
+    number = str((record_cells(order, ["model_number"])[0]["value"] if number is None else number) or "").strip()
     return "" if number in ("", "未填寫") or number.casefold() == name.casefold() else number
 
 

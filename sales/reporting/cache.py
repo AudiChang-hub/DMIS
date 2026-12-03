@@ -43,11 +43,11 @@ DEPENDENCY_SECONDS = 86400
 CARD_TABLES = (
     "sales_legacyimportrow", "sales_legacysalessnapshot", "sales_reportclassification", "sales_salesorder",
     "sales_salessource", "sales_vehiclemodel",
+    "sales_vehiclemodelfamily",  # T-410：電動車／油車頁型號圖的「車種（型號）」讀機種主檔
 )
 DEFAULT_TABLES = {
     "cards": CARD_TABLES,
-    "records": CARD_TABLES + ("sales_orderoperationsprofile", "sales_paymentrecord", "sales_vehiclecolor", "sales_vehicleinventory",
-                                "sales_vehiclemodelfamily"),  # T-407：明細的車種名稱讀機種主檔
+    "records": CARD_TABLES + ("sales_orderoperationsprofile", "sales_paymentrecord", "sales_vehiclecolor", "sales_vehicleinventory"),
 }
 # 圖卡區 HTML 由圖卡結果加上畫面輸入組成；畫面上的說明文字可由管理頁覆寫（site_text）。
 FRAGMENT_TABLES = ("sales_sitetextoverride",)

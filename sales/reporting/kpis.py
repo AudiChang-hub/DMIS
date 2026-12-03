@@ -24,7 +24,9 @@ def _unit(result):
     return ""
 
 
-def _swatch(label):
+def _swatch(row):
+    # T-410：型號圖的標籤改成「車種（型號）」後，色塊仍依原型號文字（color_key）取色，和改前一致。
+    label = row.get("color_key", row["label"])
     if label in NEUTRAL_LABELS:
         return OTHER_COLOR
     return fixed_color(label)
@@ -55,7 +57,7 @@ def reader_kpis(results):
         ranked = sorted((row for row in donut["rows"] if row.get("percentage") is not None), key=lambda row: -row["percentage"])
         for row in ranked[:2]:
             tiles.append({"label": row["label"], "value": f"{row['percentage']:.1f}", "unit": "%",
-                          "sub": f"{row['display']} {_unit(donut)}".strip(), "color": _swatch(row["label"])})
+                          "sub": f"{row['display']} {_unit(donut)}".strip(), "color": _swatch(row)})
     for result in applied:
         if len(tiles) >= MAX_TILES:
             break

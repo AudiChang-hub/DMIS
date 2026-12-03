@@ -139,8 +139,8 @@ class OrderAttachmentTests(TestCase):
         self.assertEqual(response["Content-Type"], "application/zip")
         self.assertIn(".zip", response["Content-Disposition"])
         self.assertTrue(response["Content-Disposition"].startswith("attachment"))
+        # 讀完串流內容時測試 client 已代為 close；再呼叫一次會觸發 request_finished 關掉 PostgreSQL 測試連線。
         data = b"".join(response.streaming_content)
-        response.close()
         return zipfile.ZipFile(BytesIO(data))
 
     def test_download_all_packs_every_file_into_category_folders(self):

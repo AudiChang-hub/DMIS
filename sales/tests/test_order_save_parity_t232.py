@@ -15,7 +15,10 @@ from pathlib import Path
 from unittest import mock
 
 from django import forms
+from django.apps import apps
 from django.contrib.auth import get_user_model
+from django.core.management.color import no_style
+from django.db import connection
 from django.db.models import FileField, ForeignKey
 from django.test import TestCase
 from django.urls import reverse
@@ -83,6 +86,12 @@ class OrderSaveParityTests(TestCase):
             GOLDEN.write_text(json.dumps(existing, ensure_ascii=False, indent=1, sort_keys=True), encoding="utf-8")
 
     def setUp(self):
+        # 基準檔記錄的 OrderChange 含車輛、車色 id；PostgreSQL 序號不會隨測試回復，比照 SQLite 從現有最大 id 接續。
+        # SQLite 的 sequence_reset_sql 是空清單，不受影響。
+        models = [*apps.get_app_config("sales").get_models(), *apps.get_app_config("auth").get_models()]
+        with connection.cursor() as cursor:
+            for sql in connection.ops.sequence_reset_sql(no_style(), models):
+                cursor.execute(sql)
         patcher = mock.patch("django.utils.timezone.now", return_value=FIXED_NOW())
         patcher.start()
         self.addCleanup(patcher.stop)

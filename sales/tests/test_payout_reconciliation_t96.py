@@ -124,7 +124,7 @@ class PayoutReconciliationTests(FinanceLedgerTestBase):
         self.assertEqual(_order_overrides(profile)[0]["actual_disbursement"], "預估車價收入")
         response, _ids = self.listed()
         self.assertContains(response, 'value="61277"')
-        self.assertContains(response, "平台撥款不比預計")
+        self.assertContains(response, "預估 $61,277")
         self.assertContains(response, "已帶入收支的預估撥款")
         row.refresh_from_db()
         self.assertEqual((row.received_amount, row.confirmed), (0, False), "預填只在畫面上，不先寫入")

@@ -8,6 +8,16 @@
 .reconciliation-table tr.is-posted td { color: var(--muted); }
 .reconciliation-table tr.is-posted td strong { color: var(--ink); }
 .reconciliation-table tr.is-posted .difference-warning strong { color: var(--red); }
+/* 交車後已等（T-403 C-12）：超過 30 天標紅，和營運總表帳齡同一段。 */
+.reconciliation-table .reconciliation-waiting { white-space: nowrap; }
+.reconciliation-table .reconciliation-waiting strong { font-variant-numeric: tabular-nums; }
+.reconciliation-table .reconciliation-waiting--long { color: var(--red); }
+/* 入帳失敗帶回的那一列（T-403 B-06）：整列淡紅、金額框紅框。 */
+.reconciliation-table tr { scroll-margin-top: calc(var(--app-header-height, 72px) + var(--space-4)); }
+/* 平台待入帳列的收支預估（T-403 C-01）：只供參考、不算差額，用平台色和分期的預計金額區隔。 */
+.reconciliation-table .reconciliation-estimate { color: var(--amber); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.reconciliation-table tr.is-error td { background: color-mix(in srgb, var(--red) 6%, var(--surface)); }
+.reconciliation-table [data-actual-input][aria-invalid="true"] { border-color: var(--red); box-shadow: 0 0 0 3px color-mix(in srgb, var(--red) 16%, transparent); }
 @media (max-width: 600px) {
   .reconciliation-table, .reconciliation-table tbody { display: block; width: 100%; min-width: 0; }
   .reconciliation-table tbody { display: grid; gap: var(--space-3); }
@@ -57,4 +67,13 @@
   .reconciliation-table tr.is-picked { border-color: var(--amber); }
   .reconciliation-table tr.is-picked { background: color-mix(in srgb, var(--amber) 7%, var(--surface)); }
   .reconciliation-table tr.is-picked td { background: transparent; }
+  .reconciliation-table .reconciliation-waiting {
+    display: flex; grid-column: 1 / -1; align-items: baseline; justify-content: space-between; gap: var(--space-2);
+  }
+  .reconciliation-table .reconciliation-waiting::before { display: none; }
+  .reconciliation-table .reconciliation-waiting span.mobile-field-label { margin-bottom: 0; }
+  .reconciliation-table .inventory-row-action { flex-wrap: wrap; }
+  .reconciliation-table .inventory-row-action .reconciliation-expected-adjustment { flex-basis: 100%; }
+  .reconciliation-table tr.is-error { border-color: var(--red); background: color-mix(in srgb, var(--red) 6%, var(--surface)); }
+  .reconciliation-table tr.is-error td { background: transparent; }
 }

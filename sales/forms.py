@@ -4054,6 +4054,8 @@ class ReconciliationRecordForm(forms.ModelForm):
         for field in self.fields.values():
             field.widget.attrs.setdefault("class", "form-control")
         self.fields["received_amount"].required = True
+        # 沒填時指明是哪一欄（T-403 B-06），原本只寫「這個欄位是必須的」。
+        self.fields["received_amount"].error_messages["required"] = "請先填實際金額，不能空白"
         # 保留舊版對帳表單／既有自動化只提交實收欄位的相容性；
         # 新版畫面仍會送出此值，未送出時沿用目前預計金額。
         self.fields["expected_amount"].required = False

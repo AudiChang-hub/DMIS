@@ -19,7 +19,7 @@ from django.conf import settings
 from django.core.files.base import ContentFile
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, connection, transaction
-from django.db.models import BooleanField, Case, Count, DecimalField, Exists, IntegerField, Max, OuterRef, Prefetch, Q, Subquery, Sum, Value, When
+from django.db.models import BooleanField, Case, Count, DecimalField, Exists, F, IntegerField, Max, OuterRef, Prefetch, Q, Subquery, Sum, Value, When
 from django.core.paginator import Paginator
 from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.utils.datastructures import MultiValueDict
@@ -4546,6 +4546,17 @@ def _decorate_reconciliation_record(record):
     record.reconciliation_confirmed_on = (
         timezone.localtime(record.confirmed_at).date() if record.confirmed_at else record.received_on
     )
+    # 交車後已等幾天（T-403 C-12）：只給待入帳列；交車日取交付時間的當地日期，沒交車寫「未交車」。
+    record.reconciliation_waiting_days = (
+        (timezone.localdate() - timezone.localtime(order.delivered_at).date()).days
+        if not record.confirmed and order.delivered_at else None
+    )
+    # 平台待入帳列的預計欄只顯示收支預估供參考、不算差額（T-403 C-01）；口徑同營運總表（負數算 0，沒填為 None）。
+    record.reconciliation_estimate = None
+    if not record.confirmed and record.reconciliation_platform:
+        operations = getattr(order, "operations", None)
+        estimate = max((operations.actual_disbursement if operations else None) or Decimal("0"), Decimal("0"))
+        record.reconciliation_estimate = estimate or None
     prefill = record.received_amount
     if not record.confirmed and not prefill and record.reconciliation_platform:
         # 收支先填的預估平台撥款帶進實際金額，由人員核對後按入帳；不先寫進收款紀錄。
@@ -4636,9 +4647,32 @@ def _form_error_text(form):
     return " ".join(error for errors in form.errors.values() for error in errors)
 
 
+# 交車後等最久的排前面（T-403 C-12）：待入帳仍在已入帳之前，沒交車的排在待入帳最後。
+RECONCILIATION_SORTS = {
+    "waiting": ("confirmed", F("order__delivered_at").asc(nulls_last=True), "-order__order_date", "-order_id"),
+}
+
+
+def _reconciliation_totals(queryset):
+    """對帳頁頂端合計（T-403 C-12）：待入帳用營運總表同一個函式算，不帶篩選時兩頁數字相同。"""
+    from sales.services.operations_cockpit import _reconciliation
+
+    pending = _reconciliation(queryset)
+    confirmed = queryset.filter(confirmed=True).aggregate(count=Count("pk"), amount=Sum("received_amount"))
+    return {
+        "pending": pending["pending"],
+        "channels": pending["channels"],
+        "confirmed_count": confirmed["count"],
+        "confirmed_amount": confirmed["amount"] or Decimal("0"),
+    }
+
+
 @login_required
 def reconciliation_list(request):
     queryset = _reconciliation_queryset(request)
+    totals = _reconciliation_totals(queryset)
+    if request.GET.get("sort") in RECONCILIATION_SORTS:
+        queryset = queryset.order_by(*RECONCILIATION_SORTS[request.GET["sort"]])
     page = Paginator(queryset, 100).get_page(
         request.GET.get("page")
     )
@@ -4654,10 +4688,12 @@ def reconciliation_list(request):
         "sales/reconciliation_list.html",
         {
             **by_order,
+            "totals": totals,
             "records": records,
             "page_obj": page,
             "selected": request.GET,
             "duplicate_pk": request.session.pop("reconciliation_duplicate_pk", None),
+            "error_pk": request.session.pop("reconciliation_error_pk", None),
             # 平台與分期待入帳列都能勾選一起入帳（T-283）。
             "has_batch_pending": any(not r.confirmed for r in records),
         },
@@ -4696,7 +4732,12 @@ def reconciliation_update(request, pk):
         if getattr(form, "duplicate_of", None) is not None:
             # 對帳頁平時不顯示「非重複」勾選，只在被擋下的那一列出現。
             request.session["reconciliation_duplicate_pk"] = record.pk
-        messages.error(request, "對帳更新失敗：" + _form_error_text(form))
+        # 錯誤訊息寫出是哪一張單，並帶回那一列標紅（T-403 B-06）。
+        request.session["reconciliation_error_pk"] = record.pk
+        messages.error(request, f"{record.order.number} 對帳更新失敗：" + _form_error_text(form))
+        response = _reconciliation_redirect(request)
+        response["Location"] += f"#reconciliation-row-{record.pk}"
+        return response
     return _reconciliation_redirect(request)
 
 

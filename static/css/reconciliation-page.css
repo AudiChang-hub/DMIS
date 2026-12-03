@@ -1,12 +1,27 @@
 /* 統一撥款對帳頁面框架（T-242 自 app.css 搬出）：只搬、不改規則內容，規則之間保持原本的先後順序；本檔在該頁其他模組 CSS 之前載入。 */
 .reconciliation-shell { min-width: 0; max-width: 100%; overflow: hidden; }
 .reconciliation-shell .table-scroll { max-width: 100%; overflow-x: auto; }
+/* 本單特殊撥款收在操作欄的入帳按鈕下（T-403 C-12）：平常只是一行淡色文字，要改預計才展開。 */
 .reconciliation-expected-adjustment { margin-top: var(--space-2); text-align: left; }
 .reconciliation-expected-adjustment summary {
-  width: max-content; max-width: 100%; color: var(--blue); font-size: var(--text-sm);
-  font-weight: 800; cursor: pointer;
+  width: max-content; max-width: 100%; margin-left: auto; color: var(--muted); font-size: var(--text-xs);
+  font-weight: 700; text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer;
+  border-radius: var(--radius-sm); transition: color .16s ease;
 }
+.reconciliation-expected-adjustment summary:hover { color: var(--action-text); }
+.reconciliation-expected-adjustment summary:focus-visible { outline: 2px solid var(--action-text); outline-offset: 2px; }
+.reconciliation-expected-adjustment[open] summary { color: var(--ink); }
 .reconciliation-expected-adjustment label { display: grid; gap: var(--space-1); margin-top: var(--space-2); color: var(--muted); font-size: var(--text-xs); }
+/* 頂端合計（T-403 C-12）：分期預計、平台預估、已入帳三格，數字用等寬數字對齊。 */
+.reconciliation-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--stack-gap-sm); margin: 0; padding: var(--space-4) var(--card-pad); }
+.reconciliation-totals__item { display: grid; gap: var(--space-1); min-width: 0; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-soft); }
+.reconciliation-totals dt { color: var(--muted); font-size: var(--text-sm); font-weight: 800; }
+.reconciliation-totals dd { display: grid; gap: 2px; margin: 0; }
+.reconciliation-totals dd strong { font-size: var(--text-lg); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.reconciliation-totals dd span { color: var(--muted); font-size: var(--text-xs); }
+.reconciliation-totals__item--installment dt::before, .reconciliation-totals__item--platform dt::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: var(--space-1); border-radius: var(--radius-pill); vertical-align: middle; background: var(--blue); }
+.reconciliation-totals__item--platform dt::before { background: var(--amber); }
+.reconciliation-totals dd strong.is-empty { color: var(--muted); }
 .reconciliation-guide__steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--stack-gap-sm); margin: 0; padding: 0; list-style: none; counter-reset: guide; }
 .reconciliation-guide__steps li { position: relative; display: grid; gap: var(--space-1); padding: var(--space-3) var(--space-3) var(--space-3) calc(var(--space-3) * 2 + 22px); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-soft); counter-increment: guide; }
 .reconciliation-guide__steps li::before { content: counter(guide); position: absolute; top: var(--space-3); left: var(--space-3); display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-pill); background: var(--ink); color: var(--surface); font-size: var(--text-2xs); font-weight: 900; }
@@ -28,7 +43,7 @@
 .reconciliation-channel--platform::before, .reconciliation-channel--installment::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: var(--space-1); border-radius: var(--radius-pill); vertical-align: middle; background: var(--blue); }
 .reconciliation-channel--platform::before { background: var(--amber); }
 @media (prefers-reduced-motion: reduce) {
-  .reconciliation-pick span { transition: none; }
+  .reconciliation-pick span, .reconciliation-expected-adjustment summary { transition: none; }
 }
 @media (max-width: 900px) {
   .reconciliation-guide__steps { grid-template-columns: 1fr; }
@@ -39,4 +54,23 @@
     margin-bottom: var(--space-3); padding: 0 2px var(--space-3); border-bottom: 1px solid var(--line);
   }
   .reconciliation-shell .table-scroll { overflow: visible; }
+  /* 手機合計收成一張卡、一格一行（T-403 C-12）：左邊名稱，右邊金額與張數，不佔大半個螢幕。 */
+  .reconciliation-totals {
+    grid-template-columns: minmax(0, 1fr); gap: 0; margin: 0 0 var(--space-3); padding: 0;
+    border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface);
+  }
+  .reconciliation-totals__item {
+    grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-3);
+    padding: var(--space-3) var(--inset-pad); border: 0; border-radius: 0; background: transparent;
+  }
+  .reconciliation-totals__item + .reconciliation-totals__item { border-top: 1px solid var(--line); }
+  .reconciliation-totals dd { justify-items: end; text-align: right; }
+  .reconciliation-totals dd strong { font-size: var(--text-md); }
+}
+/* 分期列入帳按鈕下多一行「本單特殊撥款」：上方補同高的空白，讓按鈕和同列的金額框對齊（T-403 C-12）。 */
+@media (min-width: 600.02px) {
+  .reconciliation-table .reconciliation-expected-adjustment summary { min-height: 28px; }
+  .reconciliation-table .inventory-row-action:has(> .reconciliation-expected-adjustment:not([open]))::before {
+    content: ""; display: block; height: calc(28px + var(--space-2));
+  }
 }

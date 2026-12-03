@@ -59,7 +59,31 @@
     if (!event.target.checked) clearMissing(rowOf(event.target)?.querySelector("[data-actual-input]"));
     refreshBatch();
   });
+  // 單列沒填實際金額就按入帳：瀏覽器擋下時寫明是哪一張、哪一欄（T-403 B-06）。
+  shell.addEventListener("invalid", event => {
+    const input = event.target;
+    if (!input.matches("[data-actual-input]") || !input.validity.valueMissing) return;
+    const number = rowOf(input)?.querySelector("[data-batch-pick]")?.dataset.orderNumber;
+    input.setAttribute("aria-invalid", "true");
+    input.setCustomValidity(`請先填${number ? ` ${number} ` : "這張單"}的實際金額，再按入帳。`);
+  }, true);
   shell.querySelectorAll("[data-reconciliation-row]").forEach(preview);
+
+  // 入帳失敗帶回的那一列（T-403 B-06）：停在頁首與錯誤提示框下方，不被蓋住；游標放進金額框。
+  const errorRow = shell.querySelector("tr.is-error");
+  if (errorRow) {
+    const land = () => {
+      const header = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--app-header-height")) || 72;
+      const toast = document.querySelector(".messages");
+      const cover = Math.max(header, toast ? toast.getBoundingClientRect().bottom : 0);
+      const top = errorRow.getBoundingClientRect().top + window.scrollY - cover - 16;
+      window.scrollTo({ top: Math.max(top, 0), behavior: "instant" });
+      errorRow.querySelector("[data-error-focus]")?.focus({ preventScroll: true });
+    };
+    land();
+    // 瀏覽器處理網址的 #列 錨點與版面載入完成後再定位一次。
+    window.addEventListener("load", () => requestAnimationFrame(land), { once: true });
+  }
 
   if (!batch) return;
   batch.querySelector("[data-batch-clear]").addEventListener("click", () => {

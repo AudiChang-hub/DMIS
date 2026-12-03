@@ -19,7 +19,7 @@
   <div class="section-body">
     <ol class="reconciliation-guide__steps">
       <li><strong>分期公司撥款</strong><span>預計金額＝分期金額 × 撥款比例。依對方撥款填實際金額，按「入帳」。分期公司一次撥好幾張時，也可以勾選各單、逐張自己填實際金額後一起入帳，系統不會自動帶入預計金額。</span></li>
-      <li><strong>平台撥款</strong><span>不比預計，只記實際撥款。平台一次撥好幾張時，勾選各單、各填金額，合計對上平台對帳單後按「一起入帳」。</span></li>
+      <li><strong>平台撥款</strong><span>預計欄只顯示收支預估供參考，不算差額，只記實際撥款。平台一次撥好幾張時，勾選各單、各填金額，合計對上平台對帳單後按「一起入帳」。</span></li>
       <li><strong>入帳之後</strong><span>確認日期自動記為當天；訂單收支的「預估車價收入」改為「實際車價收入」並鎖定。登記錯了按「取消入帳」改正。</span></li>
     </ol>
     <p class="reconciliation-guide__note">差額＝實際－預計，按下入帳後才計算，只標示給人判斷，不會自動記成手續費。現金、刷卡、匯款、客人另付的牌險（車行單也一樣，只對分期公司撥款），以及 Excel 匯入的舊單都不在這裡對帳。</p>
@@ -31,18 +31,32 @@
   <div><label for="reconcile-status">入帳狀態</label><select id="reconcile-status" name="status"><option value="">全部</option><option value="pending"{% if selected.status == 'pending' %} selected{% endif %}>待入帳</option><option value="confirmed"{% if selected.status == 'confirmed' %} selected{% endif %}>已入帳</option></select></div>
   <div><label for="reconcile-from">訂單日期起</label><input id="reconcile-from" type="date" name="date_from" value="{{ selected.date_from }}"></div>
   <div><label for="reconcile-to">訂單日期迄</label><input id="reconcile-to" type="date" name="date_to" value="{{ selected.date_to }}"></div>
+  <div><label for="reconcile-sort">排列</label><select id="reconcile-sort" name="sort"><option value="">待入帳優先・訂單日期新到舊</option><option value="waiting"{% if selected.sort == 'waiting' %} selected{% endif %}>交車後等最久的優先</option></select></div>
   {% if order_count is not None %}<input type="hidden" name="by_order" value="1">{% endif %}
   <div class="inventory-filter-actions"><a class="button ghost" href="{% url 'reconciliation_list' %}">清除</a><button class="button primary" type="submit">套用</button></div>
 </form>
 <section class="section-block operations-table-shell reconciliation-shell" data-reconciliation>
   {% if order_count is not None %}<div class="section-title"><div><p class="eyebrow">依訂單計算</p><h2>{{ order_count }} 張</h2></div><span>共 {{ page_obj.paginator.count }} 筆撥款，同一張訂單的撥款排在一起</span></div>
-  {% else %}<div class="section-title"><div><p class="eyebrow">待核對與歷史結果</p><h2>{{ page_obj.paginator.count }} 筆</h2></div><span>待入帳優先排列</span></div>{% endif %}
+  {% else %}<div class="section-title"><div><p class="eyebrow">待核對與歷史結果</p><h2>{{ page_obj.paginator.count }} 筆</h2></div><span>{% if selected.sort == 'waiting' %}交車後等最久的優先{% else %}待入帳優先排列{% endif %}</span></div>{% endif %}
+  {# 頂端合計（T-403 C-12）：待入帳兩列和營運總表「撥款待入帳」同一個函式，套用篩選時只算符合的資料。 #}
+  <dl class="reconciliation-totals" aria-label="符合條件的合計">
+    {% for channel in totals.channels %}
+    <div class="reconciliation-totals__item reconciliation-totals__item--{{ channel.key }}">
+      <dt>{{ channel.label }}</dt>
+      <dd>{% if channel.pending %}<strong>{% if channel.estimated %}約 {% endif %}${{ channel.expected|number_with_commas }}</strong>{% else %}<strong class="is-empty">—</strong>{% endif %}<span>{{ channel.pending }} 張{% if channel.estimated %}・收支預估，不算差額{% else %}・預計金額合計{% endif %}</span></dd>
+    </div>
+    {% endfor %}
+    <div class="reconciliation-totals__item">
+      <dt>已入帳</dt>
+      <dd><strong>${{ totals.confirmed_amount|number_with_commas }}</strong><span>{{ totals.confirmed_count }} 筆實際金額合計</span></dd>
+    </div>
+  </dl>
   <div class="table-scroll">
     <table class="inventory-table reconciliation-table">
-      <thead><tr><th>訂單／車主</th><th>對帳對象</th><th>預計金額</th><th>實際金額</th><th>差額</th><th>確認日期</th><th><span class="visually-hidden">操作</span></th></tr></thead>
+      <thead><tr><th>訂單／車主</th><th>對帳對象</th><th>交車後已等</th><th>預計金額</th><th>實際金額</th><th>差額</th><th>確認日期</th><th><span class="visually-hidden">操作</span></th></tr></thead>
       <tbody>
       {% for record in records %}
-        <tr class="reconciliation-row{% if record.confirmed %} is-posted{% endif %}" data-reconciliation-row="{{ record.pk }}">
+        <tr id="reconciliation-row-{{ record.pk }}" class="reconciliation-row{% if record.confirmed %} is-posted{% endif %}{% if error_pk == record.pk %} is-error{% endif %}" data-reconciliation-row="{{ record.pk }}">
           <td data-label="訂單／車主">
             <div class="reconciliation-order">
               {% if not record.confirmed %}<label class="reconciliation-pick"><input type="checkbox" form="reconciliation-batch" name="records" value="{{ record.pk }}" data-batch-pick data-batch-channel="{{ record.reconciliation_channel }}" data-order-number="{{ record.order.number }}" aria-label="勾選 {{ record.order.number }} 一起入帳"><span aria-hidden="true"></span></label>{% endif %}
@@ -50,10 +64,17 @@
             </div>
           </td>
           <td data-label="對帳對象"><strong>{{ record.reconciliation_party }}</strong><span class="reconciliation-channel reconciliation-channel--{{ record.reconciliation_channel }}">{{ record.reconciliation_channel_label }}</span></td>
+          <td data-label="交車後已等" class="number-cell reconciliation-waiting">
+            <span class="mobile-field-label">交車後已等</span>
+            {% if record.confirmed %}<span class="reconciliation-muted">—</span>
+            {% elif record.reconciliation_waiting_days is None %}<span class="reconciliation-muted">未交車</span>
+            {% else %}<strong{% if record.reconciliation_waiting_days > 30 %} class="reconciliation-waiting--long"{% endif %}>{{ record.reconciliation_waiting_days }} 天</strong>{% endif %}
+          </td>
           <td data-label="預計金額" class="number-cell reconciliation-expected">
             <span class="mobile-field-label">預計金額</span>
             {% if record.reconciliation_platform %}
-            <span class="reconciliation-muted">平台撥款不比預計</span>
+            {# 平台待入帳列只顯示收支預估供參考、不算差額（T-403 C-01）；已入帳的列不顯示預估。 #}
+            {% if not record.confirmed %}{% if record.reconciliation_estimate %}<span class="reconciliation-estimate">預估 ${{ record.reconciliation_estimate|number_with_commas }}</span><small class="reconciliation-hint">收支預估，不算差額</small>{% else %}<span class="reconciliation-muted">預估未填</span>{% endif %}{% else %}<span class="reconciliation-muted">—</span>{% endif %}
             <input type="hidden" form="reconciliation-{{ record.pk }}" name="expected_amount" value="0">
             {% elif record.reconciliation_receipt_only %}
             <small>依訂單應收設定<br>本列僅記錄實收</small>
@@ -61,12 +82,6 @@
             {% else %}
             <strong>${{ record.expected_amount|number_with_commas }}</strong>
             {% if record.expected_amount_overridden %}<small class="manual-value-badge">人工調整</small>{% endif %}
-            {% if not record.confirmed %}
-            <details class="reconciliation-expected-adjustment"{% if record.expected_amount_overridden %} open{% endif %}>
-              <summary>{% if record.expected_amount_overridden %}修改特殊金額{% else %}本單特殊撥款{% endif %}</summary>
-              <label>調整後預計金額<input class="form-control reconciliation-money" form="reconciliation-{{ record.pk }}" type="number" min="0" step="1" name="expected_amount" value="{{ record.expected_amount|floatformat:0 }}" data-expected-input></label>
-            </details>
-            {% endif %}
             {% endif %}
           </td>
           {% if record.confirmed %}
@@ -80,15 +95,22 @@
             {% endif %}
           </td>
           {% else %}
-          <td data-label="實際金額"><input class="form-control reconciliation-money" form="reconciliation-{{ record.pk }}" type="number" min="0" step="1" name="received_amount" value="{% if record.reconciliation_prefill %}{{ record.reconciliation_prefill|floatformat:0 }}{% endif %}" placeholder="0" aria-label="{{ record.order.number }} 實際金額" data-actual-input{% if not record.reconciliation_receipt_only %} data-expected="{{ record.expected_amount|floatformat:0 }}"{% endif %}>{% if record.reconciliation_platform and record.reconciliation_prefill and not record.received_amount %}<small class="reconciliation-hint">已帶入收支的預估撥款</small>{% endif %}</td>
+          <td data-label="實際金額"><input class="form-control reconciliation-money" form="reconciliation-{{ record.pk }}" type="number" min="0" step="1" name="received_amount" value="{% if record.reconciliation_prefill %}{{ record.reconciliation_prefill|floatformat:0 }}{% endif %}" placeholder="實際金額" aria-label="{{ record.order.number }} 實際金額"{% if error_pk == record.pk %} aria-invalid="true" data-error-focus{% endif %} required data-actual-input{% if not record.reconciliation_receipt_only %} data-expected="{{ record.expected_amount|floatformat:0 }}"{% endif %}>{% if record.reconciliation_platform and record.reconciliation_prefill and not record.received_amount %}<small class="reconciliation-hint">已帶入收支的預估撥款</small>{% endif %}</td>
           <td data-label="差額" class="number-cell reconciliation-difference"><span class="mobile-field-label">差額</span>{% if record.reconciliation_receipt_only %}<span class="reconciliation-muted">—</span>{% else %}<span class="reconciliation-pending">待入帳</span><small class="reconciliation-preview" data-difference-preview hidden></small>{% endif %}</td>
           <td data-label="確認日期"><span class="reconciliation-muted reconciliation-auto-date" title="按下入帳當天自動記錄">按入帳自動記</span></td>
           <td class="inventory-row-action">
             <form id="reconciliation-{{ record.pk }}" method="post" action="{% url 'reconciliation_update' record.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><input type="hidden" name="note" value="{{ record.note }}">{% if duplicate_pk == record.pk %}<label class="compact-check reconciliation-duplicate"><input type="checkbox" name="duplicate_confirmed"><span>確認非重複收款</span></label>{% endif %}<button class="button primary small" type="submit">入帳</button></form>
+            {% if not record.reconciliation_receipt_only %}
+            {# 本單特殊撥款收進操作欄（T-403 C-12）：只有真的要改預計的單才展開，平常不佔金額欄。 #}
+            <details class="reconciliation-expected-adjustment"{% if record.expected_amount_overridden %} open{% endif %}>
+              <summary>{% if record.expected_amount_overridden %}修改特殊金額{% else %}本單特殊撥款{% endif %}</summary>
+              <label>調整後預計金額<input class="form-control reconciliation-money" form="reconciliation-{{ record.pk }}" type="number" min="0" step="1" name="expected_amount" value="{{ record.expected_amount|floatformat:0 }}" data-expected-input></label>
+            </details>
+            {% endif %}
           </td>
           {% endif %}
         </tr>
-      {% empty %}<tr><td colspan="7"><div class="empty-state"><strong>目前沒有符合條件的對帳資料</strong><p>只有系統建立的分期單（含車行來源）與網路平台單需要對帳。</p></div></td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="8"><div class="empty-state"><strong>目前沒有符合條件的對帳資料</strong><p>只有系統建立的分期單（含車行來源）與網路平台單需要對帳。</p></div></td></tr>{% endfor %}
       </tbody>
     </table>
   </div>

@@ -81,8 +81,16 @@ def dealer_payouts(page, base, out, assets, facts):
 def operations(page, base, out, assets, facts):
     out = folder(out, "operations")
     page.set_viewport_size({"width": 1440, "height": 1000})
-    page.goto(f"{base}/operations/", wait_until="networkidle")
-    page.wait_for_timeout(800)
+    # 示範訂單的領牌日寫死在 2026/6–11 月：拍照當月沒有領牌時（例如 12 月拍）改拍「上月」，
+    # 免得頁首與卡片都是「0 台、少 100%」；兩個期間都沒有就停下，示範資料的日期要跟著調。
+    for period in ("month", "last_month"):
+        page.goto(f"{base}/operations/?period={period}", wait_until="networkidle")
+        page.wait_for_timeout(800)
+        lead = page.evaluate("()=>{const p=[...document.querySelectorAll('main p')].find(x=>x.innerText.includes('件需要處理')); return p?p.innerText.replace(/\\s+/g,' '):''}")
+        if lead and " 0 台" not in lead:
+            break
+    else:
+        raise RuntimeError("營運總表本月與上月都是 0 台：示範訂單的領牌日不在這兩個月，seed_help_demo 的日期要調整：" + lead[:120])
     periods = mark(page, "a:has-text('上月'), button:has-text('上月')", "periods", "nav, div[class]")
     headline = mark(page, "text=件需要處理", "headline", "p")
     tiles = leaf_text(page, "領牌台數", "tile-first")
@@ -101,7 +109,9 @@ def operations(page, base, out, assets, facts):
     page.evaluate(CLEAR)
     attention = section(page, "需要處理", "attention")
     region(page, out / "03-attention.jpg", attention, [{"sel": attention, "n": 4, "pad": -4}], pad=20)
-    return {"headline": page.evaluate(TEXT, headline)}
+    if "補助未申請" not in page.evaluate(TEXT, attention):
+        raise RuntimeError("「需要處理」沒有「補助未申請」：seed_help_demo 的未申請補助項目不見了")
+    return {"period": period, "headline": page.evaluate(TEXT, headline)}
 
 
 # ── 找一張訂單 ────────────────────────────────────────────────────
@@ -116,13 +126,22 @@ def find_order(page, base, out, assets, facts):
     tabs = common_parent(page, "[data-help-shot=tab-first]", "[data-help-shot=tab-last]", "tabs")
     shot(page, out / "01-search.jpg", [{"sel": search, "n": 1, "pad": 4}, {"sel": tabs, "n": 2}], margin=24, max_height=820)
     counts = page.evaluate(TEXT, tabs)[:160]
+    # T-402 B-09：列上符合的字標底色（<mark>），旁邊寫「符合：欄位」。
+    # 電腦版表格裡同一格也有手機版的精簡列（隱藏），要找畫面上看得到的「符合：…」那一格。
+    hit = page.evaluate("""()=>{const n=[...document.querySelectorAll('main tbody .search-hit-note')].find(x=>x.offsetParent&&x.getClientRects().length);
+        if(!n) return ''; const cell=n.closest('td, th'); if(!cell.querySelector('mark')) return '';
+        cell.closest('tr').setAttribute('data-help-shot','match-row'); cell.setAttribute('data-help-shot','match-cell');
+        return cell.innerText.replace(/\\s+/g,' ')}""")
+    if "符合" not in hit:
+        raise RuntimeError("搜尋結果列上沒有標底色與「符合：…」：" + hit[:120])
+    shot(page, out / "03-match.jpg", [{"sel": "[data-help-shot=match-cell]", "n": 3, "pad": 4}], margin=24, max_height=420)
     sort_link = page.locator("thead a:has-text('領牌日'), thead button:has-text('領牌日')").first
     sort_link.click()
     page.wait_for_load_state("networkidle")
     page.wait_for_timeout(600)
     bar = mark(page, "a:has-text('領牌日期：')", "sort-bar", "li, div[class]")
     head = mark(page, "thead", "table-head")
-    shot(page, out / "02-sort.jpg", [{"sel": bar, "n": 3}, {"sel": head, "n": 4, "pad": 2}], margin=24, max_height=700)
+    shot(page, out / "02-sort.jpg", [{"sel": bar, "n": 4}, {"sel": head, "n": 5, "pad": 2}], margin=24, max_height=700)
     return {"tabs": counts}
 
 

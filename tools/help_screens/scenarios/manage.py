@@ -277,10 +277,15 @@ def sales_sources(page, base, out, assets, facts):
     page.evaluate("document.querySelectorAll('.dealer-brand-details').forEach(d=>d.open=true)")
     shot(page, out / "02-edit.jpg", [{"sel": "#brand-policies .dealer-cooperation-profile-grid", "n": 4},
                                      {"sel": ".dealer-brand-details > summary", "n": 5}], margin=30, max_height=1050)
-    page.goto(f"{base}/data/staff/", wait_until="networkidle")
+    # T-402 C-03：「每月業績與傭金」在人員清單上方；示範業務的單在 2026 年 11 月領牌（seed_help_demo --manage），直接選那個月。
+    page.goto(f"{base}/data/staff/?month=2026-11", wait_until="networkidle")
     expect(page, "示範業務")
-    shot(page, out / "03-staff.jpg", [{"sel": ".staff-source-table", "n": 6}], margin=30, max_height=600)
-    return {}
+    perf = expect(page, "每月業績與傭金", ".staff-performance")
+    if "看 2 張訂單" not in perf or "$1,000" not in perf:
+        raise RuntimeError("2026 年 11 月示範業務不是 2 台、傭金 $1,000，說明範例要重算：" + perf[:200])
+    shot(page, out / "03-staff.jpg", [{"sel": ".staff-performance", "n": 7}, {"sel": ".staff-source-table", "n": 6}],
+         margin=30, max_height=1000)
+    return {"performance": perf[:160]}
 
 
 # ── 車行傭金、獎勵活動與台數獎金設定 ─────────────────────────────

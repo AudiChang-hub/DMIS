@@ -180,6 +180,7 @@ class Command(BaseCommand):
                         status="completed" if registered < date(2026, 11, 1) else "delivery_pending")
                 made += 1
         self.volume_bonus()
+        self.pending_subsidy()
         # 〈取消、退款與沒收〉用：還沒領牌、已收現金訂金 3,000 的單（不領牌，不影響報表數字）。
         cancel = self.order_data(31, models[0], models[0].colors.order_by("pk").first(), "store", "", "cash", 72000)
         cancel.update(deposit_amount="3000", deposit_date="2026-11-10", deposit_method="cash", owner_name="示範客戶31")
@@ -201,8 +202,9 @@ class Command(BaseCommand):
             user.set_password(password)  # 只存在暫存資料庫；和示範 admin 同一組隨機密碼
             user.save()
             users[username] = user
-        SalesSource.objects.get_or_create(source_type="store", name="示範業務", defaults=dict(
+        staff, _ = SalesSource.objects.get_or_create(source_type="store", name="示範業務", defaults=dict(
             staff_stores=["yusheng"], staff_commission=D(500)))
+        self.staff_orders(staff)
         for name in ("示範車行甲", "示範車行乙", "示範車行丙"):
             dealer = SalesSource.objects.get(source_type="dealer", name=name)
             if not dealer.address:
@@ -231,6 +233,23 @@ class Command(BaseCommand):
             OfficialCatalogModel.objects.create(
                 brand="sym", source_key="demo-jet-sr", source_url="https://example.com/demo-jet-sr", name="示範 Jet SR",
                 data=data, content_hash="demo", last_seen_at=timezone.now(), last_check=check)
+
+    def pending_subsidy(self):
+        """〈看營運總表〉「補助未申請」用（T-402 B-01）：11/2 領牌、還沒結案的本店單有一項還沒申請的補助。"""
+        from sales.models import SubsidyItem
+        order = SalesOrder.objects.get(owner_name="示範客戶21")
+        program = SubsidyProgram.objects.get(name="示範新購補助")
+        SubsidyItem.objects.get_or_create(order=order, program=program, defaults=dict(
+            category=program.category, item_name=program.name, expected_amount=D(2000),
+            status=SubsidyItem.Status.NOT_SUBMITTED))
+
+    def staff_orders(self, staff):
+        """〈車行、網路平台與本店人員〉「每月業績與傭金」用（T-402 C-03）：11 月兩張本店單由示範業務承辦，
+        傭金照正式規則帶入人員設定的每筆 $500 並鎖定（和確認領牌時相同）。"""
+        from sales.services.dealer_commission import apply_order_dealer_commission
+        for owner_name in ("示範客戶21", "示範客戶22"):
+            SalesOrder.objects.filter(owner_name=owner_name, source_type="store").update(source=staff)
+            apply_order_dealer_commission(SalesOrder.objects.get(owner_name=owner_name), lock=True)
 
     def register_through_flow(self, owner_name, registered, i):
         """配車＋確認領牌，和畫面上按「確認配車並鎖定」「確認完成並鎖定」相同：傭金固定、會算台數獎金。"""

@@ -70,7 +70,7 @@
   shell.querySelectorAll("[data-reconciliation-row]").forEach(preview);
 
   // 入帳失敗帶回的那一列（T-403 B-06）：停在頁首與錯誤提示框下方，不被蓋住；游標放進金額框。
-  const errorRow = shell.querySelector("tr.is-error");
+  const errorRow = shell.querySelectorAll("tr.is-error")[0];
   if (errorRow) {
     const land = () => {
       const header = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--app-header-height")) || 72;

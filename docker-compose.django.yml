@@ -129,7 +129,7 @@ services:
     restart: unless-stopped
 
   db:
-    image: postgres:16
+    image: postgres:19
     env_file:
       - path: .env.django
         required: false
@@ -144,7 +144,7 @@ services:
     restart: unless-stopped
 
   redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
     command: redis-server --save 60 1 --loglevel warning
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]

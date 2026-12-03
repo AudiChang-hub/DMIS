@@ -97,6 +97,10 @@ curl --fail --silent --show-error https://dmis.example.com/health/
 看容器是否 `Up`，還要確認本機與正式網域健康檢查、背景 workers，以及實際登入後的
 關鍵頁面。
 
+外部上線監測：UptimeRobot 免費版每 5 分鐘查正式網域的 `/health/`（HTTPS 關鍵字監測，關鍵字 `"ok": true`），
+連續失敗時寄 Email 給使用者。帳號由使用者自己註冊與管理，不需改程式或主機設定；主機或網路整個斷線時
+主機上的監測會一起掛掉，所以用外部服務（T-398）。停用時在 UptimeRobot 刪除該監測即可。
+
 ### 安全部署腳本（藍綠部署，零停機）
 
 ```bash

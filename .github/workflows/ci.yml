@@ -198,11 +198,9 @@ jobs:
       - name: Verify frontend behavior checks
         run: node --test tests/frontend/*.test.cjs
 
-      - name: Run Django tests with SQLite
-        run: |
-          python -m unittest discover -s tests/ops
-          # migration 測試另由 django-migrations job 依變更範圍執行。
-          python manage.py test sales --noinput --parallel auto --exclude-tag migration
+      # Django 全套測試在 django-postgres job 用 PostgreSQL 跑（與正式站同款資料庫），這裡不再重跑 SQLite 全套。
+      - name: Run ops script tests
+        run: python -m unittest discover -s tests/ops
 
   django-postgres:
     name: Django PostgreSQL 檢查
@@ -261,51 +259,10 @@ jobs:
           DJANGO_DB_PASSWORD: ci-runtime-only
         run: python manage.py check --deploy
 
-      - name: Verify finance, orders, concurrency and locking with PostgreSQL
-        # 財務、佣金、台數歸屬、結算、併發與鎖定必須在 PostgreSQL 驗證；平行執行，每個 worker 各自一份測試 DB。
-        run: >-
-          python manage.py test --noinput --parallel auto --exclude-tag migration
-          sales.tests.test_home_favorites
-          sales.tests.test_order_intake sales.tests.test_reception_entry sales.tests.test_intake_deposit_discount
-          sales.tests.test_discount_internal_note_t257
-          sales.tests.test_accessory_credit_t305
-          sales.tests.test_t309_compulsory_gift
-          sales.tests.test_proxy_delivery_t320
-          sales.tests.test_plate_insurance_fee_expense_t332
-          sales.tests.test_catalog_accounts sales.tests.test_catalog_selection sales.tests.test_profit_privacy_ux
-          sales.tests.test_catalog_color_list sales.tests.test_catalog_management sales.tests.test_order_deletion
-          sales.tests.test_legacy_import.LegacyImportTests.test_deleted_import_is_not_recreated_by_stale_row_commit
-          sales.tests.test_order_workspace sales.tests.test_ppt_refinements sales.tests.test_print_company
-          sales.tests.test_customer_order_access sales.tests.test_assisted_orders sales.tests.test_permission_workspace
-          sales.tests.test_historical_delivery sales.tests.test_old_owner_markers sales.tests.test_import_order_review
-          sales.tests.test_installment_batch sales.tests.test_draft_cleanup sales.tests.test_audit_log_draft_deletion_migration
-          sales.tests.test_order_sorting sales.tests.test_command_center sales.tests.test_system_home
-          sales.tests.test_allocation_priority sales.tests.test_document_signing sales.tests.test_inventory_disposition
-          sales.tests.test_transfer_signoff sales.tests.test_inventory_restore sales.tests.test_order_return
-          sales.tests.test_inventory_location_t308
-          sales.tests.test_manufacturer_advance_t334
-          sales.tests.test_manufacturer_advance_t337
-          sales.tests.test_transaction_type_only
-          sales.tests.test_receipt_list sales.tests.test_financial_consistency sales.tests.test_order_commission_recipient
-          sales.tests.test_channel_finance sales.tests.test_volume_bonus_conditions sales.tests.test_volume_bonus_multiple_periods
-          sales.tests.test_bonus_model_filter sales.tests.test_bonus_rule_deletion sales.tests.test_reporting
-          sales.tests.test_report_classification sales.tests.test_historical_replacement sales.tests.test_historical_date_change
-          sales.tests.test_report_cache_t281
-          sales.tests.test_screen_access sales.tests.test_collaboration sales.tests.test_completed_order_corrections
-          sales.tests.test_order_installment_picker sales.tests.test_legacy_finance sales.tests.test_site_review
-          sales.tests.test_site_review_followup
-          sales.tests.test_cancelled_receivables
-          sales.tests.test_p6_compulsory_commission
-          sales.tests.test_p4_installment_plate_costs
-          sales.tests.test_t120_delivery_receivable
-          sales.tests.test_t120_dealer_credit_incentive
-          sales.tests.test_t125_deposit_row_dealer_receipt
-          sales.tests.test_t127_registration_date
-          sales.tests.test_autosave_guards_t130
-          sales.tests.test_incentive_campaigns sales.tests.test_registration_edit_t147
-          sales.tests.test_dealer_payouts_t150
-          sales.tests.test_order_dealer_payout_t315
-          sales.tests.test_volume_bonus_settle_t203 sales.tests.test_volume_bonus_auto_t148
+      - name: Run Django tests with PostgreSQL
+        # 全套在 PostgreSQL 跑：鎖定、交易、可空 FK 的 select_for_update 等差異 SQLite 測不出，
+        # 也不用再維護手寫清單。平行執行，每個 worker 各自一份測試 DB；migration 測試另由 django-migrations job 依變更範圍執行。
+        run: python manage.py test sales --noinput --parallel auto --exclude-tag migration
 
   django-migrations:
     name: Django migration 資料轉換測試

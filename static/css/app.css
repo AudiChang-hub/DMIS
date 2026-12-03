@@ -5495,6 +5495,10 @@ html[aria-busy="true"], html[aria-busy="true"] body { cursor: progress; }
 .reception-confirmation {max-width:720px;margin:var(--space-6) auto;padding:clamp(24px,4vw,48px);}
 .reception-confirmation dl {display:grid;grid-template-columns:100px minmax(0,1fr);gap:var(--stack-gap-sm);}
 .reception-confirmation dd {margin:0;overflow-wrap:anywhere;}
+/* T-399 A-06：成立頁多了總價與尾款，標籤欄放得下「尾款（牌險另計）」不換行；尾款加粗。 */
+.reception-confirmation dl.reception-confirmation__money {grid-template-columns:minmax(100px,max-content) minmax(0,1fr);column-gap:var(--space-5);}
+.reception-confirmation__amount {font-variant-numeric:tabular-nums;}
+.reception-confirmation .is-result {color:var(--action-text);font-weight:800;}
 .status-pill.status-deletion_pending { background: var(--amber-border-strong); color: var(--amber-ink); border: 2px solid var(--amber-strong); font-weight: 800; }
 
 /* ===== 選車流程 ===== */

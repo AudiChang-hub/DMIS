@@ -4,6 +4,15 @@
   <p class="muted">確認無誤後按「確認並建立訂單」。需要修改時按該段落的「修改」，改完再依序回到這一步。</p>
   <p class="info-banner wizard-sign-note">建立訂單後會直接出現簽署方式：可在平板或手機上讓客人線上簽「車輛訂購單」與「個資同意書」，或印出紙本簽名。訂購單需要訂單編號，所以在建立後才簽。</p>
   {% for block in wizard.summary %}
+  {% if block.amounts %}
+  {# T-399 A-06：最上面的「金額」，與訂購單收款資料同一組；牌險照系統算時寫「（牌險另計）」、不列試算金額。 #}
+  <div class="wizard-summary__block wizard-summary__amounts">
+    <div class="wizard-summary__head"><h3>{{ block.label }}</h3></div>
+    <dl>
+      {% for label, value, result in block.amounts %}<div{% if result %} class="is-result"{% endif %}><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+    </dl>
+  </div>
+  {% else %}
   <div class="wizard-summary__block">
     <div class="wizard-summary__head">
       <h3>{{ block.label }}</h3>
@@ -13,6 +22,7 @@
       {% for label, value in block.rows %}<div><dt>{{ label }}</dt><dd>{{ value|linebreaksbr }}</dd></div>{% empty %}<div><dt>內容</dt><dd>未填寫</dd></div>{% endfor %}
     </dl>
   </div>
+  {% endif %}
   {% endfor %}
 </section>
 {% endif %}

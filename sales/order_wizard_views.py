@@ -220,6 +220,43 @@ def _discount_rows(form, formset, fee_formset):
     ]
 
 
+def confirm_amounts(form, formset, fee_formset):
+    """T-399 A-06（使用者 2026-12-03 選 A）：確認頁最上面的「金額」，與訂購單「收款資料」同一組項目與順序。
+
+    總價＝折扣前總價（intake_pre_discount_total）扣下單優惠；牌險照系統算時不顯示試算金額，總價與尾款都扣掉它並註明
+    「（牌險另計）」（10-20 決定，同 contract_payment_amounts）。分期單再列車價分期金額與分期外應收。
+    車行單的應收要扣傭金、建單前還算不出來（B-11 決定建單畫面不顯示傭金），先不列，待使用者決定。算不出來時回傳 None。
+    """
+    from sales.services.compulsory_gift import intake_plate_fee
+    from sales.services.order_discount import discount_error, intake_discount_preview, intake_pre_discount_total
+
+    instance = form.instance
+    if instance.source_type == SalesOrder.SourceType.DEALER:
+        return None
+    before = intake_pre_discount_total(form, formset, fee_formset)
+    if before is None:
+        return None
+    total = before
+    preview = intake_discount_preview(form, formset, fee_formset)
+    if preview is not None and not discount_error(preview["amount"], preview["before"]):
+        total = preview["after"]
+    zero = Decimal("0")
+    hidden_plate = intake_plate_fee(form, formset) if instance.plate_insurance_auto else zero
+    note = "（牌險另計）" if hidden_plate else ""
+    total -= hidden_plate
+    deposit = form.cleaned_data.get("deposit_amount") or zero
+    financed = instance.installment_split_amount if instance.payment_type == SalesOrder.PaymentType.INSTALLMENT else zero
+    receivable = total - financed
+    # 尾款與訂購單同一口徑：含牌險的應收扣訂金後停在 0，再扣掉不顯示的牌險。
+    balance = max(receivable + hidden_plate - deposit, zero) - hidden_plate
+    yuan = lambda value: f"{value:,.0f} 元"
+    rows = [(f"總價{note}", yuan(total), False)]
+    if financed:
+        rows += [("車價分期金額", yuan(financed), False), (f"分期外應收{note}", yuan(receivable), False)]
+    rows += [("已收訂金", yuan(deposit), False), (f"尾款{note}", yuan(balance), True)]
+    return rows
+
+
 def build_summary(form, formset, fee_formset, draft):
     accessories = []
     accessory_total = Decimal("0")
@@ -283,7 +320,9 @@ def build_summary(form, formset, fee_formset, draft):
     color = form.cleaned_data.get("color")
     if color:
         vehicle_rows.append((form.fields["color"].label, color.label))
+    amounts = confirm_amounts(form, formset, fee_formset)
     return [
+        *([{"step": "", "label": "金額", "amounts": amounts}] if amounts else []),
         {"step": "vehicle", "label": wizard.STEP_LABELS["vehicle"],
          "rows": vehicle_rows + _rows(form, ("transaction_type", "source_type", "source")) + payment_rows},
         {"step": "owner", "label": wizard.STEP_LABELS["owner"], "rows": owner_rows},

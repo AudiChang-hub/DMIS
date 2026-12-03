@@ -33,6 +33,9 @@ button.wizard-bar__link:hover { border-color: var(--line-strong); }
 .wizard-summary dl > div { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: var(--space-3); }
 .wizard-summary dt { color: var(--muted); }
 .wizard-summary dd { margin: 0; overflow-wrap: anywhere; }
+/* T-399 A-06：確認頁「金額」的尾款那行加粗、品牌色。 */
+.wizard-summary__amounts .is-result dt, .wizard-summary__amounts .is-result dd { color: var(--action-text); font-weight: 800; }
+.wizard-summary__amounts dd { font-variant-numeric: tabular-nums; }
 .wizard-nav { justify-content: flex-end; }
 
 /* 訂金頁的目前金額：車價＋牌險費＋配件＝三項合計，運算符號放在格與格之間，合計格以品牌色強調。
@@ -80,6 +83,14 @@ button.wizard-bar__link:hover { border-color: var(--line-strong); }
 .intake-totals__financed strong { font-family: var(--font-display); font-size: var(--text-lg); font-variant-numeric: tabular-nums; }
 .intake-totals__financed-note { color: var(--muted); font-size: var(--text-sm); }
 .intake-totals__note { margin: var(--space-3) 0 0; color: var(--muted); font-size: var(--text-sm); }
+/* T-399 A-06：合計－已收訂金＝尾款，逐行對齊右邊的金額；尾款那行加粗並以品牌色強調。 */
+.intake-totals__balance { display: grid; gap: var(--space-1); margin: var(--space-2) 0 0; padding: var(--space-3) var(--space-5); border: 1px solid var(--line-soft); border-radius: var(--radius-lg); }
+.intake-totals__balance[hidden] { display: none; }
+.intake-totals__balance > div { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); }
+.intake-totals__balance dt { color: var(--muted); font-size: var(--text-sm); font-weight: 600; }
+.intake-totals__balance dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 650; white-space: nowrap; }
+.intake-totals__balance-result { margin-top: var(--space-1); padding-top: var(--space-2); border-top: 1px solid var(--line-soft); }
+.intake-totals__balance-result dt, .intake-totals__balance-result dd { color: var(--action-text); font-size: var(--text-base); font-weight: 800; }
 @container intake-totals (max-width: 760px) {
   .intake-totals__grid { --totals-gap: var(--space-5); --totals-value: var(--text-lg); padding-inline: var(--space-4); }
 }

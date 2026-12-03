@@ -113,6 +113,14 @@ html.has-overview-open { overflow: hidden; }
 .order-overview__pairs { display: flex; flex-direction: column; gap: var(--space-4); }
 .order-overview__pairs > .order-overview__card { display: flex; flex-direction: column; }
 @container order-overview-grid (min-width: 640px) { .order-overview__glances { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* T-399 C-07：「收款」格在第一格；兩欄、四欄時占滿第一列，寬到放得下五格才排成一列。 */
+.order-overview__glance--payment { grid-column: 1 / -1; }
+.order-overview__glance-main.is-due { color: var(--amber); }
+.order-overview__glance-main.is-done { color: var(--green-ink); }
+@container order-overview-grid (min-width: 960px) {
+  .order-overview__glances.has-payment { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .order-overview__glances.has-payment .order-overview__glance--payment { grid-column: auto; }
+}
 @container order-overview-grid (min-width: 700px) {
   .order-overview__pairs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: var(--space-4); }
 }

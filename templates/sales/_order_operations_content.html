@@ -10,8 +10,10 @@
   {% if_access 'operations_report' %}<a class="button ghost" href="{% url 'operations_report' %}">營運總表</a>{% endif_access %}
 </section>
 {% endif %}
+{# T-399 A-17（使用者 2026-12-03 選 B）：①～⑦順序不動；淨利公式收進「淨利怎麼算」點開才看，右邊「＋ 新增收款」捷徑＝按收款區的 #add-payment。 #}
 <div class="finance-step__toolbar">
-  <p class="finance-step__formula">{% site_text 'order_operations.5581c6988866' %}</p>
+  <details class="finance-step__formula-toggle"><summary>淨利怎麼算</summary><p class="finance-step__formula">{% site_text 'order_operations.5581c6988866' %}</p></details>
+  {% if not payments_read_only %}{% if not order_workspace or workspace_finance_editable %}<button type="button" class="button primary small finance-step__add-payment" data-add-payment-shortcut aria-controls="payment-records">＋ 新增收款</button>{% endif %}{% endif %}
 </div>
 {# 收入與支出由上而下 ①～⑦（使用者 2026-11-09 p7）：①成交與車行結算 ②內部折扣（獨立一列，有牌險差異時在下一列，使用者 2026-11-12 p4） ③收款 ④尾款 ⑤收支總覽 ⑥領牌試算 ⑦收入／支出。 #}
 {% include "sales/_workspace_finance_settlement.html" %}
@@ -45,7 +47,8 @@
       </div>
     </form>
     {% endwith %}
-    <details class="finance-strip__disclosure" open>
+    {# T-399 A-17：「調整折扣」預設收合（送出有錯時展開）；優惠備註照舊顯示。 #}
+    <details class="finance-strip__disclosure"{% if discount_request_form.errors %} open{% endif %}>
       <summary>調整折扣</summary>
       <p class="muted">可自行輸入折數或總價減少金額；套用後取代原優惠，不重複累加。分期公司撥款、佣金與成本不變；訂金與舊車折抵於折扣後另扣。</p>
       <form class="form-grid compact-grid" data-workspace-save="discount" data-autosave-off data-discount-total="{{ order.pre_discount_total|stringformat:'f' }}" method="post" action="{% url 'order_discount_request' order.pk %}">{% csrf_token %}<input type="hidden" name="_order_revision" value="{{ order.revision }}">

@@ -147,7 +147,7 @@ class ProfitPrivacyTests(TestCase):
         self.client.force_login(self.root)
         response = self.client.get(reverse("order_list"))
         columns = [item["key"] for item in response.context["sort_columns"] if item["key"] != "number"]
-        self.assertEqual(columns, ["established_on", "registration_date", "plate", "owner_name", "machine", "color", "source", "status", "note", "profit"])
+        self.assertEqual(columns, ["established_on", "registration_date", "plate", "owner_name", "machine", "color", "source", "status", "stage_age", "note", "profit"])
         self.assertContains(response, self.order.note)
         self.assertContains(response, "compact-text-narrow")
         mobile_cards = response.content.decode().split('class="order-list order-sort-cards"', 1)[1]

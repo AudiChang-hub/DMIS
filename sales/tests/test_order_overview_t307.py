@@ -64,7 +64,7 @@ class OrderOverviewRedesignTests(TestCase):
         order = self.order(registration_date=date(2026, 11, 28))
         page = self.fragment(order)
         glances = page.split('data-overview-glances', 1)[1].split('class="order-overview__pairs"', 1)[0]
-        self.assertEqual(re.findall(r'href="#overview-(\w+)" data-overview-glance', glances), ["owner", "vehicle", "registration", "trade_in"])
+        self.assertEqual(re.findall(r'href="#overview-(\w+)" data-overview-glance', glances), ["payments", "owner", "vehicle", "registration", "trade_in"])
         self.assertIn('class="is-plan"', glances)
         self.assertLess(page.index("data-overview-glances"), page.index('class="order-overview__pairs"'))
         # 摘要只顯示：「複製全部」與改版前一樣，沒有摘要字樣。

@@ -355,6 +355,12 @@
       root.querySelectorAll('[data-receipt-value]').forEach(node => {
         node.textContent = Number(payload.receipt_summary[node.dataset.receiptValue]).toLocaleString('zh-TW');
       });
+      // T-399 A-05：頁首收款格「尚欠／已收清」跟著換。
+      const settled = Number(payload.receipt_summary.customer_due) <= 0;
+      root.querySelectorAll('[data-hero-receipt]').forEach(node => {
+        node.querySelector('[data-hero-due]').hidden = settled;
+        node.querySelector('[data-hero-settled]').hidden = !settled;
+      });
     }
     if (Array.isArray(payload.locked_payments)) lockPayments(payload.locked_payments);
     // 收款狀態（還差什麼才算收清）跟著收款列即時更新（使用者 2026-11-03 p3）。

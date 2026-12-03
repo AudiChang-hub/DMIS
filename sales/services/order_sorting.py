@@ -8,12 +8,15 @@ from sales.models import OrderOperationsProfile, SalesOrder
 COLUMNS = (
     ('established_on', '訂單成立日期'), ('registration_date', '領牌日期'), ('plate', '車號'),
     ('owner_name', '姓名'), ('number', '訂單編號'), ('machine', '機種'), ('color', '顏色'),
-    ('source', '車行／平台'), ('status', '狀態'), ('note', '備註'), ('profit', '淨利'),
+    ('source', '車行／平台'), ('status', '狀態'), ('stage_age', '停留天數'), ('note', '備註'), ('profit', '淨利'),
 )
 FIELDS = dict(owner_name='owner_name', number='number', machine='_sort_machine',
               color='color__name', registration_date='registration_date',
               established_on='established_on', plate='final_plate_number',
-              profit='_sort_profit', source='_sort_source', status='_sort_status', note='note')
+              profit='_sort_profit', source='_sort_source', status='_sort_status', note='note',
+              stage_age='_sort_stage_start')
+# T-399 C-11：停留天數＝今天－起算日，天數由少到多就是起算日由新到舊，所以排序方向和起算日相反。
+REVERSED_KEYS = ('stage_age',)
 
 
 # 沒指定排序時的預設（T-204，使用者 2026-11-17）：先依領牌日期新→舊
@@ -68,12 +71,18 @@ def sort_orders(orders, tokens):
         annotations['_sort_profit'] = Case(
             When(status__in=['cancelled', 'cancel_refund_pending', 'exception_closed'], then=Value(None)),
             When(operations__isnull=False, then=profit), output_field=money)
+    if 'stage_age' in keys:
+        from sales.services.order_list_stage import stage_start_expression
+        annotations['_sort_stage_start'] = stage_start_expression()
     orders = orders.annotate(**annotations)
     ordering = []
     for token in tokens:
         key = token.lstrip('-')
         field = F(FIELDS[key])
-        if token.startswith('-'):
+        if key in REVERSED_KEYS:
+            # 沒有停留天數（不在待配車、待領牌、待交付）的單兩個方向都排最後。
+            ordering.append(field.asc(nulls_last=True) if token.startswith('-') else field.desc(nulls_last=True))
+        elif token.startswith('-'):
             # 未領牌視為日期遞減的最前端；不改變其他欄位的空值規則。
             ordering.append(field.desc(nulls_first=True) if key == 'registration_date' else field.desc(nulls_last=True))
         else:
@@ -96,7 +105,8 @@ def sort_context(params, tokens, *, profit_unlocked=True):
         next_token = key if descending else '-' + key if rank else key
         next_tokens = [next_token if token.lstrip('-') == key else token for token in tokens] if rank else [*tokens, key]
         query['sort'] = ','.join(next_tokens)
-        directions = ('舊→新', '新→舊') if key in ('registration_date', 'established_on') else ('小→大', '大→小') if key == 'profit' else ('正序', '反序')
+        directions = (('舊→新', '新→舊') if key in ('registration_date', 'established_on') else ('小→大', '大→小') if key == 'profit'
+                      else ('少→多', '多→少') if key == 'stage_age' else ('正序', '反序'))
         position = (rank or 1) - 1
         before, after = list(tokens), list(tokens)
         if rank and position > 0:
@@ -113,4 +123,6 @@ def sort_context(params, tokens, *, profit_unlocked=True):
             'sort_number_column':next(column for column in columns if column['key'] == 'number'),
             # T-265：電腦版表格沒有獨立的顏色欄，顏色排序掛在機種表頭下方，同訂單編號排序的做法。
             'sort_color_column':next(column for column in columns if column['key'] == 'color'),
+            # T-399 C-11：停留天數不獨立成欄，排序掛在狀態表頭下方。
+            'sort_stage_column':next(column for column in columns if column['key'] == 'stage_age'),
             'sort_active':sorted((column for column in columns if column['rank']), key=lambda column:column['rank'])}

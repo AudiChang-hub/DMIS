@@ -16,7 +16,13 @@
 
   {# T-307：重點摘要四格（點一格跳到該卡片）＋卡片一列兩張、左右對齊、同列等高；窄版單欄，順序不變。 #}
   <div class="order-overview__grid">
-    <div class="order-overview__glances" role="group" aria-label="重點摘要" data-overview-glances>
+    <div class="order-overview__glances{% if overview.payment_glance %} has-payment{% endif %}" role="group" aria-label="重點摘要" data-overview-glances>
+      {# T-399 C-07：「收款」格放第一格，點了跳到收入與支出明細；沒有訂單作業權限時不列（同明細表）。 #}
+      {% with glance=overview.payment_glance %}{% if glance %}<a class="order-overview__glance order-overview__glance--payment" href="#overview-{{ glance.key }}" data-overview-glance>
+        <span class="order-overview__glance-label">{{ glance.title }}<span aria-hidden="true">↓</span></span>
+        <span class="order-overview__glance-main is-{{ glance.tone }}">{{ glance.main }}</span>
+        {% for line in glance.lines %}<span class="order-overview__glance-line"><span>{{ line.label }}</span><span{% if line.tone %} class="is-{{ line.tone }}"{% endif %} title="{{ line.value }}">{{ line.value }}</span></span>{% endfor %}
+      </a>{% endif %}{% endwith %}
       {% for glance in overview.glances %}<a class="order-overview__glance" href="#overview-{{ glance.key }}" data-overview-glance>
         <span class="order-overview__glance-label">{{ glance.title }}<span aria-hidden="true">↓</span></span>
         <span class="order-overview__glance-main{% if glance.none %} is-none{% endif %}">{{ glance.main }}</span>

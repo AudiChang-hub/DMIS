@@ -4406,6 +4406,13 @@ def order_list(request):
     page = Paginator(orders, per_page).get_page(request.GET.get("page"))
     from sales.services.order_list_unsettled import mark_unsettled
     mark_unsettled(page.object_list)
+    # T-399 C-11：待配車、待領牌、待交付的單在狀態下面列「已停留 N 天」（同營運總表 stage_age／門檻）。
+    from sales.services.order_list_stage import mark_stage_age
+    mark_stage_age(page.object_list)
+    # T-399 C-02：套用「待收款」時，狀態下面列每張還差多少（和篩選同一套 money_summary，只算這一頁）。
+    if request.GET.get("risk") == "outstanding":
+        from sales.services.order_list_outstanding import mark_outstanding
+        mark_outstanding(page.object_list)
     if query:
         search_terms = order_match_terms(query)  # 整頁共用，不逐列查品牌別名（T-281）
         for order in page.object_list:
@@ -5713,6 +5720,8 @@ def order_detail(request, pk, *, commission_form=None, workspace_context_only=Fa
             ),
             # 尾款應收的計算式（使用者 2026-10-22 T-73），與交車判斷同一份 payment_summary。
             "balance_breakdown": order_workspace.delivery_breakdown(order, detail_summary, collect_balance),
+            # T-399 A-05：頁首「收款：應收・已收・尚欠」，與收入與支出步驟副標同一份 payment_summary；取消類的單不列。
+            "hero_receipt": None if order.is_cancelled_sale else detail_summary,
             "delivery_blockers": delivery_blockers,
             "dealer_credit": credit_overview(order, detail_summary) if not order.is_delivered else None,
             "exception_close_form": ExceptionCloseForm(order) if exception_close_ready else None,

@@ -2497,6 +2497,20 @@
       node.classList.toggle("is-pending", pending);
       node.textContent = pending ? "另計" : value == null ? "—" : `${Math.round(value).toLocaleString("zh-TW")} 元`;
     });
+    // T-399 A-06（使用者 2026-12-03 選 A）：合計－已收訂金＝尾款，數字就是上面的合計與訂金欄；
+    // 牌險照系統算時合計不含牌險、仍不顯示試算金額，兩個標籤都加「（牌險另計）」。多收時尾款停在 0（同伺服器）。
+    const balanceBox = intakeTotals.querySelector("[data-intake-balance]");
+    if (balanceBox) {
+      const depositValue = Number(depositAmount?.value || 0) || 0;
+      const yuan = value => `${Math.round(value).toLocaleString("zh-TW")} 元`;
+      // 車行單的應收要扣傭金、建單前算不出來，先不列（待使用者決定）。
+      balanceBox.hidden = vehicle == null || sourceType?.value === "dealer";
+      balanceBox.querySelector("[data-intake-balance-sum-label]").textContent = platePending ? "合計（牌險另計）" : sumLabel;
+      balanceBox.querySelector('[data-intake-balance="sum"]').textContent = yuan(values.sum);
+      balanceBox.querySelector('[data-intake-balance="deposit"]').textContent = depositValue ? `−${yuan(depositValue)}` : yuan(0);
+      balanceBox.querySelector("[data-intake-balance-label]").textContent = platePending ? "尾款（牌險另計）" : "尾款";
+      balanceBox.querySelector('[data-intake-balance="balance"]').textContent = yuan(Math.max(values.sum - depositValue, 0));
+    }
     // 分期單訂金超過分期外應收只提醒、不擋（UAT U-06 方案 A）；超過總價由伺服器擋下。牌險另計時合計不完整，不提醒。
     const depositField = depositAmount?.closest("[data-field-container]");
     if (depositField) {

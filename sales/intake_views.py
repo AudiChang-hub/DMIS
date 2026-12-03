@@ -103,4 +103,22 @@ def order_submitted(request, pk):
     """接待確認只讀本人建立的本筆摘要，不載入內部財務明細。"""
     order = get_object_or_404(scoped_orders(request.user).select_related("vehicle_model", "color"),
                               pk=pk, submitted_by=request.user)
-    return render(request, "sales/order_submitted.html", {"order": order, "reception_mode": True})
+    return render(request, "sales/order_submitted.html", {"order": order, "reception_mode": True,
+                                                           "submitted_amounts": submitted_amounts(order)})
+
+
+def submitted_amounts(order):
+    """T-399 A-06（使用者 2026-12-03 選 A）：成立頁的總價、已收訂金、尾款，直接用訂購單的 contract_payment_amounts，
+    和印出來的訂購單一模一樣；牌險照系統算時不顯示試算金額，寫「（牌險另計）」。
+    車行單的總價已扣傭金（B-11 決定成立頁不顯示傭金），先不列，待使用者決定。"""
+    if order.source_type == order.SourceType.DEALER:
+        return None
+    from sales.services.order_contract_pdf import contract_payment_amounts
+
+    amounts = contract_payment_amounts(order)
+    note = "（牌險另計）" if amounts["hidden_plate"] else ""
+    rows = [(f"總價{note}", amounts["total"], False)]
+    if order.payment_type == order.PaymentType.INSTALLMENT:
+        rows += [("車價分期金額", amounts["financed"], False), (f"分期外應收{note}", amounts["receivable"], False)]
+    rows += [("已收訂金", amounts["deposit"], False), (f"尾款{note}", amounts["balance"], True)]
+    return rows

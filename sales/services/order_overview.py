@@ -370,6 +370,7 @@ def build_order_overview(order, *, include_finance=True):
     note = by_key[NOTE_KEY]["rows"][0]
     return {
         "sections": sections, "cards": cards, "glances": _glances(order, sections), "note": note,
+        "payment_glance": _payment_glance(order) if include_finance else None,
         "tables": tables, "plain_text": _plain_text(order, sections, tables),
     }
 
@@ -407,6 +408,35 @@ def _glances(order, sections):
                [("車牌", registration["車牌號碼"], ""), ("領牌", plate_state, tone)]),
         glance("trade_in", "有汰舊" if has_trade_in else "無汰舊", [("舊車車牌", trade_in["舊車車牌"], "")], none=not has_trade_in),
     ]
+
+
+def _payment_glance(order):
+    """T-399 C-07（使用者 2026-12-03）：重點摘要最前面的「收款」格，只顯示、不進複製內容。
+
+    數字取訂單頁同一份 payment_summary（不另算）：大字尚欠或已收清，小字應收、已收；分期單多一列分期撥款。
+    取消類的單不列；沒有訂單作業權限時由呼叫端不列（同收入與支出明細）。車行單的應收寫「車行應付」（同 B-10）。
+    """
+    if order.is_cancelled_sale:
+        return None
+    from sales.services.payment_summary import payment_summary
+
+    summary = payment_summary(order)
+    dealer = order.source_type == order.SourceType.DEALER
+    due = summary["customer_due"]
+    if due > 0:
+        main, tone = f"尚欠 {_money(due)[0]}", "due"
+    else:
+        main, tone = ("車行已付清" if dealer else "客人已收清"), "done"
+    lines = [("車行應付" if dealer else "客人應收", _money(summary["customer_expected"])[0], ""),
+             ("已收", _money(summary["customer_received"])[0], "")]
+    if order.payment_type == order.PaymentType.INSTALLMENT and summary["lender_expected"] > 0:
+        lender_due = summary["lender_due"]
+        lines.append(("分期撥款", f"{_money(lender_due)[0]} 未撥" if lender_due > 0 else "已撥",
+                      "plan" if lender_due > 0 else "done"))
+    return {
+        "key": "payments", "title": "收款", "main": main, "tone": tone,
+        "lines": [{"label": label, "value": value, "blank": False, "tone": line_tone} for label, value, line_tone in lines],
+    }
 
 
 def _plain_text(order, sections, tables):

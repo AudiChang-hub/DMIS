@@ -288,3 +288,10 @@
   .order-source-pop { animation: none; }
   .order-source-button, .order-source-option, .order-source-option__box { transition: none; }
 }
+/* T-399 C-02／C-11：狀態格下面的未收金額與停留天數，各占一行、小字；停留超過營運總表門檻時琥珀色加圓點。 */
+.order-outstanding, .order-stage-age { display: block; width: fit-content; margin-top: var(--space-1); color: var(--ink-soft); font-size: var(--text-xs); font-weight: 650; line-height: 1.45; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.order-outstanding b { color: var(--amber); font-weight: 800; }
+.order-stage-age { color: var(--muted); }
+.order-stage-age.is-stuck { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--amber); font-weight: 800; }
+.order-stage-age.is-stuck::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.order-row-status .order-outstanding, .order-row-status .order-stage-age { margin-top: 0; }

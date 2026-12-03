@@ -37,6 +37,13 @@
     rows.lastElementChild.querySelector('[name$="-item_name"]').focus();
     total.dispatchEvent(new Event('change', {bubbles: true}));
   });
+  // T-399 A-17：收入與支出頂端的「＋ 新增收款」捷徑：打開收款區、照按收款區的「＋ 新增收款」新增一列並跳過去。
+  document.querySelector("[data-add-payment-shortcut]")?.addEventListener("click", () => {
+    const section = document.getElementById("finance-receipts");
+    if (section) section.open = true;
+    document.getElementById("add-payment")?.click();
+    rows.lastElementChild?.scrollIntoView({block: "center", behavior: "instant"});
+  });
   // 已存的車控／電池密碼直接顯示在按鈕旁（不需再輸入本人密碼），每次查看寫入處理紀錄。
   document.querySelectorAll(".secret-reveal").forEach(button => button.addEventListener("click", async () => {
     let output = button.nextElementSibling?.matches("[data-secret-output]") ? button.nextElementSibling : null;

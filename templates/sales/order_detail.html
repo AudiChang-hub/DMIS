@@ -16,6 +16,9 @@
       <span class="save-chip" data-save-chip data-state="idle" role="status" aria-live="polite"><span class="save-chip__mark" aria-hidden="true"><svg viewBox="0 0 16 16" width="12" height="12"><path class="save-chip__check" d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span data-save-chip-text>自動儲存</span></span>{% include "sales/_order_hero_note.html" with note_editable=inline_order_form %}</div>
     <p class="muted">{{ order.number }} · 訂單成立日期 {{ order.established_display }} · 領牌日期 {{ order.registration_display }}</p>
     <p class="order-origin-line" id="order-origin" data-inplace-region>{% order_origin_badge order detail=True %}</p>
+    {% comment %}T-399 A-05（使用者 2026-12-03）：頁首資料列上面一行「收款：應收・已收・尚欠」，數字與「收入與支出」步驟副標同一份 payment_summary；
+       收款存檔後由 order-workspace.js 跟著換新。T-42 的資料列（電話→車型→…）不動。取消類的單不列。{% endcomment %}
+    {% if hero_receipt %}<p class="order-hero-receipt" id="order-hero-receipt" data-inplace-region><span>收款</span><strong class="order-hero-receipt__value" data-hero-receipt>應收 $<b data-receipt-value="customer_expected">{{ hero_receipt.customer_expected|number_with_commas }}</b><i aria-hidden="true">・</i>已收 $<b data-receipt-value="customer_received">{{ hero_receipt.customer_received|number_with_commas }}</b><i aria-hidden="true">・</i><em class="is-due" data-hero-due{% if not hero_receipt.customer_due %} hidden{% endif %}>尚欠 $<b data-receipt-value="customer_due">{{ hero_receipt.customer_due|number_with_commas }}</b></em><em class="is-settled" data-hero-settled{% if hero_receipt.customer_due %} hidden{% endif %}>已收清</em></strong></p>{% endif %}
     {# 頁首資料列（使用者 2026-10-21 T-42）：電話 → 車型 → 車色 → 車牌號碼 → 引擎號碼／車身號碼；證號、生日、Email、地址在「新車主資料」。配車前車牌與引擎／車身合成一格「配車後顯示」。 #}
     {% with vehicle=order.allocated_vehicle legacy_identifier=order.legacy_snapshot.vehicle_identifier %}
     <ul class="order-hero-facts" id="order-hero-facts" data-inplace-region aria-label="訂單重點資料">
@@ -929,10 +932,12 @@
   <div class="section-title"><div><p class="eyebrow">取消處理</p><h2>取消待退款結算</h2></div><span>已收 ${{ refund_form.received|number_with_commas }}</span></div>
   <p>{{ order.cancellation_reason }}。應退金額＝已確認實收 ${{ refund_form.received|number_with_commas }}－沒收金額；結算完成前，訂單仍維持「取消待退款」。</p>
   {% if refund_form.unconfirmed_amount %}<p class="note-box">尚有 ${{ refund_form.unconfirmed_amount|number_with_commas }} 已登記但未確認的實收，請先到金額收支確認或清除，才能結算退款。</p>{% endif %}
-  <form method="post" enctype="multipart/form-data" action="{% url 'refund_complete' order.pk %}" class="form-grid compact-grid" data-inplace-form data-inplace-success="reload">
+  {# T-399 A-08（使用者 2026-12-03）：沒收金額下面即時顯示應退（refund-preview.js），送出前用確認視窗列出金額（lock-confirm.js，值在 data-lock-values）。 #}
+  <form method="post" enctype="multipart/form-data" action="{% url 'refund_complete' order.pk %}" class="form-grid compact-grid" data-inplace-form data-inplace-success="reload" data-refund-form>
     {% csrf_token %}
-    {% for field in refund_form %}<div><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="required-inline">必填</span>{% endif %}</label>{{ field }}{% if field.help_text %}<small class="muted">{{ field.help_text }}</small>{% endif %}</div>{% endfor %}
-    <div class="wide"><button class="button primary" type="submit" data-confirm="確認已依應退金額完成退款，並完成取消訂單嗎？">確認結算並完成取消</button></div>
+    {% for field in refund_form %}<div><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="required-inline">必填</span>{% endif %}</label>{{ field }}{% if field.help_text %}<small class="muted">{{ field.help_text }}</small>{% endif %}{% if field.name == "forfeited_amount" %}<p class="refund-preview" data-refund-preview role="status" aria-live="polite" hidden></p>{% endif %}</div>{% endfor %}
+    <dl data-lock-values data-refund-confirm-values hidden></dl>
+    <div class="wide"><button class="button primary" type="submit" data-lock-confirm="確認已退款並完成取消" data-lock-lead="送出後訂單改成「已取消」，退款與沒收金額寫進處理紀錄。" data-lock-confirm-label="確認已退款，完成取消">確認結算並完成取消</button></div>
   </form>
   {% if_access 'cancellation_withdraw' order.pk %}
   <form method="post" action="{% url 'cancellation_withdraw' order.pk %}" class="form-grid compact-grid">
@@ -1108,6 +1113,7 @@
 <script src="{% static 'js/order-commission-attribution.js' %}" defer></script>
 <script src="{% static 'js/inplace-regions.js' %}" defer></script>
 <script src="{% static 'js/lock-confirm.js' %}" defer></script>
+{% if refund_form %}<script src="{% static 'js/refund-preview.js' %}" defer></script>{% endif %}
 <script src="{% static 'js/order-dealer-payouts.js' %}" defer></script>
 <script src="{% static 'js/order-workspace.js' %}" defer></script>
 <script src="{% static 'js/order-compact-bar.js' %}" defer></script>

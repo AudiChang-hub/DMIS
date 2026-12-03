@@ -98,7 +98,8 @@ class OrderSortingTests(TestCase):
         self.assertNotContains(response, 'Shift')
         self.assertContains(response, '<th scope="col"', count=9)  # T-265：顏色併進機種欄，表頭少一欄
         self.assertContains(response, 'class="order-table-owner"', count=2)
-        self.assertContains(response, f'<a class="order-owner-link" href="{reverse("order_detail", args=[self.orders[1].pk])}"><span class="order-owner-line"><strong>AlphaSort</strong><span class="payment-chip payment-chip--cash" title="付款方式：現金">現金</span></span><span class="order-number-stack"><small>{self.orders[1].number}</small><span class="order-origin order-origin--manual" title="在系統裡建立的訂單" data-order-origin="manual"><i class="order-origin__mark" aria-hidden="true"></i><b class="order-origin__label">手動開單</b><span class="visually-hidden">：在系統裡建立的訂單</span></span></span></a>', html=True)
+        # T-402 B-09：搜尋符合的姓名就地標色（PM 12-03 同意）
+        self.assertContains(response, f'<a class="order-owner-link" href="{reverse("order_detail", args=[self.orders[1].pk])}"><span class="order-owner-line"><strong><mark>AlphaSort</mark></strong><span class="payment-chip payment-chip--cash" title="付款方式：現金">現金</span></span><span class="order-number-stack"><small>{self.orders[1].number}</small><span class="order-origin order-origin--manual" title="在系統裡建立的訂單" data-order-origin="manual"><i class="order-origin__mark" aria-hidden="true"></i><b class="order-origin__label">手動開單</b><span class="visually-hidden">：在系統裡建立的訂單</span></span></span></a>', html=True)
 
     def test_merged_header_retains_number_sort_and_empty_colspan(self):
         self.client.force_login(self.user)

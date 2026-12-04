@@ -5320,15 +5320,15 @@ def draft_save(request, reception=False):
         reception = _store_order_draft(request, draft, reception, uploads, is_new=is_new)
     except ValidationError as exc:
         return JsonResponse({"ok": False, "error": " ".join(exc.messages)}, status=400)
-    photo_urls = {
-        field_name: (
-            reverse(
-                "protected_media",
-                args=["draft", str(draft.pk), field_name],
-            )
-            if getattr(draft, field_name)
-            else ""
-        )
+    # T-423：預覽載入長邊 2000 的縮圖（?size=view）；「查看原圖」用原圖網址，裁切參數用原圖尺寸。
+    photo_originals = {
+        field_name: reverse("protected_media", args=["draft", str(draft.pk), field_name]) if getattr(draft, field_name) else ""
+        for field_name in ("id_front", "id_back")
+    }
+    photo_urls = {field_name: f"{url}?size=view" if url else "" for field_name, url in photo_originals.items()}
+    photo_sizes = {
+        field_name: (list(size) if (size := id_card_crop.oriented_size(getattr(draft, field_name))) else None)
+        if getattr(draft, field_name) else None
         for field_name in ("id_front", "id_back")
     }
     return JsonResponse(
@@ -5339,6 +5339,8 @@ def draft_save(request, reception=False):
             "updated_at": timezone.localtime(draft.updated_at).strftime("%H:%M"),
             "edit_url": f"{reverse('order_start' if reception else 'order_create')}?draft={draft.pk}",
             "photos": photo_urls,
+            "photo_originals": photo_originals,
+            "photo_sizes": photo_sizes,
             # 建單精靈的附件卡（T-128）：存好後列出已存的檔案，畫面可直接刪除或替換。
             "attachments": [
                 {"id": item.pk, "kind": item.kind, "label": item.get_kind_display(), "name": item.name,
@@ -10968,7 +10970,24 @@ def protected_media(request, model_name, pk, field_name):
         raise Http404
     if request.GET.get("card") == "1" and model_name in {"order", "draft"} and field_name in id_card_crop.CROP_FIELDS:
         return _id_card_response(instance, model_name, field_name, file_field)
+    if request.GET.get("size") == "view" and model_name in {"order", "draft"} and field_name in id_card_crop.CROP_FIELDS:
+        return _id_photo_view_response(request, file_field)
     return _private_file_response(request, file_field)
+
+
+def _id_photo_view_response(request, file_field):
+    """證件預覽縮圖（T-423）：同一個受保護路徑加 ?size=view，權限檢查與原圖完全相同。
+
+    長邊 2000、已轉正、不帶 EXIF；原圖不比 2000 大或讀不到時照舊給原圖。
+    """
+    from sales.services import id_photo_preview
+
+    data = id_photo_preview.preview_bytes(file_field)
+    if not data:
+        return _private_file_response(request, file_field)
+    response = HttpResponse(data, content_type="image/jpeg")
+    response["Content-Disposition"] = f'inline; filename="{Path(file_field.name).stem}_view.jpg"'
+    return _protect_private_response(response)
 
 
 def _id_card_response(instance, model_name, field_name, file_field):

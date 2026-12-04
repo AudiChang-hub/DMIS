@@ -1,6 +1,7 @@
 import json
 
 from django import template
+from django.utils.html import format_html
 
 
 register = template.Library()
@@ -18,6 +19,20 @@ def id_card_view(instance, field_name, model_name="order"):
     from sales.services.id_card_crop import card_view
 
     return card_view(instance, model_name, field_name)
+
+
+@register.simple_tag
+def id_photo_source_attrs(file_field):
+    """證件預覽 <img> 的原圖尺寸（T-423）：預覽載入的是縮圖，裁切參數的 src_w／src_h 仍要用原圖（已轉正）的尺寸。
+
+    讀不到尺寸時不輸出，前端照舊用圖片本身的 naturalWidth/Height。
+    """
+    from sales.services.id_card_crop import oriented_size
+
+    size = oriented_size(file_field) if file_field else None
+    if not size:
+        return ""
+    return format_html(' data-source-width="{}" data-source-height="{}"', size[0], size[1])
 
 
 @register.filter

@@ -321,9 +321,17 @@
     }
   }
 
+  // 參數所屬原圖的尺寸（T-423）：訂單頁／建單精靈的預覽載入的是縮圖，<img> 另帶 data-source-width/height（原圖轉正後）；
+  // 沒帶（套表列印、證件影本、剛選的本機照片）就是圖片本身的尺寸。角點是 0–1 比例，畫法與尺寸無關。
+  function sourceSize(image) {
+    const width = Number(image?.dataset?.sourceWidth);
+    const height = Number(image?.dataset?.sourceHeight);
+    if (Number.isInteger(width) && Number.isInteger(height) && width > 0 && height > 0) return {width, height};
+    return {width: image.naturalWidth, height: image.naturalHeight};
+  }
+
   function fullParams(image, mode = "full") {
-    const width = image.naturalWidth;
-    const height = image.naturalHeight;
+    const {width, height} = sourceSize(image);
     return {v: 1, corners: [[0, 0], [1, 0], [1, 1], [0, 1]], turn: height > width ? 3 : 0,
             src_w: width, src_h: height, mode, by_ocr: false};
   }
@@ -683,7 +691,7 @@
   function apply(rerun) {
     // 按「套用」就是使用者確認過這個範圍：改為手動（選了整張圖片的保留 full），提醒消失（T-200）。
     const params = withAdjust({
-      ...state.params, src_w: state.image.naturalWidth, src_h: state.image.naturalHeight,
+      ...state.params, src_w: sourceSize(state.image).width, src_h: sourceSize(state.image).height,
       mode: state.params.mode === "full" ? "full" : "manual", needs_review: false, by_ocr: false,
     });
     const callback = state.onApply;
@@ -706,7 +714,8 @@
     if (!dialog) buildDialog();
     const image = options.image;
     const params = parse(options.params);
-    const valid = params && params.src_w === image.naturalWidth && params.src_h === image.naturalHeight;
+    const size = sourceSize(image);
+    const valid = params && params.src_w === size.width && params.src_h === size.height;
     state = {
       ...options,
       params: valid ? params : (parse(options.autoParams) || fullParams(image, "full")),
@@ -726,7 +735,7 @@
     dialog.querySelector(`[data-crop-handle="${state.params.turn}"]`).focus({preventScroll: true});
   }
 
-  const api = {open, renderCard, parse, describe, fullParams, homography, warpPixels, adjustPixels, brightnessTable, cardState, recropPlan, needsReview, previewShape,
+  const api = {open, renderCard, parse, describe, fullParams, sourceSize, homography, warpPixels, adjustPixels, brightnessTable, cardState, recropPlan, needsReview, previewShape,
                exifOrientation, classifyProbe, orientationMatrix, canvasOrientationMode: () => canvasMode,
                orientationPending: image => orientationWaiters.has(image)};
   if (typeof window !== "undefined") window.dmisIdCrop = api;

@@ -72,7 +72,7 @@ class StoreHandlesOrdersTests(TestCase):
         order = SalesOrder.objects.latest("pk")
         product = AccessoryProduct.objects.get(name="行車紀錄器 Pro")
         self.assertEqual((product.sale_price, product.labor_fee, product.active), (2500, 300, True))
-        self.assertIn(order.number, product.note)
+        self.assertEqual(product.note, "")  # T-436：不再寫系統備註，來源看下面的訂單事件
         self.assertTrue(OrderEvent.objects.filter(order=order, event_type="accessory_master_added").exists())
         page = self.client.get(reverse("order_create")).content.decode()
         self.assertIn("行車紀錄器 Pro", page)

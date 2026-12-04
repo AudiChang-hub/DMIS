@@ -6,9 +6,9 @@
 - 那一列選了類別就歸到該類別，沒選就是未分類（使用者 2026-11-09 T-138）。
 - 只學「這次新增或改了名稱的列」（使用者 2026-11-14 T-179）：舊單上的自填列是歷史紀錄，
   再存檔不會把已從主檔刪掉的名稱加回來。建立訂單時每一列都是新的。
+- 不寫備註：備註會顯示在配件清單品名下方，只留給人員手打（使用者 2026-12-04 T-436）；來源看訂單事件。
 """
 from django.db import IntegrityError, transaction
-from django.utils import timezone
 
 
 def normalized_accessory_name(name):
@@ -56,12 +56,11 @@ def learn_custom_accessories(order, actor_name, categories=None, names=None):
             continue
         if AccessoryProduct.objects.filter(name__iexact=name).exists():
             continue
-        note = f"由訂單 {order.number} 的「其他」配件自動加入（{actor_name}，{timezone.localdate():%Y/%m/%d}）"
         try:
             with transaction.atomic():
                 category = (categories or {}).get(name.casefold())
                 product = AccessoryProduct.objects.create(
-                    name=name, sale_price=line.amount or 0, labor_fee=line.labor_fee or 0, note=note[:250],
+                    name=name, sale_price=line.amount or 0, labor_fee=line.labor_fee or 0,
                 )
                 if category:
                     product.categories.add(category)  # 舊的單一類別外鍵由訊號同步（T-179）

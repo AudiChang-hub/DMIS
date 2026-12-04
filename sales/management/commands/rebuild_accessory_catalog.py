@@ -23,7 +23,6 @@ from sales.models import AccessoryCategory, AccessoryLine, AccessoryProduct, Ord
 from sales.services.accessory_catalog import normalized_accessory_name
 
 SOURCE = "https://www.bikecity.com.tw/eready/sorder.html"
-NOTE = "T-179 依 bikecity 訂購表建立（2026-11-14）"
 ACTOR_NAME = "系統（T-179 配件主檔重建）"
 CATEGORIES = [("車身部品配件", 10), ("車主周邊配件", 20), ("eReady 精品配件", 30), ("Saluto 精品配件", 40), ("SUI 精品配件", 50)]
 # （類別, 名稱, 料錢＝售價, 4 碼編號＝工資）；同名出現在兩類的「SUZUKI 踩發桿」建一筆、掛兩類（使用者 2026-11-14）。
@@ -230,7 +229,7 @@ class Command(BaseCommand):
                 _log(user, categories[name], ADDITION, f"T-179 配件主檔重建：新增類別（排序 {order}）")
             for name, item in plan.items():
                 product = AccessoryProduct.objects.create(name=name, sale_price=Decimal(item["sale_price"]),
-                                                          labor_fee=Decimal(item["labor_fee"]), cost=None, active=True, note=NOTE)
+                                                          labor_fee=Decimal(item["labor_fee"]), cost=None, active=True)
                 product.categories.set([categories[label] for label in item["categories"]])
                 _log(user, product, ADDITION, f"T-179 依 bikecity 訂購表新增：{'、'.join(item['categories'])}；售價 {item['sale_price']}；工資 {item['labor_fee']}")
             self._verify_orders(backup, linked=False)
@@ -263,7 +262,8 @@ class Command(BaseCommand):
         plan = planned_products()
         with transaction.atomic():
             list(AccessoryProduct.objects.select_for_update().order_by("pk"))
-            ours = AccessoryProduct.objects.filter(name__in=plan, note=NOTE)
+            # 不再寫系統備註（T-436），改以名稱辨識本指令建立的配件；被訂單用到的下面會擋下。
+            ours = AccessoryProduct.objects.filter(name__in=plan)
             others = AccessoryProduct.objects.exclude(pk__in=ours)
             if others.exists():
                 raise CommandError("主檔裡有不是本指令建立的配件：" + "、".join(others.values_list("name", flat=True)[:20])

@@ -2123,7 +2123,7 @@
   function setExclusiveEditingLocked(locked) {
     orderForm.classList.toggle("is-editing-locked", locked);
     // 以 form 屬性併入、放在表單外的欄位（例如其他費用）一併鎖定；頁底的刪除鈕（T-433）跟操作列那顆一起停用。
-    new Set([...orderForm.querySelectorAll("input, select, textarea, button"), ...orderForm.elements, ...draftDeleteButtons]).forEach(control => {
+    new Set([...orderForm.querySelectorAll("input, select, textarea, button"), ...draftDeleteButtons, ...orderForm.elements]).forEach(control => {
       if (control.type === "hidden") return;
       if (locked) {
         if (control.disabled) control.dataset.wasDisabled = "1";

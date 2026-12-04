@@ -1,6 +1,8 @@
 {% comment %}T-428（使用者 2026-12-04 題 2 b、題 4 b）：撥款銀行與匯款帳戶「搬」到存摺封面旁，不再放在「補助申請項目」標題列。
-同一個 include（_subsidy_payout_fields.html），條件、停用、唯讀與完整帳號顯示都照舊，整頁只輸出這一組；都沒有權限時只放一行說明，不顯示任何值。{% endcomment %}
-<div class="tradein-doc__fields">
-  <p class="tradein-doc__subtitle">撥款銀行與匯款帳戶</p>
+同一個 include（_subsidy_payout_fields.html），條件、停用、唯讀與完整帳號顯示都照舊，整頁只輸出這一組；都沒有權限時只放一行說明，不顯示任何值。
+追加（同日選 B）：這組是買受人（新車主）的帳戶（退稅同意書照印這組）。有汰舊時小標帶「（新車主）」標記（owner_suffix），
+新舊車主不同人時顯示並放在新車主存摺封面旁；同一人時收起標記、放在合併的存摺列。勾選切換時 subsidy-items.js 搬動這一塊（data-tradein-payout）。{% endcomment %}
+<div class="tradein-doc__fields" data-tradein-payout>
+  <p class="tradein-doc__subtitle">撥款銀行與匯款帳戶{% if owner_suffix %}<span data-payout-owner-suffix{% if owner_suffix == "hidden" %} hidden{% endif %}>（新車主）</span>{% endif %}</p>
   {% if workspace_finance or payout_summary %}{% include "sales/_subsidy_payout_fields.html" %}{% else %}<p class="tradein-doc__note">撥款銀行與匯款帳戶由財務人員登記。</p>{% endif %}
 </div>

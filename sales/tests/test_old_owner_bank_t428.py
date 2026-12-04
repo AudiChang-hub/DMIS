@@ -169,7 +169,7 @@ class OldOwnerBankPermissionTests(OldOwnerBankHelpers):
         self.assertIn("舊車主銀行與帳號", old)
         self.assertIn(OLD_BANK, old)
         self.assertIn(OLD_ACCOUNT, old)
-        self.assertIn("is-readonly", old)
+        self.assertIn('class="subsidy-payout subsidy-payout--old-owner is-readonly"', old)
         new = self.pair(html, "new_owner_bankbook")
         self.assertIn("000000000111", new)
         self.assertIn('class="subsidy-payout is-readonly"', new)

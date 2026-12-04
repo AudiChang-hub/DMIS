@@ -110,11 +110,13 @@ class DifferentOwnerLayoutTests(T428Helpers):
         self.assertIn('name="old_owner_id_number"', front)
         self.assertNotIn('name="old_owner_phone"', front)
         self.assertIn('name="old_owner_phone"', self.pair(html, "old_owner_id_back"))
-        bankbook = self.pair(html, "old_owner_bankbook")
+        # 追加（使用者 2026-12-04 選 B）：不同人時撥款帳戶是新車主的，搬到新車主存摺封面旁；舊車主存摺旁是舊車主銀行與帳號。
+        bankbook = self.pair(html, "new_owner_bankbook")
         self.assertIn("撥款銀行與匯款帳戶", bankbook)
         self.assertIn('name="operations-bank_name"', bankbook)
         self.assertIn('name="operations-remittance_account"', bankbook)
-        self.assertIn("新車主存摺封面（選填）", self.pair(html, "new_owner_bankbook"))
+        self.assertIn("新車主存摺封面", bankbook)
+        self.assertNotIn('name="operations-bank_name"', self.pair(html, "old_owner_bankbook"))
         registration = self.pair(html, "old_vehicle_registration")
         names = re.findall(r'name="(trade_in_plate|operations-[a-z_]+)"', registration)
         self.assertEqual(names, ["trade_in_plate", "operations-old_vehicle_engine_number", "operations-old_vehicle_brand",
@@ -279,7 +281,7 @@ class PermissionLayoutTests(T428Helpers):
     def test_order_worker_sees_read_only_payout_beside_bankbook(self):
         order = self.trade_in_order(different=True)
         html = self.worker_page(order, orders=(True, True), work=(True, True))
-        bankbook = self.pair(html, "old_owner_bankbook")
+        bankbook = self.pair(html, "new_owner_bankbook")  # 不同人時撥款帳戶在新車主存摺旁（12-04 選 B）
         self.assertIn('class="subsidy-payout is-readonly"', bankbook)
         self.assertIn("000000000111", bankbook)
         self.assertNotIn('name="operations-bank_name"', html)
@@ -293,7 +295,7 @@ class PermissionLayoutTests(T428Helpers):
     def test_no_payout_permission_shows_note_only(self):
         order = self.trade_in_order(different=True)
         html = self.worker_page(order, orders=(True, True))
-        bankbook = self.pair(html, "old_owner_bankbook")
+        bankbook = self.pair(html, "new_owner_bankbook")  # 不同人時撥款帳戶在新車主存摺旁（12-04 選 B）
         self.assertIn("撥款銀行與匯款帳戶由財務人員登記。", bankbook)
         self.assertNotIn("000000000111", html)
         self.assertNotIn("示範銀行測試分行", html)

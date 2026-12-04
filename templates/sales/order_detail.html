@@ -776,13 +776,15 @@
             <div><label for="{{ subsidy_form.old_owner_phone.id_for_label }}">舊車主電話</label>{{ subsidy_form.old_owner_phone }}</div>
           </div>
         </div>
+        {# 銀行帳號（T-428 追加，使用者選 B）：不同人時舊車主存摺旁放舊車主銀行與帳號（選填），撥款帳戶（新車主）放新車主存摺旁；同一人照舊在合併列。 #}
         <div class="tradein-doc" data-tradein-doc="old_owner_bankbook">
           {% include "sales/_tradein_doc_side.html" with side=tradein_docs.old_owner_bankbook %}
-          {% include "sales/_tradein_payout.html" %}
+          {% include "sales/_tradein_old_owner_bank.html" with hidden=owner_same %}
+          {% if owner_same %}{% include "sales/_tradein_payout.html" with owner_suffix="hidden" %}{% endif %}
         </div>
         <div class="tradein-doc" data-tradein-doc="new_owner_bankbook" data-old-owner-field{% if owner_same %} hidden{% endif %}>
           {% include "sales/_tradein_doc_side.html" with side=tradein_docs.new_owner_bankbook %}
-          <div class="tradein-doc__fields"><p class="tradein-doc__note">選填，供補助單位需要時附上；撥款帳戶登記在上一列。</p></div>
+          {% if not owner_same %}{% include "sales/_tradein_payout.html" with owner_suffix="shown" %}{% endif %}
         </div>
       </div>
       {% include "sales/_owner_declaration_print.html" with hidden=owner_same %}

@@ -5581,7 +5581,8 @@ def _tradein_card_documents(order, rows, documents, evidence):
             T.OLD_OWNER_ID_FRONT: side(T.OLD_OWNER_ID_FRONT, "身分證正面", reused_label="舊車主證件正面"),
             T.OLD_OWNER_ID_BACK: side(T.OLD_OWNER_ID_BACK, "身分證反面", reused_label="舊車主證件反面"),
             T.OLD_OWNER_BANKBOOK: side(T.OLD_OWNER_BANKBOOK, "存摺封面", reused_label="舊車主存摺封面"),
-            T.NEW_OWNER_BANKBOOK: side(T.NEW_OWNER_BANKBOOK, "新車主存摺封面（選填）", reused_label="車主存摺封面"),
+            # T-428 追加（使用者 2026-12-04 選 B）：撥款帳戶（新車主）搬到這一列，標題不再寫「選填」。
+            T.NEW_OWNER_BANKBOOK: side(T.NEW_OWNER_BANKBOOK, "新車主存摺封面", reused_label="車主存摺封面"),
         }
     if order.is_trade_in_subsidy:
         for document_type in (T.OLD_VEHICLE_REGISTRATION, T.SCRAP_CERTIFICATE, T.RECYCLING_RECEIPT):

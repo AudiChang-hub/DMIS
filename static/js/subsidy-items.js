@@ -9,6 +9,13 @@ document.addEventListener("DOMContentLoaded", () => {
     const different = event.target.checked;
     document.querySelectorAll('[data-old-owner-field]').forEach(cell => { cell.hidden = !different; });
     document.querySelectorAll('[data-old-owner-same]').forEach(note => { note.hidden = different; });
+    // 銀行帳號（T-428 追加，使用者 2026-12-04 選 B）：不同人時撥款帳戶（新車主）移到新車主存摺旁、小標加「（新車主）」，
+    // 舊車主存摺旁換成舊車主銀行與帳號（選填）；同一人時搬回合併的存摺列。整頁仍只有一組，打到一半的值跟著走。
+    const payout = document.querySelector('[data-tradein-payout]');
+    const payoutRow = document.querySelector(`[data-tradein-doc="${different ? 'new' : 'old'}_owner_bankbook"]`);
+    if (payout && payoutRow && payout.parentElement !== payoutRow) payoutRow.append(payout);
+    payout?.querySelectorAll('[data-payout-owner-suffix]').forEach(suffix => { suffix.hidden = !different; });
+    document.querySelectorAll('[data-old-owner-bank]').forEach(block => { block.hidden = !different; });
     for (const [name, value] of [['old_owner_name', subsidyForm.dataset.ownerName], ['old_owner_id_number', subsidyForm.dataset.ownerId]]) {
       const field = ownField(name);
       if (!field) continue;

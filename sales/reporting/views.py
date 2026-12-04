@@ -19,7 +19,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from .engine import DATE_DIMENSIONS, NAVIGATION_GROUPS, card_result, drill_query, scope_labels, validate_config
-from .kpis import reader_kpis
+from .kpis import non_performance_note, reader_kpis
 from .reader_layouts import kpi_spark, reader_cards, reader_meta
 from .forms import CardFormSet, FilterForm, ReportForm
 from .tree_filter import build_tree, drop_stale_focus, expand_cards, tree_enabled
@@ -528,7 +528,8 @@ def display(request, pk):
                   "reader_overview": report.published.get('reader_layout', 'standard') != 'standard',
                   "navigation": navigation(request), "scope_labels": scope_labels(report.published.get("fixed_filters", {})),
                   "filter_form": form, "results": items, "report_grid_html": grid_html, **records, "query": query, "error": error, "queried_at": timezone.now(),
-                  "kpis": reader_kpis(items), "publication_key": publication_key(report), "focus_items": focus_items,
+                  "kpis": reader_kpis(items), "kpi_note": non_performance_note(config, form.cleaned_data, items, timezone.localdate()) if form.is_valid() else "",
+                  "publication_key": publication_key(report), "focus_items": focus_items,
                   "reader_meta": reader_meta(items) if report.published.get('reader_layout', 'standard') != 'standard' else {},
                   "kpi_spark": kpi_spark(items, timezone.localdate().strftime("%Y/%m")) if report.published.get('reader_layout', 'standard') != 'standard' else [],
                   "active_filters": active_filters, "clear_filters_query": clear_filters_query, "tree_filter": tree, "per_model": per_model,

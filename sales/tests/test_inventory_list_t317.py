@@ -7,11 +7,13 @@
 """
 import re
 from datetime import date
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.template import Context, Template
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from sales.access.models import ScreenAccessGrant, UserAccessState
 from sales.models import SalesSource, Store, VehicleBrand, VehicleColor, VehicleInventory, VehicleModel
@@ -47,11 +49,18 @@ class InventoryListT317Tests(TestCase):
         return html[html.index("<thead>"):html.index("</thead>")]
 
     def test_received_date_uses_slashes_and_carries_manufactured_month(self):
-        html = self.page()
-        # T-402 B-04：在庫的車在進車日期下多一行「已放 N 天」（天數隨今天變動）。
-        self.assertRegex(
+        # T-402 B-04：在庫的車在進車日期下多一行「已放 N 天」。把「今天」固定在 2026/12/04，天數才是確定的 30 天；
+        # 只固定不帶參數的 localdate()，有帶時間的呼叫照原本算。
+        real_localdate = timezone.localdate
+
+        def fixed_localdate(value=None, timezone=None):
+            return date(2026, 12, 4) if value is None else real_localdate(value, timezone)
+
+        with mock.patch("django.utils.timezone.localdate", side_effect=fixed_localdate):
+            html = self.page()
+        self.assertIn(
+            '<td data-label="進車日期／出廠" class="inventory-received-cell">2026/11/04<small class="stock-age">已放 30 天</small><small class="inventory-cell-sub">出廠 2026/09</small></td>',
             html,
-            r'<td data-label="進車日期／出廠" class="inventory-received-cell">2026/11/04(<small class="stock-age[^"]*">已放 \d+ 天</small>)?<small class="inventory-cell-sub">出廠 2026/09</small></td>',
         )
         self.assertNotIn("2026年11月4日", html)
         self.assertNotIn('data-label="出廠年月"', html)

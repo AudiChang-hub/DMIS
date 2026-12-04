@@ -90,7 +90,7 @@ def finish_registration(order, actor_name):
         description=f"確認領牌完成：實際領牌日 {order.registration_date}／{order.final_plate_number}",
         actor_name=actor_name,
     )
-    return True, "已確認領牌完成，實際領牌日已鎖定，訂單進入待交付。"
+    return True, "已確認領牌完成，實際領牌日已鎖定，訂單進入待交車。"
 
 
 def _resync_registration_tax(order):

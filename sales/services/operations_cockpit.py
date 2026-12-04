@@ -69,7 +69,7 @@ CAMPAIGN_ENDING_DAYS = 30       # 原廠獎勵 30 天內結束要提醒
 
 PERIODS = OrderedDict((("month", "本月"), ("last_month", "上月"), ("ytd", "今年至今")))
 STAGE_LABELS = {
-    "allocation_pending": "待配車", "allocated": "待領牌", "delivery_pending": "待交付",
+    "allocation_pending": "待配車", "allocated": "待領牌", "delivery_pending": "待交車",  # T-430 C-09：待交付→待交車
 }
 STAGE_FILTERS = {
     "allocation_pending": "allocation_pending", "allocated": "registration_pending",

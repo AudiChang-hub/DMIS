@@ -3467,7 +3467,15 @@ class SalesOrder(TimeStampedModel):
             return "已結案"
         if self.is_returned_after_delivery:
             return "已退車"
-        return self.get_status_display()
+        return self.status_label
+
+    # T-430 C-09（使用者 2026-12-04）：畫面上的站名和營運總表一致（待配車／待領牌／待交車）；
+    # Status.choices 不改（PDF、異動紀錄、匯出照舊用 get_status_display）。
+    STATUS_STAGE_LABELS = {"allocated": "待領牌"}
+
+    @property
+    def status_label(self):
+        return self.STATUS_STAGE_LABELS.get(self.status) or self.get_status_display()
 
     @property
     def is_returned_after_delivery(self):

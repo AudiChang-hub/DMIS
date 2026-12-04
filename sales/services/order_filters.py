@@ -115,6 +115,47 @@ def profit_pending_orders(rows):
     return rows.filter(pk__in=pending)
 
 
+# T-430 C-09（使用者 2026-12-04）：狀態下拉分組、站名和營運總表一致（待配車／待領牌／待交車）。只改顯示，不改 Status.choices。
+# 「進行中」和全部訂單的「進行中」頁籤同口徑（order_tabs.tab_filter("open")，含待配車）。
+IN_PROGRESS_LABEL = "進行中（待配車＋待領牌＋待交車）"
+_STATUS_TEXT = dict(SalesOrder.Status.choices)
+STATUS_OPTION_GROUPS = (
+    ("流程", (("in_progress", IN_PROGRESS_LABEL), ("allocation_pending", "待配車"), ("allocated", "待領牌"),
+              ("delivery_pending", "待交車"))),
+    ("結果", tuple((key, _STATUS_TEXT[key]) for key in ("completed", "cancel_refund_pending", "cancelled", "exception_closed"))),
+    ("其他", (("urgent", "需要優先處理"), ("deletion_pending", "刪除確認中"))),
+)
+# 舊狀態（正式站目前 0 張）：有單才放進「其他」。
+LEGACY_STATUSES = ("delivered_docs_pending", "draft")
+# 舊網址照用：registration_pending 和「待領牌」是同一批單，下拉直接選「待領牌」。
+STATUS_ALIASES = {"registration_pending": "allocated"}
+STATUS_FILTER_LABELS = {
+    **_STATUS_TEXT, **{key: label for _group, rows in STATUS_OPTION_GROUPS for key, label in rows},
+    "registration_pending": "待領牌", "unregistered": "未領牌（待配車＋待領牌）",
+}
+# 不在下拉裡的值（從營運總表等處帶入），選單裡放一個臨時項，看得出現在套用的條件。
+STATUS_CARRIED_LABELS = {"unregistered": "未領牌（待配車＋待領牌，從營運總表帶入）"}
+
+
+def status_filter_label(status):
+    return STATUS_FILTER_LABELS.get(status, status)
+
+
+def status_select(selected, legacy_present=()):
+    """狀態下拉的內容：分組選項＋（必要時）一個臨時項。legacy_present 是目前有單的舊狀態。"""
+    selected = STATUS_ALIASES.get(selected, selected or "")
+    groups = [{"label": label, "options": list(rows)} for label, rows in STATUS_OPTION_GROUPS]
+    groups[-1]["options"] += [(key, _STATUS_TEXT[key]) for key in LEGACY_STATUSES if key in legacy_present]
+    values = {value for group in groups for value, _label in group["options"]}
+    for group in groups:
+        group["options"] = [{"value": value, "label": label, "selected": value == selected}
+                            for value, label in group["options"]]
+    extra = None
+    if selected and selected not in values:
+        extra = {"value": selected, "label": STATUS_CARRIED_LABELS.get(selected) or status_filter_label(selected)}
+    return {"groups": groups, "extra": extra}
+
+
 def filter_order_analysis(rows, params, *, business_default=False):
     status = params.get("status")
     groups = {
@@ -128,7 +169,8 @@ def filter_order_analysis(rows, params, *, business_default=False):
     elif status in groups:
         rows = rows.filter(status__in=groups[status])
     elif status == "in_progress":
-        rows = rows.exclude(status__in=["allocation_pending", "cancel_refund_pending", "delivered_docs_pending", "completed", "cancelled", "exception_closed"])
+        from sales.services.order_tabs import tab_filter   # T-430 C-09：和「進行中」頁籤同口徑（含待配車）
+        rows = rows.filter(tab_filter("open"))
     elif status:
         rows = rows.filter(status=status)
     # 車行／平台（T-323）：只比對訂單來源；沒選時不加條件。

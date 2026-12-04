@@ -75,7 +75,7 @@ T-363：卡片裡的數字、項目點下去從側邊滑出明細（{% templatet
 
   {% if c.flow %}
   <section class="ops-card" aria-labelledby="ops-flow-title" data-side-nav-section="訂單流程">
-    <header class="ops-card__head ops-card__head--scoped"><div class="ops-card__title"><h2 id="ops-flow-title">訂單流程</h2><small class="ops-scope">{{ c.live_scope }}</small></div>{% if c.links.order_list %}<a href="{% url 'order_list' %}?status=in_progress">全部進行中 →</a>{% endif %}</header>
+    <header class="ops-card__head ops-card__head--scoped"><div class="ops-card__title"><h2 id="ops-flow-title">訂單流程</h2><small class="ops-scope">{{ c.live_scope }}</small></div>{% if c.links.order_list %}<a href="{% url 'order_list' %}?tab=open">全部進行中 →</a>{% endif %}</header>
     {# T-294：整列全寬，各站橫向一字排開；寬版時到期與草稿放在軌道右側。 #}
     <div class="ops-flow">
     <ol class="ops-track">{% for stage in c.flow.stages %}
@@ -94,7 +94,7 @@ T-363：卡片裡的數字、項目點下去從側邊滑出明細（{% templatet
       <div><dt>未完成草稿</dt><dd>{% if c.links.order_list %}<a href="{% url 'order_list' %}?drafts=1#drafts" data-drawer-open="{% url 'ops_drawer_orders' %}?drafts=1" data-drawer-title="未完成草稿" aria-haspopup="dialog">{{ c.flow.drafts }} 份</a>{% else %}{{ c.flow.drafts }} 份{% endif %}</dd></div>
     </dl>
     </div>
-    <p class="ops-hint">停留天數超過門檻的站會標成琥珀色：待配車 3 天、待領牌 30 天、待交付 7 天。</p>
+    <p class="ops-hint">停留天數超過門檻的站會標成琥珀色：待配車 3 天、待領牌 30 天、待交車 7 天。</p>
   </section>
   {% endif %}
 

@@ -4386,7 +4386,8 @@ def order_list(request):
     query = request.GET.get("q", "").strip()
     if query:
         orders = orders.filter(build_order_search_query(query, profit_unlocked=profit_visible)).distinct()
-    from sales.services.order_filters import filter_order_analysis, analysis_filter_context
+    from sales.services.order_filters import (LEGACY_STATUSES, analysis_filter_context, filter_order_analysis,
+                                              status_select)
     # 淨利待補（T-363）只給看得到淨利的人用；看不到淨利時忽略這個條件。
     orders = filter_order_analysis(orders, request.GET if profit_visible else _without_profit_filter(request.GET))
     from sales.services.order_source_filter import has_source_filter, source_filter_context
@@ -4468,7 +4469,10 @@ def order_list(request):
             "page_obj": page,
             "query": query,
             "query_params": query_params.urlencode(),
-            "statuses": SalesOrder.Status.choices,
+            # T-430 C-09：狀態下拉分組；舊狀態（草稿、已交車／待領牌）有單才列。
+            "status_select": status_select(request.GET.get("status"), set(
+                scoped_orders(request.user).filter(status__in=LEGACY_STATUSES).order_by()
+                .values_list("status", flat=True).distinct())),
             "per_page": per_page,
             "per_page_options": ORDER_LIST_PAGE_SIZE_OPTIONS,
             **analysis_filter_context(request.GET),

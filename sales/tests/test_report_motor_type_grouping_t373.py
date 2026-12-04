@@ -286,7 +286,7 @@ class RecordPageByPkTests(MotorTypeGroupingFixture):
         # get_page 超出範圍時回最後一頁，與明細分頁相同。
         orders = list(Paginator(list(record_queryset(config, filters)), 10).get_page(page))
         columns = visible_record_columns(config)
-        return [(order.pk, [cell["value"] for cell in record_cells(order, columns)]) for order in orders]
+        return [(order.pk, [cell["value"] for cell in record_cells(order, columns, config["date_basis"])]) for order in orders]  # T-432 C-22：同畫面依報表日期
 
     def test_page_rows_same_as_full_queryset_slice(self):
         config = {**initial_config(), "include_undated": True, "records_columns": self.COLUMNS}

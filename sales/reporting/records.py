@@ -192,7 +192,7 @@ def record_queryset(config, filters):
     ).prefetch_related("payment_records").order_by(ordering, "-pk")
 
 
-def record_cells(order, columns):
+def record_cells(order, columns, basis=None):
     from sales.services.payment_summary import is_settled_history
     legacy = getattr(order, "legacy_snapshot", None)
     operations = getattr(order, "operations", None)
@@ -211,7 +211,9 @@ def record_cells(order, columns):
         "number": order.number,
         # 未按「確認完成」的是預計日，標「預計」（T-172 A′）。
         "registration_date": ((order.registration_date.strftime("%Y/%m/%d") if order.registration_completed_at
-                               else f'預計 {order.registration_date:%Y/%m/%d}') if order.registration_date else "日期未填寫"),
+                               else f'預計 {order.registration_date:%Y/%m/%d}') if order.registration_date
+                              # T-432 C-22：依領牌日的報表寫「未領牌」，其他照舊。
+                              else "未領牌" if basis == "registration_date" else "日期未填寫"),
         "source": order.source.name if order.source else "本店／未指定",
         "legacy_source_name": str((mapped.get("dealer_name_raw") if legacy else order.source.name if order.source else '') or '').strip() or '馭盛',
         "model_number": mapped.get("model_number") if legacy else order.vehicle_model.model_number or order.vehicle_model.name,
@@ -267,7 +269,7 @@ def record_context(config, filters, page_number=1):
     data_columns = [key for key in columns if key in RECORD_COLUMNS]
 
     def cells(order):
-        data = {cell["key"]: cell for cell in record_cells(order, data_columns)}
+        data = {cell["key"]: cell for cell in record_cells(order, data_columns, config.get("date_basis"))}
         row = [{**(data.get(key) or {"key": key, "label": labels[key], "value": screen_cell_value(order, key)}),
                 "label": display_header(config, labels[key]), "extra": key in extra,
                 "frozen": frozen.get(key), "frozen_edge": frozen.get(key) == freeze - 1} for key in columns]

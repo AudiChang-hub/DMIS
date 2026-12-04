@@ -113,7 +113,7 @@ test('T-418 B 月份切換圖圖例只寫張數，不寫占比', () => {
   const plotNode = el('div'); chart.append(plotNode);
   reportMonthSwitchNotes(chart, plotNode, chart.querySelectorAll('.report-stack-row'), rows, '');
   const counts = chart.querySelectorAll('.report-series-legend__count').map(n => n.textContent);
-  assert.deepEqual(counts, ['9 張', '6 張']);
+  assert.deepEqual(counts, ['9 台', '6 台']);  // T-432 C-25：訂單台數寫「台」
   assert.ok(counts.every(text => !text.includes('%')));
 });
 

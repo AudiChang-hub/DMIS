@@ -357,6 +357,8 @@
 .report-kpi--text .report-kpi__value strong { font-size: var(--text-xl); letter-spacing: -.01em; }
 .report-kpi__value span { font-size: var(--text-sm); font-weight: 600; color: var(--muted); }
 .report-kpi__sub { margin: 0; font-size: var(--text-sm); color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+/* T-432 C-06：和營運總表台數口徑的差，放在摘要卡下方一行小字。 */
+.report-kpis__note { margin: var(--space-2) 0 0; padding: 0 var(--space-1); font-size: var(--text-sm); line-height: 1.6; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* 連動提示與更新狀態：提示放到圖卡底部，這一列只在有選取標籤、更新中或失敗時出現。 */
 .report-reader-shell .report-reader-main > .report-selection-controls { margin: 0; padding: 0; gap: var(--space-2) var(--space-3); font-size: var(--text-sm); }

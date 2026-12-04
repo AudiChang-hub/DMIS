@@ -98,7 +98,7 @@ def summary_result(config, card, filters, *, full_list=False):
     def name_of(row, dimension, field, mapping):
         if pair_codes is not None and dimension == "color" and row[field] not in (None, ""):
             return color_code_label(row[field], pair_codes.get((row[fields[0]], row[fields[1]]), ()))
-        return dimension_label(dimension, row[field], mapping)
+        return dimension_label(dimension, row[field], mapping, config["date_basis"])
 
     def cell(row, metric):
         missing = metric in ("dealer_commission", "dealer_bonus") and row["financial_count"] != row["count"]

@@ -1251,7 +1251,7 @@ class ReportingTests(TestCase):
         SalesOrder.objects.filter(pk=SalesOrder.objects.first().pk).update(registration_date=None)
         result = card_result(config, card, {"grain": "year"})
         self.assertEqual(result["count"], 3)
-        self.assertEqual(result["rows"][-1]["label"], "日期未填寫")
+        self.assertEqual(result["rows"][-1]["label"], "未領牌")  # T-432 C-22：依領牌日的報表
         self.assertEqual(result["dimension_label"], "年份")
         self.assertEqual(card["dimension"], "month")
         for row in result["rows"]:

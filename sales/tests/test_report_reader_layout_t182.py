@@ -34,7 +34,7 @@ class ReaderKpiTests(SimpleTestCase):
              "rows": [row("馭盛", 518, 28.6), row("車行", 687, 37.9), row("展場", 88, 4.9)]},
         ]
         tiles = reader_kpis(results)
-        self.assertEqual([tile["label"] for tile in tiles], ["訂單", "車行", "馭盛", "單月最高"])
+        self.assertEqual([tile["label"] for tile in tiles], ["台數", "車行", "馭盛", "單月最高"])  # T-432 C-25
         self.assertEqual(tiles[0]["value"], "1,814")
         self.assertEqual((tiles[1]["value"], tiles[1]["unit"], tiles[1]["color"]), ("37.9", "%", "var(--chart-s1)"))
         # 單月最高只比有日期的月份，「未領牌」不算一個月。
@@ -54,7 +54,7 @@ class ReaderKpiTests(SimpleTestCase):
                     "table_total_cells": [{"display": "186"}, {"display": "40,500"}, {"display": "93,000"}]}]
         tiles = reader_kpis(results)
         self.assertEqual([(tile["label"], tile["value"], tile["unit"]) for tile in tiles],
-                         [("訂單", "186", "張"), ("車行數", "2", ""), ("台數獎金", "40,500", "元"), ("傭金", "93,000", "元")])
+                         [("台數", "186", "台"), ("車行數", "2", ""), ("台數獎金", "40,500", "元"), ("傭金", "93,000", "元")])
 
     def test_cards_with_their_own_scope_are_not_summarised(self):
         per_model = [{"card": card("donut", "sex", fixed_filters={"model_exact": ["EV076SZV"]}), "count": 80, "rows": [row("男性", 40, 50.0)]}]
@@ -118,7 +118,7 @@ class ReaderPageTests(TestCase):
         html = self.client.get(reverse("report_display", args=[self.report.pk])).content.decode()
         strip = html[html.index("data-report-kpis"):]
         strip = strip[:strip.index("</section>")]
-        self.assertIn('class="report-kpi__label">訂單</dt>', strip)
+        self.assertIn('class="report-kpi__label">台數</dt>', strip)  # T-432 C-25
         self.assertIn("<strong>3</strong>", strip)
         # KPI 在篩選之後、圖卡之前；原地更新時與圖卡一起換新。
         self.assertLess(html.index('class="report-panel report-filter"'), html.index("data-report-kpis"))

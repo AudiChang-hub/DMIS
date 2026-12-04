@@ -46,14 +46,14 @@ function reportHeatData(chart) {
     href: segment.querySelector('a[data-report-drill]')?.getAttribute('href') || ''}));
   // 一格只對應一段時才帶下鑽連結；兩段併成一格的話，單一連結的筆數會和格子對不上，就不給點。
   const keep = (links, month, href) => { links[month] = month in links ? '' : href; };
-  const entities = []; const labels = []; let undated = 0; let other = null;
+  const entities = []; const labels = []; let undated = 0; let other = null; let undatedLabel = '';
   if (chart.dataset.dimension !== 'month') {
     // 車行版：每列是車行、細分是月份。
     groups.forEach((group, index) => {
       const cells = {}, links = {}; let shown = 0;
       segments(group).forEach(segment => {
         if (isMonth(segment.label)) { cells[segment.label] = (cells[segment.label] || 0) + segment.value; keep(links, segment.label, segment.href); labels.push(segment.label); }
-        else undated += segment.value;
+        else { undated += segment.value; undatedLabel = undatedLabel === '未領牌' ? undatedLabel : segment.label; }
         shown += segment.value;
       });
       const row = rows[index];
@@ -67,7 +67,7 @@ function reportHeatData(chart) {
       let shown = 0;
       segments(group).forEach(segment => {
         shown += segment.value;
-        if (!isMonth(month)) { undated += segment.value; }
+        if (!isMonth(month)) { undated += segment.value; undatedLabel = undatedLabel === '未領牌' ? undatedLabel : month; }
         const entity = byName.get(segment.label) || {label: segment.label, total: 0, cells: {}, links: {}, row: null};
         entity.total += segment.value;
         if (isMonth(month)) { entity.cells[month] = (entity.cells[month] || 0) + segment.value; keep(entity.links, month, segment.href); }
@@ -75,12 +75,19 @@ function reportHeatData(chart) {
       });
       if (isMonth(month)) labels.push(month);
       const missing = Math.max(0, monthTotal - shown);
-      if (missing) { restTotal += missing; if (isMonth(month)) rest[month] = (rest[month] || 0) + missing; else undated += missing; }
+      if (missing) { restTotal += missing; if (isMonth(month)) rest[month] = (rest[month] || 0) + missing; else { undated += missing; undatedLabel = undatedLabel === '未領牌' ? undatedLabel : month; } }
     });
     entities.push(...[...byName.values()].sort((a, b) => b.total - a.total));
     if (restTotal > 0) other = {label: '其他平台', total: restTotal, cells: rest, row: null, other: true};
   }
-  return {entities, other, months: reportHeatMonths(labels), undated, total: Number(chart.dataset.total) || 0};
+  return {entities, other, months: reportHeatMonths(labels), undated, undatedLabel, total: Number(chart.dataset.total) || 0};
+}
+/* 格子下方「沒有日期」那句（T-432 C-22）：依領牌日的報表伺服器標成「未領牌」，寫成還沒領牌、合計有算進去；其他照舊。 */
+function reportHeatUndatedNote(data, unit) {
+  if (!(data.undated > 0)) return '';
+  const count = data.undated.toLocaleString('zh-TW');
+  if (data.undatedLabel === '未領牌') return `另有 ${count}${unit}還沒領牌（沒有領牌日），不在每月格子裡，但算在合計 ${data.total.toLocaleString('zh-TW')}${unit}裡`;
+  return `另有 ${count}${unit}日期未填寫，不在每月格子裡，仍算在台數`;
 }
 
 function renderReportHeat(chart, {currentMonth = ''} = {}) {
@@ -89,7 +96,7 @@ function renderReportHeat(chart, {currentMonth = ''} = {}) {
   const data = reportHeatData(chart);
   if (!data.entities.length) return false;
   const dealer = chart.dataset.dimension !== 'month';
-  const unit = chart.dataset.metricLabel === '訂單台數' ? ' 張' : '';
+  const unit = chart.dataset.metricLabel === '訂單台數' ? ' 台' : '';
   const all = data.other ? [...data.entities, data.other] : data.entities;
   const maxCell = Math.max(REPORT_HEAT_LEVELS, ...all.flatMap(entity => data.months.map(month => entity.cells[month] || 0)));
   const maxTotal = Math.max(...all.map(entity => entity.total), 1);
@@ -199,7 +206,7 @@ function renderReportHeat(chart, {currentMonth = ''} = {}) {
   if (data.months.length) notes.push(`${data.months[0]}–${data.months[data.months.length - 1]}`);
   if (current) notes.push(`${current}月統計到今天，尚未滿月（框線格）`);
   if (data.other) notes.push(`「其他平台」是原報表只列前 ${data.entities.length} 名以外的平台，共 ${data.other.total.toLocaleString('zh-TW')}${unit}，合計本來就有算進去`);
-  if (data.undated > 0) notes.push(`另有 ${data.undated.toLocaleString('zh-TW')}${unit}日期未填寫，不在每月格子裡，仍算在台數`);
+  if (data.undated > 0) notes.push(reportHeatUndatedNote(data, unit));
 
   const wrap = make('div', 'report-heat-wrap');
   const scroll = make('div', 'report-heat-scroll'); scroll.append(box);
@@ -352,7 +359,8 @@ function createReportHeatDrawer(doc, win) {
   async function load(button) {
     controller?.abort(); controller = new win.AbortController();
     const own = controller, mine = ++ticket;
-    const shown = Number(button.dataset.heatValue) || 0, unit = button.dataset.heatUnit;
+    // 面板列的是訂單（同明細「共 N 張」），格子改寫「台」後這裡仍寫「張」（T-432 C-25）。
+    const shown = Number(button.dataset.heatValue) || 0, unit = ' 張';
     count.textContent = `共 ${amount(shown, unit)}`; showLoading(shown);
     const timer = win.setTimeout(() => own.abort(), 15000);
     let response = null;
@@ -473,5 +481,5 @@ function initReportHeatDrawer(doc, win) {
   return {current: () => drawer};
 }
 if (typeof document !== 'undefined' && typeof window !== 'undefined') initReportHeatDrawer(document, window);
-if (typeof module !== 'undefined' && module.exports) module.exports = {reportHeatLevel, reportHeatMonths, reportHeatYearStart, reportHeatFit, renderReportHeat, reportHeatMonthText, reportHeatCellLabel,
+if (typeof module !== 'undefined' && module.exports) module.exports = {reportHeatData, reportHeatUndatedNote, reportHeatLevel, reportHeatMonths, reportHeatYearStart, reportHeatFit, renderReportHeat, reportHeatMonthText, reportHeatCellLabel,
   reportHeatCellUrl, reportHeatNeighbor, reportHeatFailure, reportHeatRoom, createReportHeatDrawer, initReportHeatDrawer};

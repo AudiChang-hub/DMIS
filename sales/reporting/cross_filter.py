@@ -52,7 +52,7 @@ def selection_label(config, item):
             raw = decode_key(dimension, encoded)
             # 車色標籤的色碼取自該圖範圍（T-231），與圖上標籤一致。
             scope = base_query(config, {}, card) if dimension == "color" else None
-            labels.append(dimension_label(dimension, raw, dimension_labels(dimension, [] if raw is None else [raw], scope)))
+            labels.append(dimension_label(dimension, raw, dimension_labels(dimension, [] if raw is None else [raw], scope), config.get("date_basis")))
         return " · ".join(labels)
     except (ValueError, TypeError, KeyError, RecursionError, ValidationError):
         return "無效分類（請移除）"

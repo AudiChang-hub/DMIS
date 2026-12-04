@@ -52,6 +52,17 @@ function reportChartOverviewColor(data, label, fallback, {layout, legendColors, 
   if (layout === 'dealer_overview') return legendColors?.get(label) || fallback;
   return reportReaderColor(layout, label, fallback, energy);
 }
+/* T-420：總覽版型的系列色。
+   根因：堆疊段寫成 style="background:var(--chart-sN)"，讀 style.backgroundColor 得空字串；清單外的分類拿到空字串，SVG fill="" 畫成黑色、浮動框色塊透明。
+   退回色改用段落上的 data-point-color（引擎色，與圖例同色，同 T-268 人口分析的修法）；都沒有才用中性灰。
+   電動車／油車頁另外把清單外的分類（例如新上架型號）依文字固定到 8 色之一：圖例、月份圖、圓餅、浮動框同色，換篩選也不變。 */
+function reportLabelSlot(label) { return [...String(label)].reduce((sum, ch) => (sum * 31 + ch.codePointAt(0)) >>> 0, 0) % 8; }
+function reportOverviewSeriesColor(data, label, fallback, {layout, legendColors, energy, pointColor} = {}) {
+  const engine = data.classificationColors === 'true' || (data.chart === 'stacked' && data.series === 'color');
+  const stable = !engine && (layout === 'electric_overview' || layout === 'gasoline_overview');
+  const base = stable ? reportSlotColor(reportLabelSlot(label)) : (fallback || pointColor || REPORT_OTHER_COLOR);
+  return reportChartOverviewColor(data, label, base, {layout, legendColors, energy});
+}
 function reportMonthSummary(label, segments, total) {
   return [label, ...segments.filter(item => Number(item.value)).map(item => `${item.label}：${item.display}`), `總計：${total}`].join('\n');
 }
@@ -413,7 +424,7 @@ function reportDetailReturnTarget(trigger, root) {
   }
   return root.querySelector(".report-row-selected a") || root.querySelector("[data-report-exploration]");
 }
-if (typeof module !== "undefined" && module.exports) module.exports = {reportWrapLabel, reportPointText, reportFraction, reportScopeCount, reportPageRange, reportToggleSelection, reportAxisMaximum, reportDebounce, reportUpdateError, reportOverviewColor, reportElectricColor, reportSlotColor, reportMonthSummary, initReportTablePagination, reportChartOverviewColor, reportStackPlot, reportTooltipPlacement};
+if (typeof module !== "undefined" && module.exports) module.exports = {reportWrapLabel, reportPointText, reportFraction, reportScopeCount, reportPageRange, reportToggleSelection, reportAxisMaximum, reportDebounce, reportUpdateError, reportOverviewColor, reportElectricColor, reportSlotColor, reportMonthSummary, initReportTablePagination, reportChartOverviewColor, reportOverviewSeriesColor, reportStackPlot, reportTooltipPlacement};
 if (typeof module !== "undefined" && module.exports) Object.assign(module.exports, {reportFilterDelay, reportDateRangeError, reportMultiSummary, reportDetailTrigger, reportDetailReturnTarget});
 function initReportVisuals(root) {
   "use strict";
@@ -572,9 +583,13 @@ function initReportVisuals(root) {
     const layout = overview?.dataset.readerLayout;
     // T-410：型號圖的標籤改成「車種（型號）」，取色一律用原型號文字（data-color-key），沒有才用標籤文字，顏色和改前一致。
     const legendColors = new Map([...chart.querySelectorAll('.report-series-legend span')].map((entry,i)=>[entry.dataset.colorKey || entry.textContent.trim(),REPORT_NEUTRAL_LABELS.has(entry.textContent.trim()) ? REPORT_OTHER_COLOR : reportSlotColor(i)]));
-    const overviewColor = (label, fallback) => reportChartOverviewColor(chart.dataset, label, fallback, {layout, legendColors, energy: overview?.dataset.reportEnergy});
+    // T-420：日期列（月、年、日）不是分類，照舊用 chartColor；分類（圖例、月份圖、浮動框）在總覽版型改用 reportOverviewSeriesColor，退回色不再是空字串。
+    const chartColor = (label, fallback) => reportChartOverviewColor(chart.dataset, label, fallback, {layout, legendColors, energy: overview?.dataset.reportEnergy});
+    const segmentColors = new Map([...chart.querySelectorAll('[data-stack-segment][data-point-color]')].map(segment => [segment.dataset.colorKey || segment.dataset.seriesLabel, segment.dataset.pointColor]));
+    const overviewColor = (label, fallback) => overview ? reportOverviewSeriesColor(chart.dataset, label, fallback, {layout, legendColors, energy: overview.dataset.reportEnergy, pointColor: segmentColors.get(label)}) : chartColor(label, fallback);
+    const byDate = ['month', 'year', 'day'].includes(chart.dataset.dimension);
     if (overview || chart.dataset.palette === 'accessible') {
-      rows.forEach(row => { row.dataset.pointColor = overviewColor(row.dataset.colorKey || row.dataset.pointLabel, row.dataset.pointColor); });
+      rows.forEach(row => { row.dataset.pointColor = byDate ? chartColor(row.dataset.colorKey || row.dataset.pointLabel, row.dataset.pointColor) : overviewColor(row.dataset.colorKey || row.dataset.pointLabel, row.dataset.pointColor); });
       chart.querySelectorAll('.report-series-legend span').forEach(entry => {
         const dot = entry.querySelector('i'); if (dot) dot.style.background = overviewColor(entry.dataset.colorKey || entry.textContent.trim(), dot.style.background);
       });

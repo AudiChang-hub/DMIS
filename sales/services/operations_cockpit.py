@@ -48,7 +48,7 @@ from sales.services.sales_metrics import (CANCELLED_STATUSES, DELIVERED_STATUSES
                                           payment_category, payout_due)
 
 ZERO = Decimal("0")
-CACHE_VERSION = 5       # T-402 多帶補助未申請（B-01）；原：T-363 卡片資料多帶側邊明細用的網址與 pk
+CACHE_VERSION = 6       # T-430 多帶 today（即時區塊標籤）；原：T-402 多帶補助未申請（B-01）
 CACHE_SECONDS = 600
 
 # ── 顯示門檻（使用者 2026-11-13 選定；文字說明只寫在 BUSINESS_RULES「營運總表顯示門檻」）──
@@ -876,6 +876,7 @@ def build(period, today):
 
     return {
         "generated_at": timezone.localtime(),
+        "today": today,
         "period": period,
         "windows": windows,
         "pulse": _pulse(windows, source, non_performance),
@@ -1255,7 +1256,25 @@ def for_viewer(data, flags):
             view["flow"] = {**view["flow"], "stages": [{**stage, "aside": [{**kind, "url": ""} for kind in stage["aside"]]}
                                                        for stage in view["flow"]["stages"]]}
     view["headline"] = _headline(view, has_previous, len(attention))
+    view.update(_live_scope(data))
     return view
+
+
+def _live_scope(data):
+    """C-05（T-430）：需要處理、訂單流程、錢、貨、台數獎金、原廠獎勵都是今天的即時數字，不跟期間切換。
+    各區標題旁放同一句標籤；期間不是本月時，「需要處理」最上面多一行提醒。只改顯示，不改數字。"""
+    today = data["today"]
+    day = f"{today.month}/{today.day}"
+    notice = None
+    if data["period"] == "last_month":
+        start = data["windows"]["current"][0]
+        notice = {"lead": f"你在看 {start.year} 年 {start.month} 月。",
+                  "body": f"上面四張卡是 {start.month} 月的數字；以下標「今天 {day} 的即時數字」的區塊是今天的狀況，"
+                          f"不是 {start.month} 月底的數字。"}
+    elif data["period"] == "ytd":
+        notice = {"lead": f"你在看今年至今（{data['windows']['label']}）。",
+                  "body": f"上面四張卡是這段期間的數字；以下標「今天 {day} 的即時數字」的區塊是今天的狀況，不跟期間切換。"}
+    return {"live_scope": f"今天 {day} 的即時數字・不跟期間切換", "period_notice": notice}
 
 
 def home_summary(view):

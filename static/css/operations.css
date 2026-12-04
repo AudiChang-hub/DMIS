@@ -172,6 +172,60 @@ html[data-theme="night-blue"] .ops {
   text-decoration: underline;
 }
 
+/* T-430 C-05：即時區塊（不跟期間切換）標題旁的標籤，樣式同原廠代墊卡的「目前未結・不跟期間切換」。
+   標題與標籤包成一組；標題列窄（手機、兩欄並排的窄卡）時標籤換到標題下方，右邊的連結照舊。 */
+.ops-card__head--scoped {
+  container: ops-head / inline-size;
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+}
+
+.ops-card__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+}
+
+.ops-card__title h2 {
+  white-space: nowrap;
+}
+
+.ops-card__head .ops-scope {
+  padding-left: var(--space-3);
+  border-left: 1px solid var(--line);
+}
+
+@container ops-head (max-width: 560px) {
+  .ops-card__title {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .ops-card__head .ops-scope {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
+/* 期間不是本月時，「需要處理」最上面的提醒（T-430 C-05）。 */
+.ops-period-notice {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--amber-border);
+  border-radius: var(--radius-sm);
+  background: var(--amber-soft);
+  color: var(--amber-ink);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+.ops-period-notice strong {
+  margin-right: var(--space-1);
+  font-weight: 800;
+}
+
 /* T-294 整頁編排：需要處理、訂單流程、錢整列全寬；其餘兩兩並排、同列等高（內容靠上，最後一行說明貼底對齊）。
    只有一張時佔滿整列，不留半邊空白。 */
 .ops-row {

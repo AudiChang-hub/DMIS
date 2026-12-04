@@ -44,8 +44,10 @@ T-363：卡片裡的數字、項目點下去從側邊滑出明細（{% templatet
   {% if c.flags.operations %}<p class="ops-note">本期領牌訂單的累計實際收款額 ${{ c.pulse.received|number_with_commas }}（依這批訂單的收款明細，不等於本期現金流入）。</p>{% endif %}
 
   {# T-294：整列全寬；沒有事時整張收成一行。T-299：有事時分四類（寬版左欄①②、右欄③④，窄版單欄①→④），沒事的類別收成一行。 #}
+  {# T-430 C-05：以下標「今天 M/D 的即時數字」的區塊不跟期間切換；期間不是本月時，在「需要處理」最上面提醒一行。 #}
   <section class="ops-card ops-attention{% if not c.attention %} is-clear{% endif %}" aria-labelledby="ops-attention-title" data-side-nav-section="需要處理">
-    <header class="ops-card__head"><h2 id="ops-attention-title">需要處理</h2>{% if c.attention %}<small><span class="ops-dot ops-dot--red" aria-hidden="true"></span>紅色優先，同色依金額與件數排序</small>{% endif %}</header>
+    {% if c.period_notice %}<p class="ops-period-notice" role="note" data-ops-period-notice><strong>{{ c.period_notice.lead }}</strong>{{ c.period_notice.body }}</p>{% endif %}
+    <header class="ops-card__head ops-card__head--scoped"><div class="ops-card__title"><h2 id="ops-attention-title">需要處理</h2><small class="ops-scope">{{ c.live_scope }}</small></div>{% if c.attention %}<small><span class="ops-dot ops-dot--red" aria-hidden="true"></span>紅色優先，同色依金額與件數排序</small>{% endif %}</header>
     {% if c.attention %}
       <div class="ops-attention__groups">{% for column in c.attention_columns %}
         <div class="ops-attention__col">{% for group in column %}
@@ -73,7 +75,7 @@ T-363：卡片裡的數字、項目點下去從側邊滑出明細（{% templatet
 
   {% if c.flow %}
   <section class="ops-card" aria-labelledby="ops-flow-title" data-side-nav-section="訂單流程">
-    <header class="ops-card__head"><h2 id="ops-flow-title">訂單流程</h2>{% if c.links.order_list %}<a href="{% url 'order_list' %}?status=in_progress">全部進行中 →</a>{% endif %}</header>
+    <header class="ops-card__head ops-card__head--scoped"><div class="ops-card__title"><h2 id="ops-flow-title">訂單流程</h2><small class="ops-scope">{{ c.live_scope }}</small></div>{% if c.links.order_list %}<a href="{% url 'order_list' %}?status=in_progress">全部進行中 →</a>{% endif %}</header>
     {# T-294：整列全寬，各站橫向一字排開；寬版時到期與草稿放在軌道右側。 #}
     <div class="ops-flow">
     <ol class="ops-track">{% for stage in c.flow.stages %}
@@ -97,7 +99,7 @@ T-363：卡片裡的數字、項目點下去從側邊滑出明細（{% templatet
   {% endif %}
 
   <section class="ops-card ops-money" aria-labelledby="ops-money-title" data-side-nav-section="錢">
-    <header class="ops-card__head"><h2 id="ops-money-title">錢</h2>{% if c.links.order_list %}<a href="{% url 'order_list' %}?risk=outstanding">待收明細 →</a>{% endif %}</header>
+    <header class="ops-card__head ops-card__head--scoped"><div class="ops-card__title"><h2 id="ops-money-title">錢</h2><small class="ops-scope">{{ c.live_scope }}</small></div>{% if c.links.order_list %}<a href="{% url 'order_list' %}?risk=outstanding">待收明細 →</a>{% endif %}</header>
     {# T-293：三張小卡（頂端色帶對應待收合計長條的三段），卡內四列付款方式位置固定；算式收進「怎麼算的」。數字和計算不變。 #}
     {# T-294：整列全寬。寬版左邊三張小卡＋帳齡、右邊待收合計＋依付款方式拆開（T-296）＋車行未付；窄時上下排（順序同閱讀順序）。 #}
     {# T-295：三張卡依時間排（未交車 → 已交車待撥款 → 交車後未結清）；0 張時金額顯示 $0（有 operations 權限才有金額），標題列和其他卡對齊。 #}
@@ -160,7 +162,7 @@ T-363：卡片裡的數字、項目點下去從側邊滑出明細（{% templatet
   <div class="ops-row ops-row--stock">
     {% if c.stock %}
     <section class="ops-card" aria-labelledby="ops-stock-title" data-side-nav-section="貨">
-      <header class="ops-card__head"><h2 id="ops-stock-title">貨</h2>{% if c.links.inventory_list %}<a href="{% url 'inventory_list' %}">庫存 →</a>{% endif %}</header>
+      <header class="ops-card__head ops-card__head--scoped"><div class="ops-card__title"><h2 id="ops-stock-title">貨</h2><small class="ops-scope">{{ c.live_scope }}</small></div>{% if c.links.inventory_list %}<a href="{% url 'inventory_list' %}">庫存 →</a>{% endif %}</header>
       <div class="ops-figs">
         <div class="ops-fig"><strong>{% if c.links.inventory_list %}<a class="ops-fig__link" href="{% url 'inventory_list' %}" data-drawer-open="{% url 'ops_drawer_inventory' %}" data-drawer-title="在庫車輛" aria-haspopup="dialog" aria-label="在庫 {{ c.stock.on_hand }} 台，查看車輛">{{ c.stock.on_hand }}</a>{% else %}{{ c.stock.on_hand }}{% endif %}</strong><span>在庫（可售 {{ c.stock.available }}＋預留 {{ c.stock.reserved }}{% if c.stock.issues %}＋異常 {{ c.stock.issues }}{% endif %}）</span></div>
         <div class="ops-fig"><strong>{% if c.links.inventory_list %}<a class="ops-fig__link" href="{% url 'inventory_shortage' %}" data-drawer-open="{% url 'ops_drawer_inventory' %}?view=shortage" data-drawer-title="缺貨風險車型" aria-haspopup="dialog" aria-label="缺貨風險車型 {{ c.stock.shortage|length }} 款，查看車型">{{ c.stock.shortage|length }}</a>{% else %}{{ c.stock.shortage|length }}{% endif %}</strong><span>缺貨風險車型</span></div>
@@ -246,7 +248,7 @@ T-363：卡片裡的數字、項目點下去從側邊滑出明細（{% templatet
   <div class="ops-row">
     {% if c.flags.dealer_payouts %}
     <section class="ops-card" aria-labelledby="ops-bonus-title" data-side-nav-section="台數獎金進度">
-      <header class="ops-card__head"><h2 id="ops-bonus-title">台數獎金門檻進度</h2>{% if c.links.dealer_volume_bonus_list %}<a href="{% url 'dealer_volume_bonus_list' %}?tab=trial">台數試算 →</a>{% endif %}</header>
+      <header class="ops-card__head ops-card__head--scoped"><div class="ops-card__title"><h2 id="ops-bonus-title">台數獎金門檻進度</h2><small class="ops-scope">{{ c.live_scope }}</small></div>{% if c.links.dealer_volume_bonus_list %}<a href="{% url 'dealer_volume_bonus_list' %}?tab=trial">台數試算 →</a>{% endif %}</header>
       {% if c.volume_bonus %}
       <div class="inventory-table-wrap" tabindex="0" aria-label="台數獎金門檻進度，可水平捲動"><table class="inventory-table inventory-table--fit">
         <thead><tr><th>車行</th><th>規則</th><th class="is-number">本期台數</th><th class="is-number">下一門檻</th><th>期限</th></tr></thead>
@@ -264,7 +266,7 @@ T-363：卡片裡的數字、項目點下去從側邊滑出明細（{% templatet
     {% endif %}
     {% if c.flags.incentives %}
     <section class="ops-card" aria-labelledby="ops-campaign-title" data-side-nav-section="原廠獎勵">
-      <header class="ops-card__head"><h2 id="ops-campaign-title">進行中的原廠獎勵</h2>{% if c.links.incentive_rule_list %}<a href="{% url 'incentive_rule_list' %}">原廠獎勵 →</a>{% endif %}</header>
+      <header class="ops-card__head ops-card__head--scoped"><div class="ops-card__title"><h2 id="ops-campaign-title">進行中的原廠獎勵</h2><small class="ops-scope">{{ c.live_scope }}</small></div>{% if c.links.incentive_rule_list %}<a href="{% url 'incentive_rule_list' %}">原廠獎勵 →</a>{% endif %}</header>
       {% if c.campaigns %}
       <ul class="ops-mini-list">{% for row in c.campaigns|slice:":6" %}<li{% if c.links.incentive_rule_list %} class="ops-row-link" data-drawer-row{% endif %}><span>{% if c.links.incentive_rule_list %}<a href="{% url 'incentive_rule_list' %}" data-drawer-open="{% url 'ops_drawer_campaigns' %}" data-drawer-title="進行中的原廠獎勵" aria-haspopup="dialog">{{ row.name }}</a>{% else %}{{ row.name }}{% endif %} <small>{{ row.kind }}</small></span><span>{% if row.ends_on %}{{ row.ends_on|date:"Y/m/d" }} 結束 · 剩 {{ row.days_left }} 天{% if row.ending %} <em class="ops-tag ops-tag--amber">即將結束</em>{% endif %}{% else %}未設結束日{% endif %}</span></li>{% endfor %}</ul>
       {% if c.campaigns|length > 6 %}<p class="ops-hint">共 {{ c.campaigns|length }} 項，其餘見原廠獎勵清單。</p>{% endif %}

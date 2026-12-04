@@ -1,5 +1,5 @@
-{% comment %}撥款銀行與匯款帳戶放在補助申請項目標題列右側（使用者 2026-10-22 T-82）：有財務權限可直接改（營運表單 form="ops-subsidy-form"），
-其他人唯讀。{% endcomment %}
+{% comment %}撥款銀行與匯款帳戶（使用者 2026-10-22 T-82）：有財務權限可直接改（營運表單 form="ops-subsidy-form"），
+其他人唯讀。T-428（2026-12-04）起放在「汰舊與舊車資料」卡的存摺封面旁（_tradein_payout.html），不再放在補助申請項目標題列。{% endcomment %}
 {% if workspace_finance %}
 <div class="subsidy-payout">
   {% include "sales/_field.html" with field=operations_subsidy_form.bank_name %}

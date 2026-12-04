@@ -72,7 +72,7 @@ class TradeInCardLayoutTests(SubsidyPageHelpers):
         for name in ("old_owner_name", "old_owner_id_number", "old_owner_phone"):
             self.assertIn(f'name="{name}"', people)
         self.assertNotIn('name="trade_in_plate"', people)
-        vehicle = html.split('tradein-card__vehicle', 1)[1]
+        vehicle = html.split('tradein-card__scrap', 1)[1]  # T-428：有汰舊時舊車欄位跟著行照、報廢證明、回收管制聯排，不再是四欄格
         names = re.findall(r'name="(trade_in_plate|operations-old_vehicle_engine_number|operations-old_vehicle_brand|'
                            r'operations-old_vehicle_displacement_cc|operations-old_vehicle_manufactured_on|'
                            r'operations-scrapped_on|operations-recycled_on)"', vehicle)
@@ -81,7 +81,8 @@ class TradeInCardLayoutTests(SubsidyPageHelpers):
                                      "operations-scrapped_on", "operations-recycled_on"])
         # 車牌仍屬補助表單（跟著補助資料自動儲存），不是營運表單。
         plate = re.search(r'<input[^>]*name="trade_in_plate"[^>]*>', vehicle).group(0)
-        self.assertNotIn('form="', plate)
+        self.assertIn('form="subsidy-data-form"', plate)  # T-428：卡片在補助表單外，以 form 屬性歸回補助表單
+        self.assertNotIn('form="ops-', plate)
 
     def test_plate_still_saves_with_subsidy_form(self):
         self.login_admin()

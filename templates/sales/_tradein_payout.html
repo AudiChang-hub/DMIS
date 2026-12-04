@@ -1,0 +1,6 @@
+{% comment %}T-428（使用者 2026-12-04 題 2 b、題 4 b）：撥款銀行與匯款帳戶「搬」到存摺封面旁，不再放在「補助申請項目」標題列。
+同一個 include（_subsidy_payout_fields.html），條件、停用、唯讀與完整帳號顯示都照舊，整頁只輸出這一組；都沒有權限時只放一行說明，不顯示任何值。{% endcomment %}
+<div class="tradein-doc__fields">
+  <p class="tradein-doc__subtitle">撥款銀行與匯款帳戶</p>
+  {% if workspace_finance or payout_summary %}{% include "sales/_subsidy_payout_fields.html" %}{% else %}<p class="tradein-doc__note">撥款銀行與匯款帳戶由財務人員登記。</p>{% endif %}
+</div>

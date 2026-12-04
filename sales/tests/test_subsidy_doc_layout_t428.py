@@ -90,7 +90,7 @@ class T428Helpers(SubsidyPageHelpers):
         marker = f'data-tradein-doc="{document_type}"'
         self.assertIn(marker, card, document_type)
         chunk = card.split(marker, 1)[1]
-        return re.split(r'data-tradein-doc="', chunk, maxsplit=1)[0]
+        return re.split(r'data-tradein-doc="|</section>', chunk, maxsplit=1)[0]
 
     def card_types(self, html):
         return re.findall(r'data-tradein-doc="([a-z_]+)"', self.card(html))
@@ -195,9 +195,10 @@ class SameOwnerLayoutTests(T428Helpers):
             row = re.search(rf'<div class="tradein-doc"[^>]*data-tradein-doc="{document_type}"[^>]*>', html).group(0)
             self.assertIn("data-old-owner-field hidden", row)
             self.assertNotIn("name=\"document_type\"", self.pair(html, document_type))
-        # 每種文件類型整頁只有一個上傳表單。
+        # 補助步驟裡每種文件類型只有一個上傳表單（附件分頁的文件格另計，不在這次範圍）。
+        panel = html.split('id="panel-subsidy"', 1)[1].split('<section class="order-step', 1)[0]
         for document_type in ("old_owner_id_front", "old_owner_id_back", "old_owner_bankbook"):
-            self.assertEqual(html.count(f'name="document_type" value="{document_type}"'), 1, document_type)
+            self.assertEqual(panel.count(f'name="document_type" value="{document_type}"'), 1, document_type)
 
 
 class NoTradeInLayoutTests(T428Helpers):
@@ -256,7 +257,7 @@ class PayoutAndFormOwnershipTests(T428Helpers):
     def test_subsidy_scripts_find_fields_outside_the_form(self):
         script = Path("static/js/subsidy-items.js").read_text(encoding="utf-8")
         self.assertNotIn("subsidyForm.contains(active)", script)
-        self.assertIn("active.form !== subsidyForm", script)
+        self.assertIn('active.form !== subsidyForm && !active.closest("[data-tradein-card]")', script)
         self.assertNotIn("subsidyForm.querySelectorAll('[data-old-owner-field]')", script)
         self.assertNotIn("subsidyForm?.querySelector('[name=\"old_owner_different\"]')", script)
 

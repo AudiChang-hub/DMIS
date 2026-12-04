@@ -2,26 +2,30 @@ document.addEventListener("DOMContentLoaded", () => {
   const section = document.querySelector("[data-subsidy-items]");
   if (!section) return;
   const subsidyForm = document.querySelector("[data-subsidy-form]");
+  // 「汰舊與舊車資料」卡在補助表單外（T-428，卡裡有文件的上傳、刪除表單），欄位以 form 屬性歸回：一律從 form.elements 找。
+  const ownField = name => subsidyForm?.elements.namedItem(name) || null;
   // 「新舊車主不同人」（使用者 2026-10-22 T-84）：不勾＝同一人，舊車主欄位收起並沿用新車主；打勾才展開讓人填舊車主。
-  subsidyForm?.querySelector('[name="old_owner_different"]')?.addEventListener('change', event => {
+  ownField('old_owner_different')?.addEventListener('change', event => {
     const different = event.target.checked;
-    subsidyForm.querySelectorAll('[data-old-owner-field]').forEach(cell => { cell.hidden = !different; });
-    subsidyForm.querySelectorAll('[data-old-owner-same]').forEach(note => { note.hidden = different; });
+    document.querySelectorAll('[data-old-owner-field]').forEach(cell => { cell.hidden = !different; });
+    document.querySelectorAll('[data-old-owner-same]').forEach(note => { note.hidden = different; });
     for (const [name, value] of [['old_owner_name', subsidyForm.dataset.ownerName], ['old_owner_id_number', subsidyForm.dataset.ownerId]]) {
-      const field = subsidyForm.querySelector(`[name="${name}"]`);
+      const field = ownField(name);
       if (!field) continue;
       // 改成不同人時清掉沿用的新車主資料，避免把新車主當成舊車主送出。
       const next = different ? (field.value === (value || '') ? '' : field.value) : (value || '');
       if (field.value !== next) { field.value = next; field.dispatchEvent(new Event('input', {bubbles: true})); }
     }
-    if (different) subsidyForm.querySelector('[name="old_owner_name"]')?.focus({preventScroll: true});
+    if (different) ownField('old_owner_name')?.focus({preventScroll: true});
   });
   // 列印聲明書（2026-11-03）：PDF 帶已儲存的資料；游標還在補助欄位時先離開欄位觸發自動儲存，存好再開聲明書。
   // 先開空白分頁再換網址，避免瀏覽器把延遲開窗當成彈出視窗擋掉。
   document.addEventListener("click", event => {
     const link = event.target.closest?.("[data-declaration-print]");
     const active = document.activeElement;
-    if (!link || !subsidyForm || !active || active === link || !subsidyForm.contains(active) || !active.name) return;
+    if (!link || !subsidyForm || !active || active === link || !active.name) return;
+    // 卡片在補助表單外（T-428）：補助欄位看 form 屬性，卡片裡的營運欄位（引擎號碼等，聲明書會帶入）也一樣先存。
+    if (active.form !== subsidyForm && !active.closest("[data-tradein-card]")) return;
     event.preventDefault();
     const win = window.open("", "_blank");
     if (win) win.opener = null;
@@ -32,7 +36,7 @@ document.addEventListener("DOMContentLoaded", () => {
     setTimeout(open, 900);
   });
   // 汰舊流程改由補助項目推導（使用者 2026-10-22 T-81）：存檔後汰舊狀態改變時重新載入，文件區、完成條件與「新舊車主不同人」一起更新。
-  const ownerDifferent = subsidyForm?.querySelector('[name="old_owner_different"]');
+  const ownerDifferent = ownField('old_owner_different');
   let savedOwnerDifferent = ownerDifferent?.checked;
   subsidyForm?.addEventListener("workspace-saved", event => {
     const tradeIn = event.detail?.subsidy_trade_in;

@@ -5530,6 +5530,67 @@ def draft_presence(request, pk):
     )
 
 
+SUBSIDY_FORM_ID = "subsidy-data-form"
+
+
+def _subsidy_form_outside_fields(form):
+    """T-428：「汰舊與舊車資料」卡移到補助自動儲存表單外（卡裡有各文件的上傳、刪除表單，不能巢狀），
+    卡裡的補助欄位以 form 屬性歸回原表單；存檔內容、稽核與版本檢查都不變。"""
+    for field in form.fields.values():
+        field.widget.attrs["form"] = SUBSIDY_FORM_ID
+    return form
+
+
+def _tradein_card_documents(order, rows, documents, evidence):
+    """T-428（使用者 2026-12-04）：文件和它對應的文字放在同一列，左圖右文。
+
+    回傳（卡片裡各列的圖片側, 留在「補助文件」清單的列）。只搬顯示位置：上傳類型、
+    「已上傳 n／m」件數與附件分頁的文件格都照 subsidy_document_rows，不受影響。
+    - 有汰舊、新舊車主不同人：舊車主證件正反面、存摺、新車主存摺、行照、報廢證明、回收管制聯都搬進卡片，清單只剩聲明書。
+    - 有汰舊、同一人：新舊存摺合成一列（顯示順序 舊車主存摺 → 新車主存摺 → 下訂附件，按「拍照／上傳」存成
+      舊車主存摺封面，跟現行件數規則一致）；舊車主證件正反面照舊留在清單（沿用下訂附件）。
+    - 沒有汰舊：只有新車主存摺封面搬進卡片，其他照舊。
+    """
+    T = SubsidyDocument.DocumentType
+    by_type = {row["type"]: row for row in rows}
+    if not order.can_manage_subsidy:
+        return {}, rows
+
+    def side(document_type, title, *, document=None, found=None, reused_label="", inactive=False):
+        if inactive:
+            return {"type": document_type, "title": title, "inactive": True}
+        row = by_type.get(document_type, {})
+        document = document if document is not None else row.get("document")
+        found = None if document else (found if found is not None else row.get("existing_evidence"))
+        return {"type": document_type, "title": title, "document": document, "evidence": found,
+                "reused_label": reused_label if found else "", "inactive": False}
+
+    if not order.is_trade_in_subsidy:
+        cards = {T.NEW_OWNER_BANKBOOK: side(T.NEW_OWNER_BANKBOOK, "新車主存摺封面（選填）", reused_label="車主存摺封面")}
+    elif order.old_owner_same_as_owner:
+        merged = documents.get(T.OLD_OWNER_BANKBOOK) or documents.get(T.NEW_OWNER_BANKBOOK)
+        cards = {
+            T.OLD_OWNER_ID_FRONT: side(T.OLD_OWNER_ID_FRONT, "身分證正面", inactive=True),
+            T.OLD_OWNER_ID_BACK: side(T.OLD_OWNER_ID_BACK, "身分證反面", inactive=True),
+            T.OLD_OWNER_BANKBOOK: side(T.OLD_OWNER_BANKBOOK, "存摺封面（新舊車主同一人）", document=merged,
+                                       found=evidence.get(T.OLD_OWNER_BANKBOOK), reused_label="車主存摺封面"),
+            T.NEW_OWNER_BANKBOOK: side(T.NEW_OWNER_BANKBOOK, "新車主存摺封面（選填）", inactive=True),
+        }
+    else:
+        cards = {
+            T.OLD_OWNER_ID_FRONT: side(T.OLD_OWNER_ID_FRONT, "身分證正面", reused_label="舊車主證件正面"),
+            T.OLD_OWNER_ID_BACK: side(T.OLD_OWNER_ID_BACK, "身分證反面", reused_label="舊車主證件反面"),
+            T.OLD_OWNER_BANKBOOK: side(T.OLD_OWNER_BANKBOOK, "存摺封面", reused_label="舊車主存摺封面"),
+            T.NEW_OWNER_BANKBOOK: side(T.NEW_OWNER_BANKBOOK, "新車主存摺封面（選填）", reused_label="車主存摺封面"),
+        }
+    if order.is_trade_in_subsidy:
+        for document_type in (T.OLD_VEHICLE_REGISTRATION, T.SCRAP_CERTIFICATE, T.RECYCLING_RECEIPT):
+            cards[document_type] = side(document_type, T(document_type).label)
+    moved = {key for key, card in cards.items() if not card["inactive"]} | (
+        {T.NEW_OWNER_BANKBOOK} if order.is_trade_in_subsidy else set())
+    return {str(key): card for key, card in cards.items()}, [row for row in rows if row["type"] not in moved]
+
+
 @login_required
 def order_detail(request, pk, *, commission_form=None, workspace_context_only=False):
     from sales.services import historical_delivery
@@ -5607,6 +5668,9 @@ def order_detail(request, pk, *, commission_form=None, workspace_context_only=Fa
             or document_type in subsidy_documents
         )
     ]
+    tradein_docs, subsidy_list_rows = _tradein_card_documents(
+        order, subsidy_document_rows, subsidy_documents, subsidy_evidence,
+    )
     slot_groups = group_slots(document_slots(
         order, request, registration_document_rows, subsidy_document_rows,
     ))
@@ -5714,13 +5778,15 @@ def order_detail(request, pk, *, commission_form=None, workspace_context_only=Fa
                 item for item in registration_missing if item not in {"完成配車", "實際領牌日期", "車牌號碼"}
             ],
             "subsidy_document_rows": subsidy_document_rows,
+            "subsidy_list_rows": subsidy_list_rows,
+            "tradein_docs": tradein_docs,
             "other_subsidy_documents": order.subsidy_documents.filter(
                 document_type=SubsidyDocument.DocumentType.OTHER
             ),
             "subsidy_missing": subsidy_missing,
             "legacy_history": legacy_history,
             "subsidy_document_progress": order.subsidy_document_progress(),
-            "subsidy_form": SubsidyDataForm(instance=order, auto_id="subsidy_%s"),
+            "subsidy_form": _subsidy_form_outside_fields(SubsidyDataForm(instance=order, auto_id="subsidy_%s")),
             "subsidy_item_formset": SubsidyItemFormSet(instance=order, prefix="subsidy_items"),
             "subsidy_name_suggestions": subsidy_name_suggestions(),
             "change_cards": build_order_change_cards(order.changes.all(), profit_unlocked=profit_is_unlocked(request)),

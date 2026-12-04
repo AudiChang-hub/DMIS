@@ -1,0 +1,29 @@
+{% comment %}T-428（使用者 2026-12-04）：有汰舊時，舊車資料跟著行照、報廢證明、回收管制聯走，左圖右文。
+欄位只搬位置、歸屬不變：車牌屬補助表單（form="subsidy-data-form"），其餘屬營運表單（form="ops-old-vehicle-form"）。
+沒有財務權限時只顯示車牌，報廢、回收日期旁放一行說明（跟原本一樣不顯示值）。沒有汰舊時照舊用 _ops_old_vehicle_inline.html。{% endcomment %}
+<div class="tradein-card__scrap">
+  <h4>舊車與報廢</h4>
+  <div class="tradein-docs tradein-docs--vehicle">
+    <div class="tradein-doc" data-tradein-doc="old_vehicle_registration">
+      {% include "sales/_tradein_doc_side.html" with side=tradein_docs.old_vehicle_registration %}
+      <div class="tradein-doc__fields tradein-doc__fields--pair">
+        <div class="field"><label for="{{ plate.id_for_label }}">舊車車牌</label>{{ plate }}</div>
+        {% if form %}
+        {% include "sales/_field.html" with field=form.old_vehicle_engine_number %}
+        {% include "sales/_field.html" with field=form.old_vehicle_brand %}
+        {% include "sales/_field.html" with field=form.old_vehicle_displacement_cc %}
+        {% include "sales/_field.html" with field=form.old_vehicle_manufactured_on %}
+        {% endif %}
+      </div>
+    </div>
+    <div class="tradein-doc" data-tradein-doc="scrap_certificate">
+      {% include "sales/_tradein_doc_side.html" with side=tradein_docs.scrap_certificate %}
+      <div class="tradein-doc__fields">{% if form %}{% include "sales/_field.html" with field=form.scrapped_on %}{% else %}<p class="tradein-doc__note">報廢與回收日期由有財務權限的人員填寫</p>{% endif %}</div>
+    </div>
+    <div class="tradein-doc" data-tradein-doc="recycling_receipt">
+      {% include "sales/_tradein_doc_side.html" with side=tradein_docs.recycling_receipt %}
+      <div class="tradein-doc__fields">{% if form %}{% include "sales/_field.html" with field=form.recycled_on %}{% else %}<p class="tradein-doc__note">報廢與回收日期由有財務權限的人員填寫</p>{% endif %}</div>
+    </div>
+  </div>
+  {% if form %}<p class="autosave-status" data-autosave-mirror="ops-old-vehicle-form" role="status" aria-live="polite"></p>{% endif %}
+</div>

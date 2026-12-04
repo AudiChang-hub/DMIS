@@ -94,14 +94,19 @@ class PayoutAccountVisibilityTests(TestCase):
         )
         response = self.subsidy_page(user)
         self.assertEqual(response.status_code, 200)
-        self.assertNotContains(response, "撥款銀行與匯款帳戶")
+        # T-428：存摺封面旁有「撥款銀行與匯款帳戶」小標，改以唯讀區塊本身判斷。
+        self.assertNotContains(response, "data-payout-summary")
+        self.assertNotContains(response, "subsidy-payout is-readonly")
         self.assertContains(response, 'name="operations-remittance_account"')
 
     def test_user_without_order_work_cannot_see_or_reveal(self):
         user = self.make_user("viewer", orders=(True, False))
         response = self.subsidy_page(user)
         self.assertEqual(response.status_code, 200)
-        self.assertNotContains(response, "撥款銀行與匯款帳戶")
+        # T-428：存摺封面旁只剩一行「由財務人員登記」說明，不出現任何撥款欄位或值。
+        self.assertNotContains(response, "data-payout-summary")
+        self.assertNotContains(response, "subsidy-payout")
+        self.assertNotContains(response, BANK)
         self.assertNotContains(response, FULL_ACCOUNT)
         reveal = self.client.post(reverse("order_payout_reveal", args=[self.order.pk]))
         self.assertEqual(reveal.status_code, 403)
@@ -113,4 +118,6 @@ class PayoutAccountVisibilityTests(TestCase):
         response = self.client.post(reverse("order_payout_reveal", args=[self.order.pk]))
         self.assertEqual(response.status_code, 403)
         page = self.subsidy_page(user)
-        self.assertNotContains(page, "撥款銀行與匯款帳戶")
+        self.assertNotContains(page, "data-payout-summary")
+        self.assertNotContains(page, "subsidy-payout")
+        self.assertNotContains(page, BANK)

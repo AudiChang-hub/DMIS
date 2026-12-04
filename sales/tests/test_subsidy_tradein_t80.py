@@ -110,9 +110,12 @@ class SubsidyStepTests(lifecycle.OrderLifecycleTests.__bases__[0]):
         for gone in ("申請汰舊／政府補助", 'name="is_trade_in_subsidy"', 'name="old_owner_household_address"',
                      'name="old_vehicle_valuation"', 'name="old_vehicle_tax"', "補助撥款追蹤", 'id="subsidy-agency-summary"'):
             self.assertNotIn(gone, html)
+        # T-428（使用者 2026-12-04）：撥款銀行與匯款帳戶從標題列搬到存摺封面旁，歸屬照舊是營運表單。
         head = html.split('<div class="subsidy-items__head">', 1)[1].split("{{", 1)[0].split('data-form-list', 1)[0]
-        self.assertRegex(head, r'name="operations-bank_name"[^>]*form="ops-subsidy-form"|form="ops-subsidy-form"[^>]*name="operations-bank_name"')
-        self.assertIn('name="operations-remittance_account"', head)
+        self.assertNotIn('name="operations-bank_name"', head)
+        bankbook = html.split('data-tradein-doc="new_owner_bankbook"', 1)[1].split("</section>", 1)[0]
+        self.assertRegex(bankbook, r'name="operations-bank_name"[^>]*form="ops-subsidy-form"|form="ops-subsidy-form"[^>]*name="operations-bank_name"')
+        self.assertIn('name="operations-remittance_account"', bankbook)
         self.assertLess(html.index('data-subsidy-items'), html.index('id="tradein-card-title"'))
         self.assertIn('id="ops-subsidy-form"', html)
         self.assertIn('id="ops-old-vehicle-form"', html)

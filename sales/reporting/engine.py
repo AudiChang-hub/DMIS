@@ -39,12 +39,14 @@ KEY_SORTERS = {**{key: age_sort_key for key in AGE_DIMENSIONS}, "family_color": 
 # T-189：車行／平台名稱維度依報表＋圖卡固定的銷售來源顯示「車行」「平台」或「車行／平台」；鍵值與篩選參數不變。
 SCOPED_DEALER_LABELS = {frozenset({"車行"}): "車行", frozenset({"網路平台"}): "平台"}
 NEUTRAL_DEALER_LABEL = "車行／平台"
+# T-418：圖卡副標與圖表 CSV 欄名拿掉「舊報表／原／（比對用）」；只改顯示名稱，DIMENSIONS、鍵值與已存報表不變。
+DISPLAY_DIMENSION_LABELS = {"legacy_motor_type": "車種分類", "legacy_model": "型號"}
 
 
 def display_dimension(dimension, config=None, card=None):
-    """畫面與圖表 CSV 共用的維度名稱；只有 legacy_dealer 依固定條件改名。"""
+    """畫面與圖表 CSV 共用的維度名稱；legacy_dealer 依固定條件改名，其餘先看 DISPLAY_DIMENSION_LABELS。"""
     if dimension != "legacy_dealer":
-        return DIMENSIONS.get(dimension, "")
+        return DISPLAY_DIMENSION_LABELS.get(dimension) or DIMENSIONS.get(dimension, "")
     fixed = None
     for scope in ((config or {}).get("fixed_filters") or {}, (card or {}).get("fixed_filters") or {}):
         if scope.get("legacy_source"):
@@ -103,7 +105,7 @@ SCOPE_LOOKUPS = {"brand": "vehicle_model__brand", "energy": "vehicle_model__ener
 # 設計器依此順序列條件；銷售來源（T-183）取代來源類型的位置，來源類型只為舊設定保留。
 SCOPE_LABELS = {"brand": "品牌", "energy": "能源別", "payment_type": "付款方式", "legacy_source": "銷售來源", "source_type": "來源類型", "source": "車行／平台", "model": "指定車型"}
 SCOPE_LOOKUPS["model_presence"] = "report_model_presence"
-SCOPE_LABELS["model_presence"] = "原型號完整性（比對用）"
+SCOPE_LABELS["model_presence"] = "型號完整性"
 SCOPE_LOOKUPS["legacy_energy"] = "report_legacy_energy"
 SCOPE_LABELS["legacy_energy"] = "油車／電車分類"
 MODEL_TEXT_SCOPES = {

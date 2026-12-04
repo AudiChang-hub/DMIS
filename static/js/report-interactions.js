@@ -83,9 +83,9 @@ function reportEmptyState(chart) {
   }
   return box;
 }
-/* T-311 月份切換圖的圖例與註記：圖例每個細分加上合計與占比（占圖卡合計）；圖下一行說明進行中的月份與未填日期。只做顯示用加總。 */
+/* T-311 月份切換圖的圖例與註記：圖例每個細分加上合計（T-418 起只寫張數，占比看浮動提示與圓餅）；圖下一行說明進行中的月份與未填日期。只做顯示用加總。 */
 function reportMonthSwitchNotes(chart, plotNode, groups, monthRows, currentPeriod) {
-  const doc = chart.ownerDocument, total = Number(chart.dataset.total) || 0;
+  const doc = chart.ownerDocument;
   const unit = chart.dataset.metricLabel === '訂單台數' ? ' 張' : '';
   const sums = new Map();
   chart.querySelectorAll('[data-stack-segment]').forEach(segment => {
@@ -97,7 +97,7 @@ function reportMonthSwitchNotes(chart, plotNode, groups, monthRows, currentPerio
     const label = entry.textContent.trim(), value = sums.get(label);
     if (value === undefined) return;
     const count = doc.createElement('small'); count.className = 'report-series-legend__count';
-    count.textContent = `${Number(value).toLocaleString('zh-TW')}${unit} · ${reportFraction(value, total).toFixed(1)}%`;
+    count.textContent = `${Number(value).toLocaleString('zh-TW')}${unit}`;
     entry.append(count);
   });
   const notes = [];
@@ -170,6 +170,15 @@ function reportStackPlot(chart, groups, totalsRows, {interactiveSegments = false
       element('text', {x:left - 8, y:y + 4, 'text-anchor':'end', class:'report-plot-tick'}, tick(maximum * index / 4));
     }
     const every = Math.max(1, Math.ceil(order.length / Math.max(1, Math.floor(plotWidth / 52))));
+    // T-418：最後一期只寫月份（當月靠斜線辨識）；依估計字寬，超出右緣就靠右對齊，前一個標籤離它不到 6px 就略過。
+    const tickText = item => { const parts = reportDateParts(item.label); return parts?.month ? `${Number(parts.month)}月` : item.label; };
+    const tickWidth = text => [...text].reduce((sum, ch) => sum + (ch.codePointAt(0) > 255 ? 13 : 7.5), 0);
+    const center = index => left + step * index + step / 2, lastIndex = order.length - 1;
+    const lastPlace = text => {
+      const w = tickWidth(text), middle = center(lastIndex);
+      return middle + w / 2 > width - 2 ? {x:width - 2, anchor:'end', left:width - 2 - w} : {x:middle, anchor:'middle', left:middle - w / 2};
+    };
+    const lastParts = reportDateParts(order[lastIndex]?.label || ''), lastTick = lastPlace(tickText(order[lastIndex]));
     let lastYear = '';
     order.forEach((item, index) => {
       const x = left + step * index + (step - barWidth) / 2;
@@ -186,9 +195,19 @@ function reportStackPlot(chart, groups, totalsRows, {interactiveSegments = false
       if (index === peak || index === latest) element('text', {x:x + barWidth / 2, y:bottom - offset - 7, 'text-anchor':'middle', class:'report-bar-total-label report-plot-value', 'pointer-events':'none'}, item.row.dataset.pointDisplay);
       const parts = reportDateParts(item.label);
       // 最後一期固定標示；太靠近它的間隔標籤略過，避免文字重疊（T-245）。
-      if ((index % every === 0 && order.length - 1 - index >= every / 2) || index === order.length - 1) {
-        element('text', {x:x + barWidth / 2, y:bottom + 17, 'text-anchor':'middle', class:partial ? 'report-plot-tick report-plot-tick--partial' : 'report-plot-tick'}, (parts?.month ? `${Number(parts.month)}月` : item.label) + (partial ? '·進行中' : ''));
-        if (parts?.month && parts.year !== lastYear) { element('text', {x:x + barWidth / 2, y:bottom + 32, 'text-anchor':'middle', class:'report-plot-tick report-plot-year'}, parts.year); lastYear = parts.year; }
+      let show = index === lastIndex || (index % every === 0 && order.length - 1 - index >= every / 2);
+      if (show && index !== lastIndex) {
+        const yearRight = parts?.month && parts.year !== lastYear ? center(index) + tickWidth(parts.year) / 2 : -Infinity;
+        const lastYearLeft = lastParts?.month && lastParts.year !== parts?.year ? lastPlace(lastParts.year).left : Infinity;
+        if (center(index) + tickWidth(tickText(item)) / 2 + 6 > lastTick.left || yearRight + 6 > lastYearLeft) show = false;
+      }
+      if (show) {
+        const place = index === lastIndex ? lastTick : {x:x + barWidth / 2, anchor:'middle'};
+        element('text', {x:place.x, y:bottom + 17, 'text-anchor':place.anchor, class:partial ? 'report-plot-tick report-plot-tick--partial' : 'report-plot-tick'}, tickText(item));
+        if (parts?.month && parts.year !== lastYear) {
+          const yearPlace = index === lastIndex ? lastPlace(parts.year) : place;
+          element('text', {x:yearPlace.x, y:bottom + 32, 'text-anchor':yearPlace.anchor, class:'report-plot-tick report-plot-year'}, parts.year); lastYear = parts.year;
+        }
       }
       const hit = element('rect', {x:left + step * index, y:top - 18, width:step, height:plotHeight + 18, fill:'transparent'});
       hit.classList.add('report-month-target'); attach(hit, item.row);
@@ -427,7 +446,7 @@ function reportDetailReturnTarget(trigger, root) {
   return root.querySelector(".report-row-selected a") || root.querySelector("[data-report-exploration]");
 }
 if (typeof module !== "undefined" && module.exports) module.exports = {reportWrapLabel, reportPointText, reportFraction, reportScopeCount, reportPageRange, reportToggleSelection, reportAxisMaximum, reportDebounce, reportUpdateError, reportOverviewColor, reportElectricColor, reportSlotColor, reportMonthSummary, initReportTablePagination, reportChartOverviewColor, reportOverviewSeriesColor, reportStackPlot, reportTooltipPlacement};
-if (typeof module !== "undefined" && module.exports) Object.assign(module.exports, {reportFilterDelay, reportDateRangeError, reportMultiSummary, reportDetailTrigger, reportDetailReturnTarget});
+if (typeof module !== "undefined" && module.exports) Object.assign(module.exports, {reportFilterDelay, reportDateRangeError, reportMultiSummary, reportDetailTrigger, reportDetailReturnTarget, reportMonthSwitchNotes});
 function initReportVisuals(root) {
   "use strict";
   if (typeof document === "undefined") return;

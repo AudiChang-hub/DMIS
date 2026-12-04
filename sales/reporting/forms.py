@@ -27,6 +27,7 @@ DESIGNER_DIMENSION_LABELS = {
     "energy": "能源別（油車、電動、輕型電動…）",
     "legacy_energy": "油車／電車",
     "legacy_motor_type": "車種類別（白牌、綠牌、速克達…）",
+    "legacy_model": "型號",  # T-418：原本顯示「原型號文字」
     "source": "賣出車行（含平台）",
     "recipient": "傭金歸屬車行",
     "legacy_dealer": "車行／平台",

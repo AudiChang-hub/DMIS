@@ -12,6 +12,7 @@ class FakeElement {
     this.classList = {add: (...n) => { this.attrs.class = [...new Set([...this.cn(), ...n])].join(' '); }, contains: n => this.cn().includes(n)};
     this.append(...children);
   }
+  set className(v) { this.attrs.class = String(v); }
   cn() { return (this.attrs.class || '').split(/\s+/).filter(Boolean); }
   append(...items) { items.forEach(i => { if (typeof i === 'string') this.ownText += i; else { i.parent = this; this.children.push(i); } }); }
   prepend(i) { i.parent = this; this.children.unshift(i); }

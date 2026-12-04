@@ -152,7 +152,9 @@
   const draftStatus = byId("draft-status");
   const draftStatusMessage = byId("draft-status-message");
   const draftDeleteForm = byId("draft-delete-form");
-  const draftDeleteButton = byId("draft-delete-button");
+  // T-433 A-15：手機精靈另有頁底的「刪除這份草稿」；出現、停用與「刪除中…」都和操作列那顆一起處理，各自還原原本的字。
+  const draftDeleteButtons = [...document.querySelectorAll(".draft-delete-button")];
+  draftDeleteButtons.forEach(button => { button.dataset.label = button.textContent; });
   const editingPresence = byId("editing-presence");
   const validationSummary = byId("form-validation-summary");
   const collaborationStatus = byId("collaboration-status");
@@ -2080,19 +2082,21 @@
   }
 
   function enableDraftDelete(draftPk) {
-    if (!draftDeleteForm || !draftDeleteButton || !draftPk) return;
+    if (!draftDeleteForm || !draftDeleteButtons.length || !draftPk) return;
     draftDeleteForm.action = draftDeleteForm.dataset.deleteUrlTemplate.replace(
       "00000000-0000-0000-0000-000000000000",
       draftPk,
     );
-    draftDeleteButton.hidden = false;
+    draftDeleteButtons.forEach(button => { button.hidden = false; });
   }
 
   draftDeleteForm?.addEventListener("submit", async event => {
     event.preventDefault();
     if (!confirm("確定刪除這份草稿及暫存的證件照片嗎？刪除後無法復原。")) return;
-    draftDeleteButton.disabled = true;
-    draftDeleteButton.textContent = "刪除中…";
+    draftDeleteButtons.forEach(button => {
+      button.disabled = true;
+      button.textContent = "刪除中…";
+    });
     try {
       const response = await fetch(draftDeleteForm.action, {
         method: "POST",
@@ -2108,16 +2112,18 @@
       submittingOrder = true;
       location.assign(data.redirect_url);
     } catch (error) {
-      draftDeleteButton.disabled = false;
-      draftDeleteButton.textContent = "刪除草稿";
+      draftDeleteButtons.forEach(button => {
+        button.disabled = false;
+        button.textContent = button.dataset.label;
+      });
       setDraftStatus("error", error.message);
     }
   });
 
   function setExclusiveEditingLocked(locked) {
     orderForm.classList.toggle("is-editing-locked", locked);
-    // 以 form 屬性併入、放在表單外的欄位（例如其他費用）一併鎖定。
-    new Set([...orderForm.querySelectorAll("input, select, textarea, button"), ...orderForm.elements]).forEach(control => {
+    // 以 form 屬性併入、放在表單外的欄位（例如其他費用）一併鎖定；頁底的刪除鈕（T-433）跟操作列那顆一起停用。
+    new Set([...orderForm.querySelectorAll("input, select, textarea, button"), ...orderForm.elements, ...draftDeleteButtons]).forEach(control => {
       if (control.type === "hidden") return;
       if (locked) {
         if (control.disabled) control.dataset.wasDisabled = "1";

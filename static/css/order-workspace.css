@@ -353,6 +353,16 @@
   :is(.order-compact-bar__name, .order-compact-bar__recipient b) { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
   .order-hero-note__text { display: block; overflow: visible; -webkit-line-clamp: none; }
 }
+/* T-433 A-14（使用者 2026-12-04）：手機版（≤860px）訂單頁頁頂順序改成「← 全部訂單」→ 精簡列（客戶名＋狀態＋換步驟）→ 頁首（備註、編號、收款、資料列）→ 步驟。
+   模板不動（電腦版與讀屏順序照舊），只用 flex order 把頁首和它後面的區塊排到精簡列後面；編輯模式沒有精簡列，不受影響。
+   區塊間距（11-14）：flex 裡上下外距不合併，四塊（返回列／精簡列／頁首／步驟）之間統一 12px，和返回列下方相同。 */
+@media (max-width: 860px) {
+  .workspace-order:has(> .order-compact-anchor) { display: flex; flex-direction: column; }
+  .workspace-order:has(> .order-compact-anchor) > .order-hero,
+  .workspace-order:has(> .order-compact-anchor) > .order-hero ~ :not(.order-compact-anchor) { order: 1; }
+  .workspace-order:has(> .order-compact-anchor) > .order-compact-anchor { margin-bottom: var(--space-3); }
+  .workspace-order:has(> .order-compact-anchor) > .order-hero { margin-bottom: 0; }
+}
 /* T-251（使用者 2026-11-19）：手機版訂單頁頂端區塊已常駐客戶名稱、狀態與儲存狀態，頁首的大名稱列只留給讀屏
    （h1 仍是頁面標題、儲存狀態仍會播報），畫面上不再重複；名稱旁的備註便條照常顯示。編輯模式沒有 .order-hero，不受影響。 */
 @media (max-width: 860px) {

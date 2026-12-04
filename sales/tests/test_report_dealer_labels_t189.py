@@ -47,7 +47,7 @@ class DesignerDropdownTests(SimpleTestCase):
         self.assertFalse(any(OLD in label for label in options.values()))
         # 其他維度名稱不變。
         self.assertEqual(options["legacy_sales_source"], "銷售來源")
-        self.assertEqual(options["legacy_motor_type"], "車種類別（白牌、綠牌、速克達…）")
+        self.assertEqual(options["legacy_motor_type"], "車種分類")
 
 
 class DesignerFormTests(TestCase):

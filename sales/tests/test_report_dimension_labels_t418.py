@@ -29,6 +29,7 @@ class DesignerMenuT418Tests(SimpleTestCase):
         groups = dict(designer_dimension_choices())
         options = dict(choice for group in groups.values() for choice in group)
         self.assertEqual(options["legacy_model"], "型號")
+        self.assertEqual(options["legacy_motor_type"], "車種分類")
         self.assertFalse(any("原型號文字" in label or "舊報表車種分類" in label for label in options.values()))
         legacy = [key for key, _ in groups["沿用原 Excel 報表的分類"]]
         self.assertIn("legacy_model", legacy)

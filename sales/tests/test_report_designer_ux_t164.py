@@ -154,7 +154,7 @@ class ReportDesignerUxT164Tests(TestCase):
         self.assertCountEqual(keys, list(DIMENSIONS))
         self.assertEqual(len(keys), len(set(keys)))
         self.assertTrue(all("比對用" not in label for options in groups.values() for _, label in options))
-        self.assertIn(("legacy_motor_type", "車種類別（白牌、綠牌、速克達…）"), groups["常用"])
+        self.assertIn(("legacy_motor_type", "車種分類"), groups["常用"])
         series = form.fields["series"].choices
         self.assertEqual(series[0], ("", "不細分"))
 

@@ -31,7 +31,7 @@ SOURCE_LABELS = {
     "data_maintenance": "資料維護區",
     "inventory_list": "車輛庫存",
     "inventory_receipt_list": "進車紀錄",
-    "transfer_signoff_list": "調車紀錄",
+    "transfer_signoff_list": "調出紀錄",
     "customer_list": "客戶查詢",
     "customer_detail": "客戶資料",
     "vehicle_brand_list": "車輛品牌",

@@ -2797,6 +2797,8 @@ input.acquisition-choice { position: absolute; width: 1px; height: 1px; margin: 
   justify-content: space-between; border-bottom: 1px solid var(--line);
 }
 .inventory-history-section .section-heading h2 { margin: 2px 0 0; font-size: var(--text-md); }
+/* T-430 B-03：位置異動標題下的說明行（和調出紀錄分開）。 */
+.inventory-history-note { margin: 0; padding: var(--space-3) var(--space-5); border-bottom: 1px solid var(--line); font-size: var(--text-sm); line-height: 1.55; }
 .inventory-transfer-head, .inventory-transfer-row {
   display: grid; grid-template-columns: 180px 1fr 1fr 1.5fr; gap: var(--stack-gap-sm);
 }

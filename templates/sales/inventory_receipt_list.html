@@ -7,7 +7,7 @@
 {% include "sales/_page_back.html" with fallback_url=inventory_url label="返回車輛庫存" %}
 <section class="hero-row compact-hero">
   <div><p class="eyebrow">車輛庫存</p><h1>進車紀錄</h1><p class="muted">依進車日期查詢某段時間進了哪幾台車；也可依車型、車色與來源（公司進車／車行調車）篩選。列出所有車輛，包含之後已售出或已調出的。</p></div>
-  <div class="hero-actions"><a class="button ghost" href="{% url 'transfer_signoff_list' %}">調車紀錄</a></div>
+  <div class="hero-actions"><a class="button ghost" href="{% url 'transfer_signoff_list' %}">調出紀錄</a></div>
 </section>
 <form method="get" class="inventory-filters transfer-record-filters" aria-label="進車紀錄篩選">
   <div class="inventory-filter"><label for="receipt-from">進車日期（起）</label><input id="receipt-from" type="date" name="from" value="{{ selected.from }}"></div>

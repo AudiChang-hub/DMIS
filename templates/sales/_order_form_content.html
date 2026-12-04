@@ -353,7 +353,7 @@
 </form>
 {% if not editing_order %}
 {# T-433 A-15（使用者 2026-12-04）：手機精靈的「刪除草稿」放在頁面最底下（不在拇指常掃到的操作列）；和操作列那顆同一個表單、同時出現，電腦版不顯示。 #}
-{% if wizard %}<button class="button draft-delete-button draft-delete-button--page" type="submit" form="draft-delete-form"{% if not draft %} hidden{% endif %}>刪除這份草稿</button>{% endif %}
+{% if wizard %}<button class="button danger-outline draft-delete-button draft-delete-button--page" type="submit" form="draft-delete-form"{% if not draft %} hidden{% endif %}>刪除這份草稿</button>{% endif %}
 <form
   method="post"
   action="{% if draft %}{% url 'draft_delete' draft.pk %}{% else %}{% url 'draft_delete' '00000000-0000-0000-0000-000000000000' %}{% endif %}"

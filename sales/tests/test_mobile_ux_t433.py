@@ -79,7 +79,7 @@ class WizardMobileTidyPageTests(TestCase):
     def test_page_bottom_delete_button_after_form_in_sync_with_nav_button(self):
         page = self.step_page("owner")
         after_form = page.split('id="order-form"', 1)[1].split("</form>", 1)[1]
-        button = re.search(r'<button class="button draft-delete-button draft-delete-button--page" type="submit" form="draft-delete-form"( hidden)?>刪除這份草稿</button>', after_form)
+        button = re.search(r'<button class="button danger-outline draft-delete-button draft-delete-button--page" type="submit" form="draft-delete-form"( hidden)?>刪除這份草稿</button>', after_form)
         self.assertIsNotNone(button)
         self.assertIsNone(button.group(1))  # 已有草稿就顯示
         self.assertLess(after_form.index("draft-delete-button--page"), after_form.index('id="draft-delete-form"'))
@@ -123,7 +123,7 @@ class WizardMobileTidyAssetTests(SimpleTestCase):
         self.assertIn(">刪除草稿</button>", old)
         self.assertNotIn("draft-delete-button--page", old)
         # 頁底那顆與說明切換只在精靈出現。
-        self.assertIn('{% if wizard %}<button class="button draft-delete-button draft-delete-button--page"', content)
+        self.assertIn('{% if wizard %}<button class="button danger-outline draft-delete-button draft-delete-button--page"', content)
         self.assertIn('{% if wizard %}<details class="form-heading__help">', content)
 
 

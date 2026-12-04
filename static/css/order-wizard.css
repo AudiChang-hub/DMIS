@@ -163,7 +163,7 @@ button.wizard-bar__link:hover { border-color: var(--line-strong); }
     color: var(--red-ink); background: none; border-color: transparent; box-shadow: none;
     font-size: var(--text-sm); font-weight: 800; text-decoration: underline; text-underline-offset: 3px;
   }
-  .button.draft-delete-button--page:hover { background: var(--red-soft); }
+  .button.draft-delete-button--page:hover { background: var(--red-soft); border-color: transparent; }
   .button.draft-delete-button--page:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
   .button.draft-delete-button--page:disabled { opacity: .65; cursor: wait; }
 }

@@ -24,9 +24,11 @@ def read(path):
 
 
 def block_after(css, marker):
+    """說明註解加上緊接的 @media 區塊（到區塊結尾的「\\n}」為止）。"""
+    css = css.replace("\r\n", "\n")
     start = css.index(marker)
-    end = css.find("\n/* ", start + 1)
-    return css[start:] if end == -1 else css[start:end]
+    end = css.index("\n}", css.index("@media", start))
+    return css[start:end + 2]
 
 
 class OrderPageCompactFirstTests(SimpleTestCase):

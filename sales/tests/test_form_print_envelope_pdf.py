@@ -42,7 +42,7 @@ class EnvelopeDirectPrintTests(TestCase):
             self.assertEqual(size, (210, 170))
         first = "".join(pages[0].extract_text().split())
         self.assertIn("王小明", first)
-        self.assertIn("車型：UQ125DA", first)
+        self.assertIn("車型：SUI125（UQ125DA）", first)  # T-417：信封印「車種（型號）」
 
     def test_same_layout_as_preview_for_gas_envelopes(self):
         orders = list(SalesOrder.objects.select_related("vehicle_model", "source").filter(pk__in=[self.order.pk, self.other.pk]).order_by("pk"))

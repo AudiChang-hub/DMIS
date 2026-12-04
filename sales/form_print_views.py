@@ -25,7 +25,7 @@ TAB_CHOICES = (("open", "進行中"), ("delivered", "已交車"), ("all", "全�
 
 def _orders(user):
     return scoped_orders(user).exclude(status=SalesOrder.Status.DRAFT).select_related(
-        "source", "vehicle_model", "color", "allocated_vehicle", "operations",
+        "source", "vehicle_model__family", "color", "allocated_vehicle", "operations",
         "installment_company_master", "legacy_snapshot",
     )
 

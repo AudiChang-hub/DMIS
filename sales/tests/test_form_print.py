@@ -143,8 +143,8 @@ class FormPrintServiceTests(TestCase):
         self.assertIn('w:top="2098" w:right="1134" w:bottom="851"', sections[1])
         text = docx_text(document)
         self.assertIn(f"{self.source.name} 王&lt;小明&gt;", text)  # T-238：車行印名稱
-        self.assertIn("車型：UQ125DA", text)
-        self.assertIn("車型：EV076SZV", text)
+        self.assertIn("車型：SUI 125（UQ125DA）", text)  # T-417：信封印「車種（型號）」
+        self.assertIn("車型：e-ADDRESS（EV076SZV）", text)
         self.assertIn("車控密碼：0912345678", text)
         self.assertNotIn("{{", document)
 

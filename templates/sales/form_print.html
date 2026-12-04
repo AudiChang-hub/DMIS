@@ -92,7 +92,7 @@
         <tbody>
           {% for row in rows %}
           <tr data-order="{{ row.order.pk }}" data-number="{{ row.order.number }}" data-name="{{ row.values.owner_name }}"
-              data-vehicle="{{ row.values.model_number }}{% if row.values.color %}・{{ row.values.color }}{% endif %}"
+              data-vehicle="{{ row.values.model_label }}{% if row.values.color %}・{{ row.values.color }}{% endif %}"
               data-note="{{ row.receipt_note }}" data-address="{{ row.values.delivery_address }}" data-id-note="{{ row.id_copy_note }}">
             <td class="form-print__pick-col" data-label="勾選">
               <label class="form-print__row-pick"><input type="checkbox" data-row-pick aria-label="勾選 {{ row.order.number }} 建議的套表"><span aria-hidden="true"></span></label>
@@ -105,7 +105,7 @@
             </td>
             <td data-label="車輛">
               <div class="form-print__vehicle">
-                <span><span class="form-print__energy{% if row.electric %} is-electric{% endif %}">{% if row.electric %}電{% else %}油{% endif %}</span>{{ row.values.model_number }}{% if row.values.color %}・{{ row.values.color }}{% endif %}</span>
+                <span><span class="form-print__energy{% if row.electric %} is-electric{% endif %}">{% if row.electric %}電{% else %}油{% endif %}</span>{{ row.values.model_label }}{% if row.values.color %}・{{ row.values.color }}{% endif %}</span>
                 <small>{{ row.values.plate|default:"尚未領牌" }}{% if row.values.identifier %}・{{ row.values.identifier }}{% endif %}</small>
               </div>
             </td>

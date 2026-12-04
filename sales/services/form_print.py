@@ -64,7 +64,7 @@ FORM_BY_KEY = {form.key: form for form in FORMS}
 FORM_FIELD_SOURCES = {
     "車行": "車行名稱；本店、平台單空白",
     "車主名稱": "訂單車主姓名／公司名稱",
-    "車種型號": "機種的純型號（沒有時用車型名稱）",
+    "車種型號": "信封印「車種（型號）」，例如 76 Belt（EV076SZV），和型號相同或沒有型號時只印一次；其他套表印機種的純型號（沒有時用車型名稱）",
     "顏色": "訂單車色",
     "油：引擎號碼_電：車身號碼": "配車的引擎號碼（油車）或車身號碼（電車）；匯入舊單用歷史號碼",
     "車牌號碼": "最終車牌號碼",
@@ -167,6 +167,27 @@ def has_control_password(order):
     return bool(order.is_electric_vehicle and getattr(profile, "vehicle_control_password_encrypted", ""))
 
 
+# Excel 匯入對不到主檔時掛的佔位車型品牌（legacy_import._placeholder_model）。
+LEGACY_PLACEHOLDER_BRAND = "歷史資料"
+
+
+def _model_label(model):
+    """信封與套表列印列表的車型：「車種（型號）」（T-417，和報表中心 T-410 同口徑）。
+
+    車種取機種主檔名稱，沒有機種主檔用車型名稱（Excel 匯入對不到主檔的佔位車型，名稱就是原始型號文字）；
+    沒有型號、型號和車種相同（不計空白與大小寫）時只印一次。簽收單、交車確認表等仍用純型號 model_number。
+    """
+    from sales.reporting.tree_filter import family_name
+
+    number = _text(model.model_number)
+    if _text(model.brand) == LEGACY_PLACEHOLDER_BRAND:  # 匯入佔位車型：照舊印原始型號文字（空白時是 UNKNOWN）
+        return number or _text(model.name)
+    name = _text(family_name(model))
+    if not name or not number or "".join(number.split()).casefold() == "".join(name.split()).casefold():
+        return name or number  # 只差空白、大小寫也算相同，例如 SUI 125／SUI125
+    return f"{name}（{number}）"
+
+
 def _old_owner(order, field, old_value):
     """舊車主資料：同一人或該欄沒填時，改用新車主的同一欄（使用者 2026-10-14）。"""
     if order.old_owner_same_as_owner or not _text(old_value):
@@ -196,6 +217,7 @@ def form_values(order, *, reveal_secrets=False):
         "brand": brand,
         "maker": MAKER_NAMES.get(brand.upper(), brand),
         "model_number": _text(model.model_number) or _text(model.name),
+        "model_label": _model_label(model),
         "color": _text(order.color.label if order.color_id else ""),
         "identifier": _identifier(order),
         "identifier_label": "車身號碼" if order.is_electric_vehicle else "引擎號碼",
@@ -964,6 +986,8 @@ def _envelope_section(electric):
 
 def _envelope_body(order, values):
     body = (ENVELOPE_TEMPLATE_DIR / ("ev.xml" if order.is_electric_vehicle else "oil.xml")).read_text(encoding="utf-8").strip()
+    # 原稿合併欄位仍叫 {{model_number}}，信封印「車種（型號）」（T-417）。
+    values = {**values, "model_number": values.get("model_label", values["model_number"])}
     for key in ENVELOPE_FIELDS:
         body = body.replace("{{%s}}" % key, escape(" ".join(values[key].splitlines())))
     return body

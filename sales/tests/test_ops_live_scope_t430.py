@@ -1,6 +1,6 @@
-"""T-430（T-400 線①）營運總表：即時區塊標籤與非本月提醒（C-05）。只改顯示，數字不變。"""
+"""T-430（T-400 線①）營運總表：即時區塊標籤與非本月提醒（C-05）、上月的比較基準說法（C-18）。只改顯示，數字不變。"""
 import re
-from datetime import datetime
+from datetime import date, datetime
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
@@ -11,6 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from sales.models import OrderOperationsProfile, SalesOrder, VehicleColor, VehicleModel
+from sales.services import operations_cockpit
 
 NOW = datetime(2026, 12, 4, 10, 0, tzinfo=ZoneInfo("Asia/Taipei"))
 SCOPE = "今天 12/4 的即時數字・不跟期間切換"
@@ -69,3 +70,38 @@ class LiveScopeTests(TestCase):
         ytd = re.sub(r"<[^>]+>", "", self.page("ytd"))
         self.assertIn("你在看今年至今（2026 年 1 月 1 日–12 月 4 日）。", ytd)
         self.assertIn("上面四張卡是這段期間的數字", ytd)
+
+    # ── C-18 ──
+
+    def test_last_month_comparison_wording(self, _now):
+        self.make_order(date(2026, 11, 5))
+        self.make_order(date(2026, 10, 7))
+        self.make_order(date(2025, 11, 9))
+        cockpit = self.client.get(reverse("operations_report"), {"period": "last_month"}).context["cockpit"]
+        chips = cockpit["pulse"]["count"]["chips"]
+        self.assertEqual([(chip["key"], chip["label"]) for chip in chips],
+                         [("previous", "前一個月（10 月）"), ("last_year", "去年同月（2025/11）")])
+        headline = "".join(part["text"] for part in cockpit["headline"])
+        self.assertIn("比前一個月（10 月）持平、比去年同月（2025/11）持平", headline)
+        html = self.page("last_month")
+        self.assertNotIn("上月同期", html)
+        self.assertNotIn("去年同期 ", html.split('id="ops-mix-title"')[0])   # 頁首與四張卡不再說「去年同期」
+
+    def test_month_and_ytd_keep_existing_wording(self, _now):
+        self.make_order(date(2026, 12, 2))
+        self.make_order(date(2026, 11, 2))
+        cockpit = self.client.get(reverse("operations_report"), {"period": "month"}).context["cockpit"]
+        self.assertEqual([(chip["key"], chip["label"]) for chip in cockpit["pulse"]["count"]["chips"]],
+                         [("previous", "上月同期"), ("last_year", "去年同期")])
+        self.assertIn("比上月同期", "".join(part["text"] for part in cockpit["headline"]))
+        cockpit = self.client.get(reverse("operations_report"), {"period": "ytd"}).context["cockpit"]
+        self.assertEqual([(chip["key"], chip["label"]) for chip in cockpit["pulse"]["count"]["chips"]],
+                         [("last_year", "去年同期")])
+
+    def test_home_summary_finds_previous_chip_by_key(self, _now):
+        view = {"pulse": {"count": {"value": 3, "chips": [{"key": "previous", "label": "前一個月（10 月）"}]},
+                          "sales": {"value": 1, "chips": []}},
+                "attention": [], "windows": {}, "generated_at": NOW, "flags": {"operations": True}}
+        summary = operations_cockpit.home_summary(view)
+        self.assertEqual(summary["count"]["chip"]["label"], "前一個月（10 月）")
+        self.assertIsNone(summary["sales"]["chip"])

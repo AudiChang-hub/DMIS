@@ -1,7 +1,7 @@
 """營運總表駕駛艙（T-167，使用者 2026-11-13 選 A 案）：公司現在好不好、為什麼、哪裡要處理。
 
 - 只彙總既有服務的結果，不新增金額或狀態規則；顯示門檻見 BUSINESS_RULES「營運總表顯示門檻」。
-- 比較基準：上月同期與去年同期並列、份量相同；走勢是近 12 個月今年 vs 去年。
+- 比較基準：上月同期與去年同期並列、份量相同（「上月」時寫成前一個月、去年同月，T-430）；走勢是近 12 個月今年 vs 去年。
 - 先算出全部指標（純資料，可快取），再依檢視者權限遮蔽；權限見 `for_viewer`。
 - 快取鍵含版號、日期、期間與資料指紋（各表筆數＋最後更新時間）：部署新版或資料一改就重算；
   不在指紋內的異動（例如只改車型、車行資料）最晚 CACHE_SECONDS 後反映。`refresh=True` 略過快取。
@@ -906,9 +906,24 @@ def _amount_text(value, unit):
     return f"${value:,.0f}" if unit == "元" else f"{value:,.0f} {unit}"
 
 
-def _chips(metric, unit, has_previous):
+COMPARISON_LABELS = {"previous": "上月同期", "last_year": "去年同期"}
+
+
+def _comparison_labels(period, windows):
+    """比較基準的說法（T-430 C-18）：只改字，比較的期間不變。「上月」比的是前一個整月與去年同月。"""
+    if period != "last_month":
+        return dict(COMPARISON_LABELS)
+    start = windows["current"][0]
+    previous_start = windows["previous"][0]
+    return {"previous": f"前一個月（{previous_start.month} 月）",
+            "last_year": f"去年同月（{start.year - 1}/{start.month}）"}
+
+
+def _chips(metric, unit, has_previous, labels=None):
+    labels = labels or COMPARISON_LABELS
     chips = []
-    for key, pct_key, label in (("previous", "vs_previous", "上月同期"), ("last_year", "vs_last_year", "去年同期")):
+    for key, pct_key in (("previous", "vs_previous"), ("last_year", "vs_last_year")):
+        label = labels[key]
         if key == "previous" and not has_previous:
             continue
         base, pct = metric[key], metric[pct_key]
@@ -917,16 +932,17 @@ def _chips(metric, unit, has_previous):
         else:
             tone = "up" if pct > 0 else "down" if pct < 0 else "flat"
             change = "持平" if pct == 0 else f"{pct:+.0f}%".replace("-", "−")
-        chips.append({"label": label, "base": _amount_text(base, unit), "change": change, "tone": tone})
+        chips.append({"key": key, "label": label, "base": _amount_text(base, unit), "change": change, "tone": tone})
     return chips
 
 
-def _headline(view, has_previous, attention_count):
+def _headline(view, has_previous, attention_count, labels=None):
+    labels = labels or COMPARISON_LABELS
     count = view["pulse"]["count"]
     period_word = {"month": "本月至今", "last_month": "上月", "ytd": "今年至今"}[view["period"]]
     parts = [{"text": f"{period_word} "}, {"text": f"{count['value']:,}", "tone": "num"}, {"text": " 台"}]
     comparisons = []
-    for pct_key, label in (("vs_previous", "上月同期"), ("vs_last_year", "去年同期")):
+    for pct_key, label in (("vs_previous", labels["previous"]), ("vs_last_year", labels["last_year"])):
         if pct_key == "vs_previous" and not has_previous:
             continue
         pct = count[pct_key]
@@ -1239,9 +1255,10 @@ def for_viewer(data, flags):
     if flags["incentives"]:
         view["campaigns"] = data["campaigns"]
     has_previous = data["windows"]["previous"] is not None
+    labels = _comparison_labels(data["period"], data["windows"])
     for key, unit in (("count", "台"), ("sales", "元"), ("profit", "元"), ("new_orders", "張")):
         if key in pulse:
-            pulse[key] = {**pulse[key], "chips": _chips(pulse[key], unit, has_previous)}
+            pulse[key] = {**pulse[key], "chips": _chips(pulse[key], unit, has_previous, labels)}
     if not flags["links"]["order_list"]:
         pulse["new_orders"].pop("url", None)
         # 沒有全部訂單權限：副標與「怎麼算」只留文字，不給連結（T-320）。
@@ -1255,7 +1272,7 @@ def for_viewer(data, flags):
         if "flow" in view:
             view["flow"] = {**view["flow"], "stages": [{**stage, "aside": [{**kind, "url": ""} for kind in stage["aside"]]}
                                                        for stage in view["flow"]["stages"]]}
-    view["headline"] = _headline(view, has_previous, len(attention))
+    view["headline"] = _headline(view, has_previous, len(attention), labels)
     view.update(_live_scope(data))
     return view
 
@@ -1283,7 +1300,11 @@ def home_summary(view):
     pulse = view["pulse"]
 
     def previous_chip(metric):
-        return next((chip for chip in metric.get("chips", []) if chip["label"] == "上月同期"), None)
+        # T-430 C-18：用固定鍵找，不靠中文字（「上月」時說法不同）；沒有鍵的舊格式才看字。
+        def is_previous(chip):
+            return chip["key"] == "previous" if "key" in chip else chip.get("label") == COMPARISON_LABELS["previous"]
+
+        return next((chip for chip in metric.get("chips", []) if is_previous(chip)), None)
 
     attention = view["attention"]
     return {

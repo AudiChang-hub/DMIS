@@ -342,6 +342,19 @@ html[data-theme="night-blue"] .ops {
   font-weight: 700;
 }
 
+/* T-430 C-18：「上月」時比較基準寫成「前一個月（10 月）」「去年同月（2025/11）」，字較長；
+   放不下時整段換行，不在字中間斷開（本月的短字照舊一行）。 */
+.ops-chip {
+  flex-wrap: wrap;
+  column-gap: var(--space-2);
+  row-gap: 0;
+}
+
+.ops-chip > span,
+.ops-chip > b {
+  white-space: nowrap;
+}
+
 .ops-chip--up b {
   color: var(--green-ink);
 }

@@ -97,10 +97,28 @@
 .report-reader-shell .report-chart .report-pie-legend > a:focus-visible { outline:3px solid var(--focus-ring, var(--amber)); outline-offset:1px; }
 .report-reader-shell .report-chart .report-pie-legend .report-overview-legend__name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; overflow-wrap:normal; font-weight:650; }
 .report-pie-legend__other .report-overview-legend__name { color:var(--muted); }
+/* T-418 E：「其他」包含的項目收合成「包含 N 項」（details，預設收起）；展開是單欄清單，名稱左、張數右，約 8 列高後捲動。 */
 .report-pie-legend__members { grid-column:2 / -1; margin:0; font-size:var(--text-xs); line-height:1.5; color:var(--muted); }
-/* 成員連結是行內文字：蓋掉圖例列的 grid（.report-reader-shell .report-overview-legend a）與 overflow-wrap:anywhere，否則一字一行。 */
-.report-reader-shell .report-chart .report-pie-legend .report-pie-legend__members a { display:inline; grid-template-columns:none; gap:0; padding:0; border:0; border-radius:0; background:none; font-weight:inherit; overflow-wrap:normal; color:inherit; text-decoration:underline; text-decoration-color:var(--line-strong); text-underline-offset:2px; }
-.report-reader-shell .report-chart .report-pie-legend .report-pie-legend__members a:hover { color:var(--ink); background:none; }
+.report-pie-legend__members > summary { display:inline-flex; align-items:center; gap:var(--space-1); min-height:28px; padding-right:var(--space-1); border-radius:var(--radius-xs); color:var(--ink-soft); font-weight:650; cursor:pointer; list-style:none; transition:color var(--dur-1) var(--ease-out); }
+.report-pie-legend__members > summary::-webkit-details-marker { display:none; }
+.report-pie-legend__members > summary::after { content:""; width:5px; height:5px; margin:0 0 3px 2px; border-right:1.5px solid currentColor; border-bottom:1.5px solid currentColor; transform:rotate(45deg); transition:transform var(--dur-1) var(--ease-out), margin var(--dur-1) var(--ease-out); }
+.report-pie-legend__members[open] > summary::after { margin:3px 0 0 2px; transform:rotate(-135deg); }
+.report-pie-legend__members > summary:hover { color:var(--ink); }
+.report-pie-legend__members > summary:focus-visible { outline:3px solid var(--focus-ring); outline-offset:1px; }
+.report-pie-legend__members > ul { max-height:calc(8 * (1.5em + 7px)); margin:var(--space-1) 0 0; padding:0; overflow-y:auto; overscroll-behavior:contain; list-style:none; }
+.report-pie-legend__members li { display:grid; grid-template-columns:minmax(0, 1fr) auto; align-items:baseline; column-gap:var(--space-3); padding:3px 0; border-top:1px solid var(--line-soft); font-variant-numeric:tabular-nums; }
+.report-pie-legend__members li > :first-child { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.report-pie-legend__count { color:var(--ink-soft); font-weight:650; }
+.report-pie-legend__members .report-pie-legend__unlisted, .report-pie-legend__members .report-pie-legend__unlisted .report-pie-legend__count { color:var(--muted); }
+/* 成員連結是清單一列的名稱格：蓋掉圖例列的 grid（.report-reader-shell .report-overview-legend a）與 overflow-wrap:anywhere，否則一字一行。 */
+.report-reader-shell .report-chart .report-pie-legend .report-pie-legend__members a { display:block; grid-template-columns:none; gap:0; padding:0; border:0; border-radius:var(--radius-xs); background:none; font-weight:500; overflow-wrap:normal; white-space:nowrap; color:var(--ink-soft); text-decoration:underline; text-decoration-color:var(--line-strong); text-underline-offset:2px; }
+.report-reader-shell .report-chart .report-pie-legend .report-pie-legend__members a:hover { color:var(--ink); background:none; text-decoration-color:currentColor; }
+.report-reader-shell .report-chart .report-pie-legend .report-pie-legend__members a:focus-visible { outline:3px solid var(--focus-ring); outline-offset:-1px; }
+/* 總車輛／電動車／油車頁並排的兩張圓餅卡等高（只限 .report-sales-overview，共用的 .report-grid 不動）。 */
+.report-reader-shell .report-sales-overview .report-grid > .report-chart:has(.report-pie) { align-self:stretch; }
+@media (prefers-reduced-motion: reduce) {
+  .report-pie-legend__members > summary, .report-pie-legend__members > summary::after { transition:none; }
+}
 @container (min-width: 480px) {
   .report-pie__inner { grid-template-columns:minmax(180px, 220px) minmax(0, 1fr); gap:var(--space-6); justify-items:stretch; }
   .report-reader-shell .report-chart .report-pie svg.report-pie__plot { width:100%; }
@@ -136,11 +154,22 @@
 /* T-311 車行／平台排行＋每月熱度格（report-heat.js）：單色藍階 5 階（--heat-1～5，定義在 app.css 主題區塊），
    淺格深字、深格白字；桌機一列＝名稱｜台數橫條與占比｜每月格子，容器窄於 640px 時名稱與台數一行、格子排在下一行。 */
 .report-heat-wrap { --heat-0:var(--surface-soft); container-type:inline-size; display:grid; gap:var(--space-3); margin-top:var(--space-2); }
-.report-heat-scroll { min-width:0; overflow-x:auto; }
-.report-heat { display:grid; min-width:0; font-size:var(--text-sm); font-variant-numeric:tabular-nums; }
+.report-heat-scroll { min-width:0; overflow-x:auto; scroll-padding-left:calc(20 * var(--text-sm) + 2 * var(--space-3)); } /* T-418：方向鍵移動時讓出凍結的兩欄 */
+.report-heat { display:grid; width:max-content; min-width:100%; font-size:var(--text-sm); font-variant-numeric:tabular-nums; }
 .report-heat__row { display:grid; grid-template-columns:minmax(6.5em, 10em) minmax(7.5em, 10em) minmax(0, 1fr); align-items:center; column-gap:var(--space-3); padding:2px 0; }
 .report-heat__months { display:grid; grid-template-columns:repeat(var(--report-heat-months), minmax(1.9rem, 1fr)); gap:2px; }
-.report-heat__head { align-items:end; padding-bottom:var(--space-2); color:var(--muted); font-size:var(--text-xs); }
+/* T-418：欄寬用 em 計，表頭列本身不縮字級（否則表頭欄比資料列窄、月份整排錯位），縮小只套在表頭的文字上。 */
+.report-heat__head { align-items:end; padding-bottom:var(--space-2); color:var(--muted); }
+.report-heat__head > * { font-size:var(--text-xs); }
+/* T-418：左兩欄（名稱、台數·占比）凍結：表格跟內容一樣寬（sticky 才在整段捲動距離內有效），兩欄加底色並蓋住欄間空隙，
+   第二欄右側一道淡陰影提示後面可捲。每年一月那一欄左側 2px 分隔線。 */
+.report-heat__row > .report-heat__name, .report-heat__row > .report-heat__total { position:sticky; z-index:2; align-self:stretch; align-content:center; background:var(--surface); }
+.report-heat__row > .report-heat__name { left:0; box-shadow:var(--space-3) 0 0 var(--surface); }
+.report-heat__row > .report-heat__total { left:calc(10 * var(--text-sm) + var(--space-3)); /* 名稱欄寬 10em（列的字級）；不用 em，表頭這格字級較小 */ box-shadow:var(--space-3) 0 0 var(--surface), calc(var(--space-3) + 6px) 0 6px -4px color-mix(in srgb, var(--shadow-ink) 16%, transparent); }
+.report-heat__head > .report-heat__name, .report-heat__head > .report-heat__total { align-content:end; }
+.report-heat__row > .report-heat__name.report-row-selected { background:var(--surface-tint); box-shadow:inset 3px 0 var(--forest), var(--space-3) 0 0 var(--surface); }
+.report-heat .is-year-start { position:relative; }
+.report-heat .is-year-start::before { content:""; position:absolute; top:-3px; bottom:-3px; left:-2px; width:2px; border-radius:1px; background:var(--line-strong); pointer-events:none; }
 .report-heat__head .report-heat__name, .report-heat__head .report-heat__total { font-weight:650; }
 .report-heat__month { display:grid; justify-items:center; line-height:1.25; text-align:center; }
 .report-heat__month b { font-weight:650; color:var(--ink-soft); white-space:nowrap; }
@@ -175,7 +204,14 @@
 .report-heat__scale i.h4 { background:var(--heat-4); } .report-heat__scale i.h5 { background:var(--heat-5); }
 .report-heat__note { margin:0; font-size:var(--text-xs); line-height:1.55; color:var(--muted); }
 @container (max-width: 640px) {
-  .report-heat__row { grid-template-columns:minmax(0, 1fr) auto; row-gap:var(--space-1); padding:var(--space-2) 0; border-top:1px solid var(--line-soft); }
+  /* T-418：名稱與台數在月份上一行，依可視寬度（report-heat.js 量的 --report-heat-view）排，捲動月份時兩者固定；
+     第三欄只給下一行的月份撐寬。凍結的是上一行，方向鍵不用讓出左側。 */
+  .report-heat-scroll { scroll-padding-left:0; }
+  .report-heat__row { --report-heat-total:calc(var(--space-3) + 4.5em + var(--space-2) + var(--report-heat-number, 4.5em));
+    grid-template-columns:minmax(0, calc(var(--report-heat-view, 18rem) - var(--report-heat-total))) var(--report-heat-total) minmax(0, 1fr); column-gap:0; row-gap:var(--space-1); padding:var(--space-2) 0; border-top:1px solid var(--line-soft); }
+  .report-heat__row > .report-heat__name { box-shadow:none; }
+  .report-heat__row > .report-heat__total { left:calc(var(--report-heat-view, 18rem) - var(--report-heat-total)); padding-left:var(--space-3); box-shadow:none; }
+  .report-heat__row > .report-heat__name.report-row-selected { box-shadow:inset 3px 0 var(--forest); }
   .report-heat__row > .report-heat__months { grid-column:1 / -1; grid-template-columns:repeat(var(--report-heat-months), minmax(1rem, 1fr)); gap:2px; }
   .report-heat__head { border-top:0; }
   .report-heat__head .report-heat__name, .report-heat__head .report-heat__total { display:none; }
@@ -318,7 +354,9 @@
 }
 .report-matrix { display:grid; min-width:0; font-size:var(--text-sm); font-variant-numeric:tabular-nums; }
 .report-matrix__row { display:grid; grid-template-columns:minmax(6em, 12em) repeat(var(--report-matrix-columns), minmax(2rem, 1fr)) 3.5em; align-items:center; gap:2px var(--space-1); padding:1px 0; }
-.report-matrix__head { padding-bottom:var(--space-2); font-size:var(--text-xs); font-weight:650; color:var(--muted); }
+/* T-418：同熱度格，欄寬用 em 計，表頭列不縮字級，縮小只套在表頭文字上（改前 1440 表頭與格子最多差 10.7px）。 */
+.report-matrix__head { padding-bottom:var(--space-2); font-weight:650; color:var(--muted); }
+.report-matrix__head > * { font-size:var(--text-xs); }
 .report-matrix__col { text-align:center; white-space:nowrap; }
 .report-matrix__name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--ink); }
 .report-matrix__row .report-heat__cell { min-height:26px; }

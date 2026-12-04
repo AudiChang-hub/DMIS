@@ -55,7 +55,9 @@ class HeatAlignmentTests(SimpleTestCase):
             row = computed(sheet, chain(MATRIX_ANCESTORS, "div.report-matrix__row"), "font-size", ("font",))
             with self.subTest(width=width):
                 self.assertEqual(head, row)
-                self.assertEqual(computed(sheet, chain(MATRIX_ANCESTORS, "div.report-matrix__row.report-matrix__head", "span.report-matrix__col"), "font-size"), "var(--text-xs)")
+                # 表頭文字仍是小字（容器 ≤ 520px 時原本就再縮成 2xs；這個測試引擎把 @container 一律當成成立）。
+                self.assertIn(computed(sheet, chain(MATRIX_ANCESTORS, "div.report-matrix__row.report-matrix__head", "span.report-matrix__col"), "font-size"),
+                              ("var(--text-xs)", "var(--text-2xs)"))
 
 
 class HeatFrozenColumnsTests(SimpleTestCase):
@@ -76,7 +78,10 @@ class HeatFrozenColumnsTests(SimpleTestCase):
     def test_desktop_total_column_sits_right_after_name_column(self):
         css = overview_css()
         desktop = css[:css.index("@container (max-width: 640px)")]
-        self.assertRegex(desktop, r"\.report-heat__row > \.report-heat__total \{[^}]*left:calc\(10em \+ var\(--space-3\)\)")
+        # 名稱欄寬是 10em（列的字級 --text-sm）。left 不可用 em：表頭那格字級較小，em 會算短（實測表頭差 10px）。
+        self.assertRegex(desktop, r"\.report-heat__row > \.report-heat__total \{[^}]*left:calc\(10 \* var\(--text-sm\) \+ var\(--space-3\)\)")
+        self.assertRegex(desktop, r"\.report-heat__row \{[^}]*grid-template-columns:minmax\(6\.5em, 10em\) ")
+        self.assertRegex(desktop, r"\.report-heat \{[^}]*font-size:var\(--text-sm\)")
 
     def test_phone_layout_uses_visible_width_set_by_script(self):
         css = overview_css()

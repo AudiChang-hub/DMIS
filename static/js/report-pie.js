@@ -2,7 +2,7 @@
    使用者決定：原本是圓餅的地方維持圓餅，只改三件事——
    1. 圖例每項一列：色塊 · 名稱 · 數值 · 占比；名稱不換行，放不下才用「…」，滑過顯示全名（修 #5 圖例一個字一行）。
    2. 扇區標整數百分比：≥ 7% 標在環上（白字或深字取對比高者），< 7% 標在環外加短引線；小數一位的占比寫在圖例。
-   3. 超過 6 項時只畫前 5 名，其餘合併成灰色「其他」，圖例列出它包含哪些項目；原報表有上限而沒列出的部分也算進「其他」，
+   3. 超過 6 項時只畫前 5 名，其餘合併成灰色「其他」，圖例列出它包含哪些項目（T-418 起收合成清單）；原報表有上限而沒列出的部分也算進「其他」，
       各扇區加起來＝圖卡合計。資料本身就有「其他」分類時，合併項改叫「其餘 N 項」。
    只做顯示用的加總與占比，數字口徑不變；點扇區連動、中間總數照舊。 */
 const REPORT_PIE_MAX = 6;
@@ -60,6 +60,32 @@ function reportPieDistinct(doc, items) {
 function reportPiePercent(value, total) {
   const share = total > 0 ? value / total * 100 : 0;
   return share > 0 && share < .5 ? '<1%' : `${Math.round(share)}%`;
+}
+
+/* T-418 E：「其他」包含哪些項目收合成「包含 N 項」（預設收起，原生 details 可用鍵盤開關）；展開是單欄清單，
+   名稱靠左（沿用原本的下鑽連結）、張數靠右，約 8 列高後捲動；原報表未列出的張數放最後一列，也算一項。 */
+function reportPieMembers(doc, slice, unit) {
+  const box = doc.createElement('details'); box.className = 'report-pie-legend__members';
+  const summary = doc.createElement('summary');
+  summary.textContent = `包含 ${slice.merged.length + (slice.hidden > 0 ? 1 : 0)} 項`;
+  const list = doc.createElement('ul');
+  slice.merged.forEach(member => {
+    const item = doc.createElement('li'), link = member.row.querySelector('[data-report-drill]');
+    const name = link ? link.cloneNode(false) : doc.createElement('span');
+    name.textContent = member.label; name.title = member.label;
+    const value = doc.createElement('span'); value.className = 'report-pie-legend__count';
+    value.textContent = member.display ?? Number(member.value).toLocaleString('zh-TW');
+    item.append(name, value); list.append(item);
+  });
+  if (slice.hidden > 0) {
+    const item = doc.createElement('li'); item.className = 'report-pie-legend__unlisted';
+    const name = doc.createElement('span'); name.textContent = '原報表未列出的';
+    const value = doc.createElement('span'); value.className = 'report-pie-legend__count';
+    value.textContent = `${Number(slice.hidden).toLocaleString('zh-TW')}${unit}`;
+    item.append(name, value); list.append(item);
+  }
+  box.append(summary, list);
+  return box;
 }
 
 function renderReportPie(chart, rows, attach) {
@@ -129,19 +155,7 @@ function renderReportPie(chart, rows, attach) {
   slices.forEach(slice => {
     if (slice.other) {
       const item = entry('div', slice); item.classList.add('report-pie-legend__other');
-      const detail = doc.createElement('p'); detail.className = 'report-pie-legend__members';
-      if (slice.merged.length) {
-        detail.append('含 ');
-        slice.merged.forEach((member, index) => {
-          if (index) detail.append('、');
-          const link = member.row.querySelector('[data-report-drill]');
-          const text = `${member.label} ${member.display}`;
-          if (link) { const copy = link.cloneNode(false); copy.textContent = text; detail.append(copy); } else detail.append(text);
-        });
-      }
-      const unit = chart.dataset.metricLabel === '訂單台數' ? ' 張' : '';
-      if (slice.hidden > 0) detail.append(`${slice.merged.length ? '；' : ''}原報表未列出的 ${Number(slice.hidden).toLocaleString('zh-TW')}${unit}`);
-      item.append(detail); legend.append(item); return;
+      item.append(reportPieMembers(doc, slice, chart.dataset.metricLabel === '訂單台數' ? ' 張' : '')); legend.append(item); return;
     }
     const link = slice.row.querySelector('[data-report-drill]');
     const item = entry(link ? 'a' : 'div', slice);
@@ -152,4 +166,4 @@ function renderReportPie(chart, rows, attach) {
   const inner = doc.createElement('div'); inner.className = 'report-pie__inner'; inner.append(svg, legend);
   host.classList.add('report-pie'); host.replaceChildren(inner);
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = {reportPieRank, reportPiePercent};
+if (typeof module !== 'undefined' && module.exports) module.exports = {reportPieRank, reportPiePercent, reportPieMembers};

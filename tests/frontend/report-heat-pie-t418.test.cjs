@@ -82,7 +82,7 @@ const el = (doc, tag, className = '', data = {}, text = '') => {
 };
 /* 車行版熱度格的原始 DOM：每列一家車行、每段一個月。 */
 function dealerChart(doc, months, dealers) {
-  const chart = el(doc, 'section', 'report-chart', {dimension: 'dealer', 'metric-label': '訂單台數', total: '0'});
+  const chart = el(doc, 'section', 'report-chart', {dimension: 'dealer', series: 'month', 'metric-label': '訂單台數', total: '0'});
   chart.append(el(doc, 'h2', '', {}, '電動車車行每月銷售'));
   const stacks = el(doc, 'div', 'report-stacks');
   const tbody = el(doc, 'tbody');

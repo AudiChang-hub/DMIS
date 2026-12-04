@@ -24,6 +24,17 @@ function reportHeatMonths(labels) {
   }
   return all;
 }
+/* T-418：每年一月那一欄（不含第一欄）左側畫分隔線，表頭、各列、每月合計都加。 */
+function reportHeatYearStart(months, index) {
+  return index > 0 && /\/01$/.test(months[index] || '');
+}
+/* T-418：手機排版（容器 ≤ 640px）名稱與台數固定在可視範圍內，需要捲動容器的可視寬度與最寬的台數數字寬度；
+   CSS 用這兩個變數排欄寬與凍結位置。轉螢幕、縮放視窗、側邊面板讓位時由 ResizeObserver 重算。 */
+function reportHeatFit(scroll, box) {
+  const numbers = [...box.querySelectorAll('.report-heat__total strong')].map(number => number.getBoundingClientRect().width);
+  box.style.setProperty('--report-heat-view', `${Math.round(scroll.clientWidth || 0)}px`);
+  box.style.setProperty('--report-heat-number', `${Math.ceil(Math.max(0, ...numbers))}px`);
+}
 /* 從原本的堆疊圖 DOM 整理成「列＝車行／平台、欄＝月份」。 */
 function reportHeatData(chart) {
   const caption = group => group.querySelector('.report-stack-caption strong').textContent.trim();
@@ -102,6 +113,7 @@ function renderReportHeat(chart, {currentMonth = ''} = {}) {
     if (partial) { cell.classList.add('is-partial'); cell.append(make('em', '', '進行中')); }
     cell.append(make('small', '', year !== lastYear ? year : ''));
     cell.setAttribute('aria-label', `${year}年${Number(number)}月${partial ? '（進行中）' : ''}`);
+    if (reportHeatYearStart(data.months, monthHead.children.length)) cell.classList.add('is-year-start');
     lastYear = year; monthHead.append(cell);
   });
   head.append(nameHead, totalHead, monthHead); box.append(head);
@@ -136,6 +148,7 @@ function renderReportHeat(chart, {currentMonth = ''} = {}) {
         cell.classList.add('has-orders'); cell.append(button);
       } else { cell.title = title; cell.setAttribute('aria-label', title); }
       if (month === currentMonth) cell.classList.add('is-partial');
+      if (reportHeatYearStart(data.months, column)) cell.classList.add('is-year-start');
       months.append(cell);
     });
     row.append(name, total, months); return row;
@@ -165,9 +178,11 @@ function renderReportHeat(chart, {currentMonth = ''} = {}) {
   const footTotal = make('span', 'report-heat__total'); footTotal.setAttribute('role', 'cell');
   footTotal.append(make('strong', '', data.total.toLocaleString('zh-TW')));
   const footMonths = make('span', 'report-heat__months');
-  data.months.forEach(month => {
+  data.months.forEach((month, column) => {
     const value = all.reduce((sum, entity) => sum + (entity.cells[month] || 0), 0);
-    const cell = make('span', 'report-heat__sum', value.toLocaleString('zh-TW')); cell.setAttribute('role', 'cell'); footMonths.append(cell);
+    const cell = make('span', 'report-heat__sum', value.toLocaleString('zh-TW')); cell.setAttribute('role', 'cell');
+    if (reportHeatYearStart(data.months, column)) cell.classList.add('is-year-start');
+    footMonths.append(cell);
   });
   foot.append(footName, footTotal, footMonths); box.append(foot);
 
@@ -192,6 +207,12 @@ function renderReportHeat(chart, {currentMonth = ''} = {}) {
   if (notes.length) wrap.append(make('p', 'report-heat__note', `${notes.join('；')}。`));
   const stacks = chart.querySelector('.report-stacks');
   stacks.before(wrap); stacks.hidden = true;
+  reportHeatFit(scroll, box);
+  const view = doc.defaultView;
+  if (view?.ResizeObserver) {
+    const observer = new view.ResizeObserver(() => { if (scroll.isConnected) reportHeatFit(scroll, box); else observer.disconnect(); });
+    observer.observe(scroll);
+  } else view?.addEventListener?.('resize', () => { if (scroll.isConnected) reportHeatFit(scroll, box); });
   // 原本「只顯示前 N 個系列、背景空白為未顯示部分」的說明是給堆疊圖的；熱度格已把未列出的併成「其他平台」並另寫註記。
   chart.querySelectorAll(':scope > .report-notice').forEach(note => { if (note.textContent.includes('依系列排序顯示前')) note.hidden = true; });
   chart.querySelector('.report-series-legend')?.setAttribute('hidden', '');
@@ -452,5 +473,5 @@ function initReportHeatDrawer(doc, win) {
   return {current: () => drawer};
 }
 if (typeof document !== 'undefined' && typeof window !== 'undefined') initReportHeatDrawer(document, window);
-if (typeof module !== 'undefined' && module.exports) module.exports = {reportHeatLevel, reportHeatMonths, renderReportHeat, reportHeatMonthText, reportHeatCellLabel,
+if (typeof module !== 'undefined' && module.exports) module.exports = {reportHeatLevel, reportHeatMonths, reportHeatYearStart, reportHeatFit, renderReportHeat, reportHeatMonthText, reportHeatCellLabel,
   reportHeatCellUrl, reportHeatNeighbor, reportHeatFailure, reportHeatRoom, createReportHeatDrawer, initReportHeatDrawer};

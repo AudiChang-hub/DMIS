@@ -2435,7 +2435,8 @@ input[type="file"].form-control { padding: var(--space-3); }
 .registration-completion.is-ready { color: var(--action-text); background: var(--mint); }
 .registration-completion button:disabled { cursor: not-allowed; opacity: .45; }
 /* 「確認完成」按鈕不被說明文字擠成兩行（T-172）。 */
-.registration-completion > form { flex: none; }
+.registration-completion > form, .registration-completion__next { flex: none; }
+.registration-completion__next > span { margin-left: var(--space-1); }
 .registration-completion .button { white-space: nowrap; }
 .delivery-stage > p { margin: var(--stack-gap-sm) var(--stack-gap) var(--stack-gap); color: var(--muted); }
 .info-card { background: var(--blue-soft); border: 1px solid var(--blue-border); }
@@ -4169,6 +4170,11 @@ input.acquisition-choice { position: absolute; width: 1px; height: 1px; margin: 
 .delivery-completion-actions__copy { display: grid; max-width: 760px; gap: var(--space-1); }
 .delivery-completion-actions__copy strong { color: var(--action-text); font-size: var(--text-base); }
 .delivery-completion-actions__copy p { margin: 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.5; }
+/* T-401 A-11：預設說明與「還差 $X」原因二擇一顯示，排法同原本說明；原因用琥珀色標題。 */
+.delivery-completion-actions__copy > div { display: grid; gap: var(--space-1); }
+.delivery-completion-actions__copy > [hidden] { display: none; }
+.delivery-short strong { color: var(--amber); }
+.delivery-short a { color: var(--action-text); font-weight: 700; white-space: nowrap; }
 .delivery-completion-actions .button { min-width: 180px; flex: 0 0 auto; }
 @media (max-width: 600px) {
   .maintenance-section__heading { align-items: start; flex-direction: column; gap: var(--space-1); }
@@ -5529,6 +5535,8 @@ html[aria-busy="true"], html[aria-busy="true"] body { cursor: progress; }
 .reception-confirmation dl.reception-confirmation__money {grid-template-columns:minmax(100px,max-content) minmax(0,1fr);column-gap:var(--space-5);}
 .reception-confirmation__amount {font-variant-numeric:tabular-nums;}
 .reception-confirmation .is-result {color:var(--action-text);font-weight:800;}
+/* T-401 A-31：兩顆列印鈕的差別寫在按鈕列下方，小字、和按鈕列同寬。 */
+.reception-confirmation .form-actions-note {margin:var(--space-3) 0 0;color:var(--muted);font-size:var(--text-xs);line-height:1.6;}
 .status-pill.status-deletion_pending { background: var(--amber-border-strong); color: var(--amber-ink); border: 2px solid var(--amber-strong); font-weight: 800; }
 
 /* ===== 選車流程 ===== */
@@ -6196,7 +6204,11 @@ main { animation: page-fade var(--dur-3) var(--ease-out); }
   border-radius: var(--radius-pill); font: inherit; font-size: var(--text-xs); font-weight: 800; cursor: pointer;
 }
 .side-nav__close { width: 32px; padding: 0; font-size: var(--text-md, 1rem); }
-.side-nav__pin[aria-pressed="true"] { color: var(--on-accent); background: var(--forest); border-color: var(--forest); }
+/* T-401 A-10：釘選鈕改次要樣式（白底細框）＋圖釘；固定中只把圖釘填色、字改主色，不再整顆實心。 */
+.side-nav__pin { display: inline-flex; align-items: center; gap: var(--space-2); }
+.side-nav__pin[aria-pressed="true"] { color: var(--action-text); border-color: var(--line-strong); }
+.side-nav__pin[aria-pressed="true"] .nav-pin__head { fill: currentColor; }
+.nav-pin__icon { flex: none; }
 .side-nav__pin:focus-visible, .side-nav__close:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 .side-nav__body { display: grid; align-content: start; overflow-y: auto; padding: var(--space-3); gap: var(--space-3); overscroll-behavior: contain; }
 .side-nav__list { display: grid; gap: 2px; }

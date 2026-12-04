@@ -301,23 +301,28 @@ class ClosingConfirmCardTests(FlowPromptBase):
 
 
 class SubmittedPageTests(FlowPromptBase):
-    """A-31：看得到訂單的帳號，「查看這筆訂單」是主按鈕且排第一；「再建立一筆」改一般按鈕。"""
+    """A-31：看得到訂單的帳號，「查看這筆訂單」是唯一的主按鈕；「再建立一筆」改一般按鈕。
+    主按鈕位置依 UI 規範放在按鈕列最後（test_ui_consistency.test_primary_action_is_last_in_action_rows）。"""
 
-    def test_view_order_is_primary_and_first(self):
+    def submitted_page(self):
         order, _vehicle = self.make_order()
+        SalesOrder.objects.filter(pk=order.pk).update(submitted_by=self.user)  # 成立頁只給建單者本人看
         self.client.force_login(self.user)
-        page = self.client.get(reverse("order_submitted", args=[order.pk])).content.decode()
-        actions = page.split('<div class="form-actions">', 1)[1].split("</div>", 1)[0]
+        response = self.client.get(reverse("order_submitted", args=[order.pk]))
+        self.assertEqual(response.status_code, 200)
+        return order, response.content.decode()
+
+    def test_view_order_is_the_primary_action(self):
+        order, page = self.submitted_page()
+        actions = page.rsplit('<div class="form-actions">', 1)[1].split("</div>", 1)[0]
         detail = reverse("order_detail", args=[order.pk])
-        self.assertTrue(actions.lstrip().startswith(f'<a class="button primary" href="{detail}">查看這筆訂單</a>'), actions)
+        self.assertTrue(actions.rstrip().endswith(f'<a class="button primary" href="{detail}">查看這筆訂單</a>'), actions)
         self.assertNotIn('class="button primary" href="' + reverse("order_start"), actions)
         self.assertRegex(actions, r'<a class="button secondary" href="[^"]+">再建立一筆</a>')
         self.assertEqual(actions.count("button primary"), 1)
 
     def test_print_difference_note(self):
-        order, _vehicle = self.make_order()
-        self.client.force_login(self.user)
-        page = self.client.get(reverse("order_submitted", args=[order.pk])).content.decode()
+        _order, page = self.submitted_page()
         self.assertIn("「列印本筆訂購單」只印訂購單；「列印全部客戶簽署文件」會連個資同意書", page)
 
 

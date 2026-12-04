@@ -34,6 +34,27 @@ function bindDeliveryForms(scope = document) {
     // 應收回到大於 0 時恢復。送出時後端以最新應收判斷，應收 0 不填實收也不記 0 元收款。
     const requiredMark = amount.labels?.[0]?.querySelector("em");
     const zeroHint = fieldset.querySelector("[data-balance-hint-zero]");
+    // 實收不足時在按鈕旁直接寫原因（T-401 A-11）：還差多少、應收與目前填的實收；足額後恢復原本的說明。
+    const copy = form.querySelector("[data-delivery-copy]");
+    const shortBox = form.querySelector("[data-delivery-short]");
+    const shortTitle = form.querySelector("[data-delivery-short-title]");
+    const shortDetail = form.querySelector("[data-delivery-short-detail]");
+    // 錨點跳轉會把焦點清掉：改成捲到實收欄並把游標放進去，沒有 JavaScript 時照常跳到尾款區。
+    form.querySelector("[data-delivery-short-link]")?.addEventListener("click", (event) => {
+      event.preventDefault();
+      amount.scrollIntoView?.({block: "center"});
+      amount.focus({preventScroll: true});
+    });
+    const syncShort = (due, short) => {
+      if (!shortBox) return;
+      shortBox.hidden = !short;
+      if (copy) copy.hidden = short;
+      if (!short) return;
+      const filled = amount.value !== "";
+      const received = Number(amount.value || 0);
+      if (shortTitle) shortTitle.textContent = filled ? `還差 ${money(due - received)}，補足後才能完成交車` : `先填實收金額（應收 ${money(due)}）`;
+      if (shortDetail) shortDetail.textContent = filled ? `應收 ${money(due)}、實收目前填 ${money(received)}。` : "實收足額後才能收尾款並完成交車。";
+    };
     const sync = () => {
       syncSummary();
       const due = dueNow();
@@ -47,6 +68,7 @@ function bindDeliveryForms(scope = document) {
       button.disabled = short || blocked;
       button.setAttribute("aria-disabled", String(button.disabled));
       hint?.classList.toggle("is-warning", short && amount.value !== "");
+      syncShort(due, short);
     };
     amount.addEventListener("input", sync);
     amount.addEventListener("change", sync);

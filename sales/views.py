@@ -7277,7 +7277,7 @@ def delivery_complete(request, pk):
     # 交車只進入「已交車／待結案」，結案要人員另按（T-397 A-01）；提示照實際狀態寫。
     if order.awaiting_close:
         messages.success(request, _message_with_link(
-            "車輛交付完成，訂單進入「已交車／待結案」；補助與文件處理完，再到「取消與結案」按「確認結案」。",
+            "車輛交付完成，訂單進入「已交車／待結案」；補助與文件處理完，再到「結案」按「確認結案」。",
             order_step_url(order.pk, "closing"), "前往結案",
         ))
     else:

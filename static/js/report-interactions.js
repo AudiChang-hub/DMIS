@@ -106,6 +106,12 @@ function reportMonthSwitchNotes(chart, plotNode, groups, monthRows, currentPerio
   if (current?.month) notes.push(`${Number(current.month)}月統計到今天，斜線表示尚未滿月`);
   monthRows.forEach((row, index) => {
     if (reportDateParts(labels[index] || '') || !(Number(row.dataset.pointValue) > 0)) return;
+    // T-432 C-22：依領牌日的報表，沒有日期的那組由伺服器標成「未領牌」，說清楚是還沒領牌、合計有算進去。
+    if (row.dataset.pointLabel === '未領牌') {
+      const total = Number(chart.dataset.total) || 0;
+      notes.push(`另有 ${row.dataset.pointDisplay}${unit}還沒領牌（沒有領牌日），不畫在月份圖，但算在合計 ${total.toLocaleString('zh-TW')}${unit}裡`);
+      return;
+    }
     notes.push(`另有 ${row.dataset.pointDisplay}${unit}${row.dataset.pointLabel}，不畫在月份圖，仍算在合計`);
   });
   if (!notes.length) return;

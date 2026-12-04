@@ -576,7 +576,7 @@ def records_export(request, pk):
     writer.writerow(["口徑", NOTE if grouped else record_note(report.published)])
     writer.writerow(HEADERS if grouped else [RECORD_COLUMNS[key] for key in columns])
     for order in queryset.iterator(chunk_size=250):
-        values = population_cells(order, color_labels) if grouped else [cell["value"] for cell in record_cells(order, columns)]
+        values = population_cells(order, color_labels) if grouped else [cell["value"] for cell in record_cells(order, columns, report.published.get("date_basis"))]
         writer.writerow([csv_safe(value) for value in values])
     return response
 
@@ -649,7 +649,7 @@ def count_orders(request, report, card, queryset):
     dealer = request.GET.get("label", "")
     rows = []
     for order in page:
-        cells = {cell["key"]: cell["value"] for cell in record_cells(order, COUNT_ORDER_COLUMNS)}
+        cells = {cell["key"]: cell["value"] for cell in record_cells(order, COUNT_ORDER_COLUMNS, report.published.get("date_basis"))}
         for key in ("dealer_bonus", "dealer_commission"):
             cells[key] = _count_money(cells[key])
         rows.append({"pk": order.pk, **cells, **_family_cells(order, cells), "other_recipient": bool(dealer) and cells["commission_recipient"] != dealer})
@@ -676,7 +676,7 @@ def heat_cell_orders(request, report, card, queryset):
     page = Paginator(queryset, 50).get_page(1)
     rows = []
     for order in page:
-        cells = {cell["key"]: cell["value"] for cell in record_cells(order, HEAT_CELL_COLUMNS)}
+        cells = {cell["key"]: cell["value"] for cell in record_cells(order, HEAT_CELL_COLUMNS, report.published.get("date_basis"))}
         rows.append({"pk": order.pk, **cells, **_family_cells(order, cells)})
     query = request.GET.copy()
     for key in ("inline", "view", "page"):

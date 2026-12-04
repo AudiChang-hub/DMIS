@@ -585,9 +585,14 @@ def dimension_labels(dimension, keys, queryset=None):
     return {}
 
 
-def dimension_label(dimension, raw, labels):
+def undated_label(basis):
+    """沒有日期的那一組怎麼稱呼（T-432 C-22）：依領牌日的報表是還沒領牌的單，寫「未領牌」；依其他日期的照舊。"""
+    return "未領牌" if basis == "registration_date" else "日期未填寫"
+
+
+def dimension_label(dimension, raw, labels, basis=None):
     if raw is None or raw == "":
-        return ("日期未填寫" if dimension in DATE_DIMENSIONS else "本店／未指定通路" if dimension == "source" else "未歸屬車行" if dimension == "recipient"
+        return (undated_label(basis) if dimension in DATE_DIMENSIONS else "本店／未指定通路" if dimension == "source" else "未歸屬車行" if dimension == "recipient"
                 else UNFILLED_FINANCE if dimension == "finance_company" else "未填寫")
     if dimension in DATE_DIMENSIONS:
         return raw.strftime({"year": "%Y", "month": "%Y/%m", "day": "%Y/%m/%d"}[dimension])
@@ -724,7 +729,7 @@ def card_result(config, card, filters, *, full_list=False):
         raw = row["report_key"]
         value = value_of(row)
         key = encode_key(raw)
-        label = dimension_label(dimension, raw, labels)
+        label = dimension_label(dimension, raw, labels, config["date_basis"])
         values.append({"key": key, "label": str(label), "color": dimension_color(dimension, raw, len(values)), "value": numeric_text(value),
                        "display": display_value(value), "count": row["count"]})
     maximum = max((abs(Decimal(row["value"])) for row in values if row["value"] is not None), default=Decimal(0))
@@ -762,7 +767,7 @@ def card_result(config, card, filters, *, full_list=False):
         elif card["series"] in KEY_SORTERS:
             series_keys.sort(key=KEY_SORTERS[card["series"]], reverse=card["series_sort"] == "key_desc")
         else:
-            series_keys.sort(key=lambda key: dimension_label(card["series"], key, all_series_labels), reverse=card["series_sort"] == "key_desc")
+            series_keys.sort(key=lambda key: dimension_label(card["series"], key, all_series_labels, config["date_basis"]), reverse=card["series_sort"] == "key_desc")
         other_series_keys = series_keys[card.get("series_limit", 200):]
         series_truncated = bool(other_series_keys)
         series_keys = series_keys[:card.get("series_limit", 200)]
@@ -774,7 +779,7 @@ def card_result(config, card, filters, *, full_list=False):
             from .car_colors import car_series_colors, outline
             colors = car_series_colors(series_keys)
         marks = (lambda key: {"outline": outline(colors[key])}) if car_series else (lambda key: {})
-        series_legend = [{"label": dimension_label(card["series"], key, series_labels), "color": colors[key], **marks(key)} for key in series_keys]
+        series_legend = [{"label": dimension_label(card["series"], key, series_labels, config["date_basis"]), "color": colors[key], **marks(key)} for key in series_keys]
         if other_series_keys and card.get("series_other"):
             series_legend.append({"label": "其他系列（合併）", "color": OTHER_COLOR})
         primary_values = {row["key"]: row for row in values}
@@ -787,7 +792,7 @@ def card_result(config, card, filters, *, full_list=False):
                 continue
             parent = primary_values[encode_key(cell["report_key"])]
             value = value_of(cell)
-            label = dimension_label(card["series"], cell["report_series"], series_labels)
+            label = dimension_label(card["series"], cell["report_series"], series_labels, config["date_basis"])
             parent["segments"].append({"key": "c:" + json.dumps([parent["key"], encode_key(cell["report_series"])], separators=(",", ":")),
                 "label": label, "point_label": parent["label"] + " · " + label, "value": str(value), "display": display_value(value),
                 "count": cell["count"], "color": colors[cell["report_series"]], **marks(cell["report_series"]),
@@ -802,7 +807,7 @@ def card_result(config, card, filters, *, full_list=False):
                     hidden.setdefault(encode_key(cell["report_key"]), []).append(cell)
             for row in values:
                 omitted = sorted(hidden.get(row["key"], []), key=lambda cell: (-value_of(cell), hidden_rank[cell["report_series"]]))
-                row["hidden_segments"] = [{"label": dimension_label(card["series"], cell["report_series"], series_labels),
+                row["hidden_segments"] = [{"label": dimension_label(card["series"], cell["report_series"], series_labels, config["date_basis"]),
                                            "value": str(value_of(cell)), "display": display_value(value_of(cell)), "count": cell["count"]}
                                           for cell in omitted]
         if other_series_keys and card.get("series_other"):

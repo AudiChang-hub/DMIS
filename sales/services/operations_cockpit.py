@@ -992,8 +992,21 @@ def _attention_split(items):
     return active, clear
 
 
-def _attention_items(data, flags):
-    """需要處理的全部項目（含沒有事的）；每項帶 group（T-299 四類）。"""
+def _payout_parts(row):
+    """C-10（T-430，使用者 2026-12-04 選 A）：撥款待入帳那一列的組成小字，直接用 card_terms 依三格加總，不另算。
+    例：「未交車 8＋已交車待撥款 2＋交車後未結清 5」；對帳佇列和三格張數對不上時，差額照寫。"""
+    counts = OrderedDict((label, 0) for _bucket, label, _suffix in RECONCILIATION_TERMS)
+    for term in row["card_terms"]:
+        counts[term["bucket"]] += term["count"]
+    parts = "＋".join(f"{label} {count}" for label, count in counts.items() if count)
+    if row["gap"]["count"]:
+        gap = f"對帳佇列{'多' if row['gap']['count_more'] else '少'} {row['gap']['count']} 張"
+        parts = f"{parts}；{gap}" if parts else gap
+    return parts
+
+
+def _attention_items(data, flags, reconciliation=None):
+    """需要處理的全部項目（含沒有事的）；每項帶 group（T-299 四類）。reconciliation 是 _reconciliation_terms 的結果。"""
     money, stock, flow, links = data["money"], data["stock"], data["flow"], flags["links"]
     order_url = lambda params: _url("order_list", params) if links["order_list"] else ""  # noqa: E731
     # 交車後未結清依付款方式拆成四項（T-275 第 9 項）；點進去是 risk＋pay 同一批單。
@@ -1012,11 +1025,14 @@ def _attention_items(data, flags):
          "severity": "amber", "url": order_url({"risk": "unconfirmed"})},
     ]
     if flags["reconciliation"]:
-        for row in data["reconciliation"]["channels"]:
+        reconciliation = reconciliation or _reconciliation_terms(data["reconciliation"], data["money"]["split"],
+                                                                 flags["operations"])
+        for row in reconciliation["channels"]:
             shown = flags["operations"] and row["expected"]
             items.append({"key": f"reconciliation_{row['key']}", "label": row["label"], "value": row["pending"],
                           "unit": "張", "amount": row["expected"] if shown else None,
                           "detail": ("預估金額" if row["estimated"] else "預計金額") if shown else "",
+                          "parts": _payout_parts(row) if row["pending"] else "",
                           "severity": "amber",
                           "url": _url("reconciliation_list", {"status": "pending", "by_order": 1, "channel": row["key"]})
                           if links["reconciliation_list"] else ""})
@@ -1054,6 +1070,7 @@ def _attention_items(data, flags):
     for item in items:
         item.setdefault("amount", None)
         item.setdefault("detail", "")
+        item.setdefault("parts", "")
         item["group"] = _attention_group(item["key"])
     return items
 
@@ -1141,7 +1158,8 @@ def _reconciliation_terms(reconciliation, split, show_amounts):
             for cell in split[bucket]:
                 if cell["key"] not in keys or not cell["payout_count"]:
                     continue
-                terms.append({"label": f"{bucket_label}・{labels[cell['key']]}", "count": cell["payout_count"],
+                terms.append({"label": f"{bucket_label}・{labels[cell['key']]}", "bucket": bucket_label,
+                              "count": cell["payout_count"],
                               "of": cell["count"] if cell["payout_count"] < cell["count"] else None, "suffix": suffix,
                               "amount": cell["payout"], "estimated": cell["payout_estimated"]})
         count = sum(term["count"] for term in terms)
@@ -1208,7 +1226,9 @@ def for_viewer(data, flags):
         trend.pop("negative_profit_months")
     if not flags["operations"]:
         pulse.pop("received")
-    attention_items = _attention_items(data, flags)
+    reconciliation = (_reconciliation_terms(data["reconciliation"], data["money"]["split"], flags["operations"])
+                      if flags["reconciliation"] else None)
+    attention_items = _attention_items(data, flags, reconciliation)
     attention, clear = _attention_split(attention_items)
     attention_groups = _attention_groups(attention_items)
     view = {
@@ -1233,8 +1253,7 @@ def for_viewer(data, flags):
         for bucket, rows in data["money"]["split"].items())
     view["money"] = money
     if flags["reconciliation"]:
-        view["reconciliation"] = _reconciliation_terms(data["reconciliation"], data["money"]["split"],
-                                                       flags["operations"])
+        view["reconciliation"] = reconciliation
     money["by_payment"] = _outstanding_by_payment(data["money"]["split"], view.get("reconciliation"), flags)
     if flags["dealer_payouts"]:
         view["payouts"] = data["payouts"]

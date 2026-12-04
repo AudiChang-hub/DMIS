@@ -312,3 +312,106 @@
   .inventory-location-pop, .inventory-location__button, .inventory-location__button::after { animation: none; transition: none; }
   .transfer-out-bar__go:hover { transform: none; }
 }
+
+/* T-434（T-404 B-12，使用者 2026-12-04 選 A）：手機版車輛庫存比照全部訂單（T-252）整頁收合，第一台車進第一屏。
+   頁首只留「＋ 快速進車」與「更多」；分頁一列小標籤（庫存頁自己的 .inventory-list-tabs，不改共用 .inventory-scope-tabs）；
+   搜尋常駐、其他篩選收進底部面板（按「套用」才查），套用中的條件列成小標籤；兩段說明收成一行「ⓘ」。
+   電腦版：新按鈕不顯示，選單、面板、說明以 display: contents 照原樣攤開。 */
+.inventory-more-toggle, .inventory-filter-open, .inventory-filter-chips, .inventory-filter-sheet__head, .inventory-filter-sheet__actions, .inventory-help__toggle { display: none; }
+.inventory-more-menu, .inventory-filters .inventory-filter-sheet, .inventory-help, .inventory-help__body { display: contents; color: inherit; }
+@keyframes inventory-filter-sheet-in { from { transform: translateY(32px); opacity: 0; } }
+@media (max-width: 860px) {
+  .inventory-list-hero > div:first-child > p.muted { display: none; }
+  .inventory-list-hero .hero-actions { position: relative; flex-wrap: nowrap; gap: var(--space-3); }
+  .inventory-list-hero .hero-actions > .button { flex: 1 1 0; min-width: 0; min-height: var(--control-h); padding-inline: var(--space-3); justify-content: center; }
+  .inventory-more-toggle { display: inline-flex; align-items: center; gap: var(--space-2); }
+  .inventory-more-toggle .ui-chevron { margin-top: calc(-1 * var(--space-1)); }
+  .inventory-more-toggle[aria-expanded="true"] .ui-chevron { margin-top: var(--space-1); transform: rotate(225deg); }
+  .inventory-list-hero .inventory-more-menu {
+    position: absolute; z-index: 30; top: calc(100% + var(--space-2)); right: 0;
+    display: none; width: min(18rem, 100%); flex-direction: column; align-items: stretch; gap: 2px; padding: var(--space-2);
+    background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-md);
+    box-shadow: 0 14px 36px color-mix(in srgb, var(--shadow-ink) 18%, transparent);
+  }
+  .inventory-list-hero.is-actions-open .inventory-more-menu { display: flex; }
+  .inventory-list-hero .inventory-more-menu > .button { flex: none; width: 100%; min-height: 44px; justify-content: flex-start; border-color: transparent; background: transparent; white-space: normal; }
+  .inventory-list-hero .inventory-more-menu > .button:hover { background: var(--surface-soft); }
+
+  .inventory-list-tabs {
+    display: flex; padding: var(--space-1); gap: var(--space-1);
+    overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none;
+  }
+  .inventory-list-tabs::-webkit-scrollbar { display: none; }
+  .inventory-list-tabs .inventory-scope-tab { flex: 0 0 auto; min-height: 44px; padding: 0 var(--space-2) 0 var(--space-3); gap: var(--space-2); white-space: nowrap; scroll-snap-align: start; }
+  .inventory-list-tabs .inventory-scope-tab b { min-width: 26px; height: 26px; font-size: var(--text-xs); }
+  .inventory-list-tabs .inventory-scope-tab:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: -3px; }
+
+  .inventory-filters.inventory-filters--stock { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--space-2); }
+  .inventory-filters--stock .inventory-filter-fields { grid-template-columns: minmax(0, 1fr); }
+  .inventory-filters--stock .inventory-filter--search > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+  .inventory-filters--stock > .inventory-filter-actions { display: none; }
+  .inventory-filter-open { display: inline-flex; grid-column: 2; min-height: var(--control-h); padding-inline: var(--space-4); align-items: center; gap: var(--space-2); white-space: nowrap; }
+  .inventory-filter-open [data-inventory-filter-count]:not(:empty) {
+    display: inline-grid; min-width: 22px; height: 22px; padding: 0 var(--space-1); place-items: center;
+    color: var(--action-on); background: var(--action-bg); border-radius: var(--radius-pill); font-size: var(--text-xs); font-weight: 900; line-height: 1;
+  }
+  /* 有徽章時按鈕收窄：320 寬搜尋框的提示字（T-267 會縮到 12px 以上留在框內）才放得下。 */
+  .inventory-filter-open:has([data-inventory-filter-count]:not(:empty)) { padding-inline: var(--space-2); gap: var(--space-1); }
+  .inventory-filter-open:has([data-inventory-filter-count]:not(:empty)) { color: var(--action-text); border-color: color-mix(in srgb, var(--action-text) 40%, transparent); }
+  html.has-inventory-filter-open { overflow: hidden; }
+  .inventory-filter-chips:not([hidden]) { display: flex; grid-column: 1 / -1; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  .inventory-filter-chip {
+    display: inline-flex; max-width: 100%; min-height: 36px; padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); align-items: center; gap: var(--space-2);
+    color: var(--ink); background: var(--surface-soft); border: 1px solid var(--line); border-radius: var(--radius-pill);
+    font: inherit; font-size: var(--text-sm); font-weight: 700; text-align: start; cursor: pointer;
+  }
+  .inventory-filter-chip__text { min-width: 0; overflow-wrap: anywhere; }
+  .inventory-filter-chip__x { display: inline-grid; flex: none; width: 22px; height: 22px; place-items: center; color: var(--ink-soft); background: var(--surface); border-radius: 50%; font-size: var(--text-sm); line-height: 1; }
+  .inventory-filter-chip:hover { border-color: var(--line-strong); }
+  .inventory-filter-chips__clear { min-height: 36px; padding: 0 var(--space-2); color: var(--action-text); background: none; border: 0; font: inherit; font-size: var(--text-sm); font-weight: 800; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .inventory-filter-chip:focus-visible, .inventory-filter-chips__clear:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+  .inventory-filters .inventory-filter-sheet:not([open]) { display: none; }
+  .inventory-filters .inventory-filter-sheet[open] {
+    position: fixed; inset: auto 0 0 0; display: grid; width: 100%; max-width: 100vw; max-height: min(86dvh, 720px); margin: 0;
+    grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-3);
+    padding: 0 var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain;
+    color: var(--ink); background: var(--surface-raised); border: 1px solid var(--line); border-bottom: 0; border-radius: var(--radius-lg, 18px) var(--radius-lg, 18px) 0 0;
+    box-shadow: 0 -16px 40px color-mix(in srgb, var(--shadow-ink) 22%, transparent);
+    animation: inventory-filter-sheet-in var(--dur-3) var(--ease-out);
+  }
+  .inventory-filter-sheet::backdrop { background: color-mix(in srgb, var(--shadow-ink) 38%, transparent); }
+  .inventory-filter-sheet__head {
+    position: sticky; top: 0; z-index: 1; display: flex; margin-inline: calc(-1 * var(--space-4));
+    padding: var(--space-5) var(--space-4) var(--space-3); align-items: center; justify-content: space-between; gap: var(--space-3);
+    background: var(--surface-raised); border-bottom: 1px solid var(--line-soft);
+  }
+  .inventory-filter-sheet__head::before { content: ""; position: absolute; top: var(--space-2); left: 50%; width: 40px; height: 4px; border-radius: var(--radius-pill); background: var(--line-strong); transform: translateX(-50%); }
+  .inventory-filter-sheet__head h2 { margin: 0; font-size: var(--text-lg); }
+  .inventory-filter-sheet__close { width: 44px; height: 44px; flex: none; color: var(--ink-soft); background: var(--surface); border: 1px solid var(--line); border-radius: 50%; font: inherit; font-size: var(--text-lg); line-height: 1; cursor: pointer; }
+  .inventory-filter-sheet__close:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+  .inventory-filter-sheet__actions {
+    position: sticky; bottom: calc(-1 * (var(--space-4) + env(safe-area-inset-bottom))); display: flex; gap: var(--space-3);
+    margin-inline: calc(-1 * var(--space-4)); padding: var(--space-3) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
+    background: var(--surface-raised); border-top: 1px solid var(--line-soft);
+  }
+  .inventory-filter-sheet__actions > .button { flex: 1 1 0; min-height: var(--control-h); }
+
+  .inventory-help { display: block; border-bottom: 1px solid var(--line); }
+  .inventory-help__toggle {
+    display: flex; width: 100%; min-height: 52px; padding: var(--space-2) var(--space-4); flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px;
+    color: var(--action-text); background: transparent; border: 0; font: inherit; font-size: var(--text-sm); font-weight: 800; text-align: start; cursor: pointer;
+    transition: background-color var(--dur-2) var(--ease-out);
+  }
+  .inventory-help__toggle small { color: var(--muted); font-size: var(--text-xs); font-weight: 700; }
+  .inventory-help__toggle:hover { background: var(--surface-soft); }
+  .inventory-help__toggle:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: -3px; }
+  .inventory-help__toggle > span::after { display: inline-block; margin-left: var(--space-2); content: "▾"; transition: transform var(--dur-2) var(--ease-out); }
+  .inventory-help__toggle[aria-expanded="true"] > span::after { transform: rotate(180deg); }
+  .inventory-help:not(.is-open) .inventory-help__body { display: none; }
+  .inventory-help.is-open .inventory-help__body { display: block; border-top: 1px solid var(--line-soft); }
+  .inventory-help__body > :last-child { border-bottom: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .inventory-filters .inventory-filter-sheet[open] { animation: none; }
+  .inventory-help__toggle, .inventory-help__toggle > span::after { transition: none; }
+}

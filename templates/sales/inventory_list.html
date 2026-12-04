@@ -6,18 +6,23 @@
 {% block content %}
 {% url 'data_maintenance' as data_url %}
 {% include "sales/_page_back.html" with fallback_url=data_url label="返回資料維護區" %}
-<section class="hero-row compact-hero">
+{# T-434（T-404 B-12，使用者 2026-12-04 選 A）：手機版比照全部訂單（T-252）整頁收合。頁首只留「＋ 快速進車」與「更多」，其他四顆收進「更多」選單； #}
+{# 選單就是下面同一組連結（電腦版以 display: contents 照舊排成一列），字只寫一次。開關、篩選面板、說明收合在 inventory-list-mobile.js。 #}
+<section class="hero-row compact-hero inventory-list-hero" data-inventory-list-hero>
   <div><p class="eyebrow">資料維護區</p><h1>車輛庫存</h1><p class="muted">{% site_text 'inventory_list.2da29b285942' %}</p></div>
   <div class="hero-actions">
+    <div class="inventory-more-menu" id="inventory-more-actions">
     <a class="button ghost" href="{% url 'inventory_stock_count' %}">現有台數表</a>
     <a class="button ghost" href="{% url 'inventory_receipt_list' %}">進車紀錄</a>
     <a class="button ghost" href="{% url 'transfer_signoff_list' %}">調出紀錄</a>
     <a class="button ghost" href="{% url 'inventory_create' %}">新增單台</a>
+    </div>
     <a class="button primary" href="{% url 'inventory_quick_create' %}">＋ 快速進車</a>
+    <button type="button" class="button ghost inventory-more-toggle" data-inventory-more-toggle aria-expanded="false" aria-controls="inventory-more-actions">更多<span class="ui-chevron" aria-hidden="true"></span></button>
   </div>
 </section>
 
-<nav class="inventory-scope-tabs" aria-label="車輛庫存範圍">
+<nav class="inventory-scope-tabs inventory-list-tabs" aria-label="車輛庫存範圍">
   <a class="inventory-scope-tab{% if selected.scope == 'current' %} is-active{% endif %}" href="{% url 'inventory_list' %}?scope=current" {% if selected.scope == 'current' %}aria-current="page"{% endif %}>
     <span><strong>現有庫存</strong><small>{% site_text 'inventory_list.8b43447f5743' %}</small></span>
     <b>{{ inventory_counts.current }}</b>
@@ -44,6 +49,9 @@
     <label for="inventory-q">搜尋</label>
     <span class="inventory-search-box"><span class="searchable-select__search-icon" aria-hidden="true"></span><input id="inventory-q" type="search" name="q" value="{{ selected.q }}" placeholder="號碼、機種、車行" title="可搜尋識別號碼、機種、車色、車行或備註"></span>
   </div>
+  {# T-434：手機版搜尋常駐，其他篩選收進底部面板（同一張表單，按「套用」才查）；電腦版面板以 display: contents 照舊攤在篩選列。 #}
+  <dialog class="inventory-filter-sheet" id="inventory-filter-sheet" aria-labelledby="inventory-filter-sheet-title" data-inventory-filter-sheet>
+  <header class="inventory-filter-sheet__head"><h2 id="inventory-filter-sheet-title">篩選</h2><button type="button" class="inventory-filter-sheet__close" data-inventory-filter-close aria-label="關閉篩選">×</button></header>
   <div class="inventory-filter">
     <label for="inventory-brand">品牌</label>
     <select id="inventory-brand" name="brand" multiple data-searchable-select="1" data-searchable-multiple="1" data-searchable-search-icon="1" data-search-placeholder="全部">
@@ -87,7 +95,11 @@
     </select>
   </div>
   {% endif %}
+  <div class="inventory-filter-sheet__actions"><button type="button" class="button ghost" data-inventory-filter-clear>清除</button><button type="submit" class="button primary" data-inventory-filter-apply>套用</button></div>
+  </dialog>
   </div>
+  <button type="button" class="button ghost inventory-filter-open" data-inventory-filter-open aria-haspopup="dialog" aria-controls="inventory-filter-sheet">篩選<span data-inventory-filter-count></span></button>
+  <div class="inventory-filter-chips" data-inventory-filter-chips aria-label="套用中的篩選" hidden></div>
   <div class="inventory-filter-actions">
     <a class="button ghost" href="{% url 'inventory_list' %}?scope={{ selected.scope }}">清除</a>
     <button class="button primary" type="submit">套用</button>
@@ -107,6 +119,12 @@
     {% for key, column in sort_headers.items %}{% if key != 'priority' or selected.scope == 'current' %}{% if key != 'location' or selected.scope != 'sold' %}{% include "sales/_inventory_sort_link.html" %}{% endif %}{% endif %}{% endfor %}
   </nav>
   <script>(() => { const bar = document.currentScript.previousElementSibling; const active = bar.querySelector(".is-active"); if (active && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = active.offsetLeft - bar.offsetLeft - 16; })();</script>
+  {# T-434：手機版兩段說明併成一行「ⓘ」，點開才看；內容就是下面這兩段（電腦版以 display: contents 照舊攤開），不另寫一份。 #}
+  {% if selected.scope == 'current' or location_options %}
+  <div class="inventory-help" data-inventory-help>
+  <button type="button" class="inventory-help__toggle" data-inventory-help-toggle aria-expanded="false" aria-controls="inventory-help-body"><span>ⓘ {% if selected.scope == 'current' %}優先配車規則{% if location_options %}・{% endif %}{% endif %}{% if location_options %}實際位置怎麼改{% endif %}</span>{% if location_options %}<small>位置可在列表直接改，選了就存</small>{% endif %}</button>
+  <div class="inventory-help__body" id="inventory-help-body">
+  {% endif %}
   {% if selected.scope == 'current' %}
   <aside class="inventory-priority-rule" aria-label="優先配車規則">
     <span class="inventory-priority-rule__mark" aria-hidden="true">★</span>
@@ -115,6 +133,10 @@
   {% endif %}
   {% if location_options %}
   <p class="inventory-location-hint"><strong>實際位置</strong>直接在列表上選，選了就存，存好可以按「復原」。只改車放在哪裡，車仍是本店庫存、照常可以配車；要把車調給別的車行（離開庫存），請用該列的「調出」{% if transfer_out_names %}或勾選多台後一起調出{% endif %}。</p>
+  {% endif %}
+  {% if selected.scope == 'current' or location_options %}
+  </div>
+  </div>
   {% endif %}
   {% if transfer_out_names %}
   {# T-310：手機卡片沒有表頭，表頭的全選框看不到；這一列只在手機顯示，和表頭全選同步（inventory-transfer-out.js）。 #}
@@ -233,4 +255,5 @@
 {% if not transfer_out_names %}<script src="{% static 'js/inventory-transfer-out.js' %}" defer></script>{% endif %}
 {% endif %}
 <script src="{% static 'js/allocation-priority.js' %}" defer></script>
+<script src="{% static 'js/inventory-list-mobile.js' %}" defer></script>
 {% endblock %}

@@ -5,11 +5,18 @@
 <section class="hero-row compact-hero"><div><p class="eyebrow">{% if user.is_authenticated %}馭盛・建立訂單{% else %}馭盛・車款{% endif %}</p><h1>選一台適合的車</h1><p class="muted">{% site_text 'catalog.32d283d85dbf' %}</p></div></section>
 {% if intake_can_submit %}<p class="catalog-direct">已知道車款，或需要未上架的車型？ <a class="button ghost small" href="{% url 'order_start' %}">直接填寫訂單</a></p>{% endif %}
 <form method="get" class="card stacked-form catalog-filter" data-catalog-filters data-auto-submit>
+{# T-434（T-404 A-35，使用者 2026-12-04 選 A）：手機版四個篩選收成「篩選車款」，點開從底部升起；面板裡照舊選了就自動更新，「看結果」只關閉面板（catalog-filter-sheet.js）。 #}
+{# 電腦版面板以 display: contents 照舊攤開，按鈕、面板標頭與底部不顯示。_catalog_filters.html 是型錄管理共用，不改。 #}
+<button type="button" class="button ghost catalog-filter-open" data-catalog-filter-open aria-haspopup="dialog" aria-controls="catalog-filter-sheet"><span data-catalog-filter-label>篩選車款</span><span class="ui-chevron" aria-hidden="true"></span></button>
+<dialog class="catalog-filter-sheet" id="catalog-filter-sheet" aria-labelledby="catalog-filter-sheet-title" data-catalog-filter-sheet>
+<header class="catalog-filter-sheet__head"><h2 id="catalog-filter-sheet-title">篩選車款</h2><button type="button" class="catalog-filter-sheet__close" data-catalog-filter-close aria-label="關閉篩選">×</button></header>
 {% include 'sales/_catalog_filters.html' %}
 <p class="help-text">{% site_text 'catalog.7159e7097df2' %}</p>
+<div class="catalog-filter-sheet__foot"><p class="catalog-filter-sheet__total" role="status" data-catalog-filter-total>共 {{ model_count }} 款</p><button type="button" class="button primary" data-catalog-filter-done>看結果</button></div>
+</dialog>
 <div class="catalog-manage-actions"><a class="button ghost" href="{% url 'catalog' %}" data-catalog-clear>清除篩選</a><noscript><button class="button primary">套用篩選</button></noscript></div></form>
 <div id="catalog-results" data-catalog-results aria-live="polite">
-<p>共 {{ model_count }} 款車型／{{ page_obj.paginator.count }} 個車色選項</p><div class="catalog-grid">
+<p data-catalog-model-count="{{ model_count }}">共 {{ model_count }} 款車型／{{ page_obj.paginator.count }} 個車色選項</p><div class="catalog-grid">
 {% for card in cards %}
 {% ifchanged card.model.brand card.model.name %}<header class="catalog-group-heading"><p class="eyebrow">{{ card.model.brand }}</p><h2>{{ card.model.name }}</h2><p class="muted">{{ card.model.get_energy_type_display }}{% if card.model.displacement_cc %} · {{ card.model.displacement_cc }} CC{% endif %}</p></header>{% endifchanged %}
 <article class="card catalog-card" data-catalog-color="{{ card.color.pk }}">
@@ -30,4 +37,4 @@
 </div>
 {{ filter_options|json_script:"catalog-filter-options" }}
 {% endblock %}
-{% block scripts %}<script src="{% static 'js/catalog-manage.js' %}" defer></script>{% endblock %}
+{% block scripts %}<script src="{% static 'js/catalog-manage.js' %}" defer></script><script src="{% static 'js/catalog-filter-sheet.js' %}" defer></script>{% endblock %}

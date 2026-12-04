@@ -1,0 +1,49 @@
+{% extends "base.html" %}{% load site_copy static %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/accessory-quick-entry.css' %}">{% endblock %}
+{% block title %}快速新增配件｜車輛銷售管理{% endblock %}
+{% block page_class %}page-shell--wide{% endblock %}
+{% block content %}
+{% url 'accessory_product_list' as accessory_list_url %}
+{% url 'data_maintenance' as data_url %}
+{% include "sales/_page_back.html" with fallback_url=accessory_list_url label="配件與工資" root_url=data_url root_label="資料維護區" %}
+<section class="hero-row compact-hero">
+  <div>
+    <p class="eyebrow">配件與工資</p>
+    <h1>快速新增配件</h1>
+    <p class="muted">{% site_text 'accessory_quick_form.9e48eb7d3d2d' %}</p>
+  </div>
+</section>
+
+<form method="post" class="accessory-quick-form" novalidate>
+  {% csrf_token %}
+  {{ formset.management_form }}
+  {% if error_summary %}<div class="message error" role="alert">{{ error_summary }}</div>{% endif %}
+  {% if formset.non_form_errors %}<div class="message error" role="alert">{{ formset.non_form_errors }}</div>{% endif %}
+  <div class="accessory-quick-panel">
+    <div class="accessory-quick-head" aria-hidden="true">
+      <span>配件名稱</span><span>類別</span><span class="accessory-quick-head__amount">售價</span><span class="accessory-quick-head__amount">工資</span><span class="accessory-quick-head__amount">參考成本（選填）</span><span></span>
+    </div>
+    <div id="accessory-quick-rows">
+      {% for form in formset %}
+      <div class="accessory-quick-row{% if form.errors %} has-error{% endif %}" data-accessory-quick-row{% if form.DELETE.value %} hidden{% endif %}>
+        {% include "sales/_accessory_quick_fields.html" %}
+        {% for error in form.non_field_errors %}<small class="field-error accessory-quick-row-error">{{ error }}</small>{% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+    <template id="accessory-quick-empty-row">
+      <div class="accessory-quick-row" data-accessory-quick-row>
+        {% include "sales/_accessory_quick_fields.html" with form=formset.empty_form %}
+      </div>
+    </template>
+    <button type="button" class="button ghost accessory-quick-add" id="add-accessory-quick-row" data-max-rows="{{ formset.max_num }}">＋ 新增一列</button>
+  </div>
+  <div class="accessory-quick-actions">
+    <a class="button ghost" href="{{ accessory_list_url }}">取消</a>
+    <button class="button primary" type="submit">建立全部配件</button>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'js/accessory-quick-entry.js' %}" defer></script>
+{% endblock %}

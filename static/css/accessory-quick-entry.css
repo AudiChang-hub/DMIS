@@ -1,0 +1,66 @@
+/* 快速新增配件（T-437）：版面比照快速進車（inventory-quick-entry.css），欄位不同、用自己的 class，兩頁互不影響。 */
+.accessory-quick-form { display: grid; gap: var(--stack-gap-sm); }
+.accessory-quick-panel {
+  overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+}
+.accessory-quick-head, .accessory-quick-row {
+  display: grid;
+  grid-template-columns: minmax(240px, 1.8fr) minmax(170px, 1fr) 130px 130px 130px 108px;
+  gap: var(--space-3);
+}
+.accessory-quick-head {
+  padding: var(--space-3) var(--space-4); color: var(--muted); background: var(--surface-soft);
+  border-bottom: 1px solid var(--line); font-size: var(--text-xs); font-weight: 900;
+}
+.accessory-quick-head__amount { text-align: right; }
+.accessory-quick-row {
+  position: relative; padding: var(--space-4); align-items: start; border-bottom: 1px solid var(--line);
+}
+.accessory-quick-row[hidden] { display: none; }
+.accessory-quick-row.has-error { background: var(--red-soft); }
+.accessory-quick-field { display: grid; min-width: 0; gap: var(--space-1); }
+.accessory-quick-field input, .accessory-quick-field select {
+  width: 100%; min-height: 44px; padding: var(--space-2) var(--space-3); border: 1px solid var(--line);
+  border-radius: var(--radius-sm); background: var(--surface); color: var(--ink);
+}
+.accessory-quick-row.has-error .accessory-quick-field :is(input, select) { border-color: var(--red-border-strong); }
+.accessory-quick-row.has-error .accessory-quick-field:has(.field-error) :is(input, select) {
+  border-color: var(--red); box-shadow: 0 0 0 3px color-mix(in srgb, var(--red) 12%, transparent);
+}
+.accessory-quick-field--amount input { text-align: right; font-variant-numeric: tabular-nums; }
+.accessory-quick-field .field-error { margin-top: 0; }
+.accessory-quick-delete { display: flex; min-height: 44px; align-items: center; justify-content: flex-end; }
+.accessory-quick-row-error { grid-column: 1 / -1; }
+.accessory-quick-add {
+  width: calc(100% - 36px); margin: var(--stack-gap-sm) var(--stack-gap-sm); border-style: dashed;
+}
+.accessory-quick-add:disabled { cursor: not-allowed; opacity: .6; }
+.accessory-quick-actions {
+  position: sticky; z-index: 8; bottom: 14px; display: flex; width: fit-content;
+  margin-left: auto; padding: var(--space-3); gap: var(--space-3); background: var(--forest);
+  border-radius: var(--radius-lg); box-shadow: 0 12px 30px color-mix(in srgb, var(--shadow-ink) 22%, transparent);
+}
+@media (max-width: 1280px) {
+  .accessory-quick-head { display: none; }
+  .accessory-quick-row {
+    margin: var(--space-3); padding: var(--inset-pad); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    border: 1px solid var(--line); border-radius: var(--radius-md);
+  }
+  .accessory-quick-field { grid-column: 1 / -1; }
+  .accessory-quick-field--half { grid-column: auto; }
+  .accessory-quick-field::before {
+    content: attr(data-label); color: var(--muted); font-size: var(--text-xs); font-weight: 900;
+  }
+  .accessory-quick-delete { grid-column: 1 / -1; }
+  .accessory-quick-delete .button { width: 100%; }
+}
+@media (max-width: 600px) {
+  .accessory-quick-form { padding-bottom: 150px; }
+  .accessory-quick-add { width: calc(100% - 24px); margin: 0 var(--space-3) var(--space-3); }
+  .accessory-quick-actions {
+    position: fixed; right: 14px; bottom: calc(74px + env(safe-area-inset-bottom));
+    left: 14px; width: auto;
+  }
+  /* 「建立全部配件」在 375 寬不折成兩行。 */
+  .accessory-quick-actions .button { flex: 1; padding-inline: var(--space-3); white-space: nowrap; }
+}

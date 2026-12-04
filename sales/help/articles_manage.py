@@ -184,6 +184,10 @@ MANAGE = (
                  "", Figure("accessories/01-list.jpg", "配件與工資清單", "① 類別分頁　② 新增配件與批次修改")),
             Step("填配件名稱、勾類別（可複選，同一項會出現在每個勾選的類別）、售價、工資與參考成本，按 [[套用配件]]。",
                  "示範後箱：安全配件、售價 1,500、工資 200。"),
+            Step("一次新增很多項：按 [[＋ 快速新增]]，一列填一項（配件名稱、類別、售價、工資、參考成本），按 [[＋ 新增一列]] 加列，"
+                 "新的列會沿用上一列的類別、工資先帶 0；完全空白的列不算，最多 100 列。填好按 [[建立全部配件]]。",
+                 note="全部正確才一次建立；有錯的列會標紅、頂端寫第幾列要修正，已填的都保留，一項都不會先建。"
+                 "名稱和同一批或系統已有的配件相同（多餘空白、大小寫、全形半形不算差別）也算錯，請改名或刪除那一列。"),
             Step("一次改很多項：按 [[批次修改]]，直接在表格改售價或工資、勾選後加入或移出類別，按 [[套用修改]]。"),
             Step("重複或打錯字的配件：打開那一項，在「合併到其他配件」選要保留的品項，按 [[合併並停用這一項]]；用過的訂單名稱與金額不變。"),
             Step("類別：按 [[管理類別]] 新增、改名或調整排序。"),
@@ -200,8 +204,8 @@ MANAGE = (
                 "選了以後牌險費留空時會扣掉強制險（例：規費 715、強制險 658，客人付 715），強制險不列收入、支出照列。"),
         ),
         related=("create-order", "order-pricing"),
-        routes=("accessory_product_list", "accessory_product_create", "accessory_product_edit", "accessory_category_list"),
-        access=("accessory_product_list",), depends=("sales/accessory_product_list.html", "sales/accessory_product_form.html"),
+        routes=("accessory_product_list", "accessory_product_create", "accessory_quick_create", "accessory_product_edit", "accessory_category_list"),
+        access=("accessory_product_list",), depends=("sales/accessory_product_list.html", "sales/accessory_product_form.html", "sales/accessory_quick_form.html"),
         verified="2.45.1",
     ),
     Article(

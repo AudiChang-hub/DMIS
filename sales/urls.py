@@ -709,6 +709,11 @@ urlpatterns = [
         name="accessory_product_create",
     ),
     path(
+        "data/accessories/quick-entry/",
+        accessory_views.accessory_quick_create,
+        name="accessory_quick_create",
+    ),
+    path(
         "data/accessories/<int:pk>/edit/",
         views.accessory_product_edit,
         name="accessory_product_edit",

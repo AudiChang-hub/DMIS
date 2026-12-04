@@ -1,22 +1,22 @@
 {% extends "base.html" %}{% load static pagination_tags %}
-{% block title %}調車紀錄｜車輛銷售管理{% endblock %}
+{% block title %}調出紀錄｜車輛銷售管理{% endblock %}
 {% block head %}<link rel="stylesheet" href="{% static 'css/transfer-signoff.css' %}">{% endblock %}
 {% block content %}
 {% url 'inventory_list' as inventory_url %}
 {% include "sales/_page_back.html" with fallback_url=inventory_url label="返回車輛庫存" %}
 <section class="hero-row compact-hero">
-  <div><p class="eyebrow">車輛庫存</p><h1>調車紀錄</h1><p class="muted">調出的車與調給哪一家；可依調出日期、調給對象或車號查詢。要調車請在車輛庫存勾車後按「調出」；作廢的調車仍保留紀錄。</p></div>
+  <div><p class="eyebrow">車輛庫存</p><h1>調出紀錄</h1><p class="muted">調出的車與調給哪一家；可依調出日期、調給對象或車號查詢。要調車請在車輛庫存勾車後按「調出」；作廢的調車仍保留紀錄。</p></div>
   <div class="hero-actions"><a class="button ghost" href="{% url 'inventory_receipt_list' %}">進車紀錄</a><a class="button primary" href="{% url 'inventory_list' %}?scope=current">到車輛庫存調出</a></div>
 </section>
-<form method="get" class="inventory-filters transfer-record-filters" aria-label="調車紀錄篩選">
+<form method="get" class="inventory-filters transfer-record-filters" aria-label="調出紀錄篩選">
   <div class="inventory-filter"><label for="record-from">調出日期（起）</label><input id="record-from" type="date" name="from" value="{{ selected.from }}"></div>
   <div class="inventory-filter"><label for="record-to">調出日期（迄）</label><input id="record-to" type="date" name="to" value="{{ selected.to }}"></div>
   <div class="inventory-filter inventory-filter--search"><label for="record-q">搜尋</label><input id="record-q" type="search" name="q" value="{{ selected.q }}" placeholder="調給對象、備註、引擎或車身號碼"></div>
   <div class="inventory-filter-actions"><a class="button ghost" href="{% url 'transfer_signoff_list' %}">清除</a><button class="button primary" type="submit">套用</button></div>
 </form>
-<section class="inventory-list-panel" aria-label="調車紀錄">
+<section class="inventory-list-panel" aria-label="調出紀錄">
   <div class="inventory-list-summary"><strong>共 {{ page_obj.paginator.count }} 筆調車</strong>{% if page_obj.paginator.num_pages > 1 %}<span>第 {{ page_obj.number }}／{{ page_obj.paginator.num_pages }} 頁</span>{% endif %}</div>
-  <div class="inventory-table-wrap" tabindex="0" aria-label="調車紀錄，可左右捲動">
+  <div class="inventory-table-wrap" tabindex="0" aria-label="調出紀錄，可左右捲動">
     <table class="inventory-table">
       <thead><tr><th>單號</th><th>調出時間</th><th>調給</th><th>台數</th><th>經手人</th><th>狀態</th><th><span class="visually-hidden">操作</span></th></tr></thead>
       <tbody>
@@ -31,11 +31,11 @@
           <td class="inventory-row-action"><a class="button ghost small" href="{% url 'transfer_signoff_detail' signoff.pk %}">查看</a></td>
         </tr>
         {% empty %}
-        <tr><td colspan="7"><div class="empty-state"><strong>沒有符合條件的調車紀錄</strong><p>要調車時，在車輛庫存勾車後按「調出」，填調給哪一家就完成，不用簽名。</p></div></td></tr>
+        <tr><td colspan="7"><div class="empty-state"><strong>沒有符合條件的調出紀錄</strong><p>要調車時，在車輛庫存勾車後按「調出」，填調給哪一家就完成，不用簽名。</p></div></td></tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
-  {% pagination page_obj aria_label="調車紀錄分頁" %}
+  {% pagination page_obj aria_label="調出紀錄分頁" %}
 </section>
 {% endblock %}

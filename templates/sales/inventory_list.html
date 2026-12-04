@@ -11,7 +11,7 @@
   <div class="hero-actions">
     <a class="button ghost" href="{% url 'inventory_stock_count' %}">現有台數表</a>
     <a class="button ghost" href="{% url 'inventory_receipt_list' %}">進車紀錄</a>
-    <a class="button ghost" href="{% url 'transfer_signoff_list' %}">調車紀錄</a>
+    <a class="button ghost" href="{% url 'transfer_signoff_list' %}">調出紀錄</a>
     <a class="button ghost" href="{% url 'inventory_create' %}">新增單台</a>
     <a class="button primary" href="{% url 'inventory_quick_create' %}">＋ 快速進車</a>
   </div>
@@ -227,7 +227,7 @@
 {% if transfer_done %}
 <div class="transfer-out-toast" role="status" data-transfer-out-toast>
   <span>已調出 {{ transfer_done.count }} 台給 {{ transfer_done.name }}</span>
-  <a href="{{ transfer_done.url }}">看調車紀錄</a>
+  <a href="{{ transfer_done.url }}">看調出紀錄</a>
   <button class="transfer-out-toast__close" type="button" aria-label="關閉提示" data-transfer-out-toast-close>×</button>
 </div>
 {% if not transfer_out_names %}<script src="{% static 'js/inventory-transfer-out.js' %}" defer></script>{% endif %}

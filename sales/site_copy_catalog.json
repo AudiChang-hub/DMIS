@@ -328,7 +328,7 @@
   },
   "data_maintenance.0cc25e25c532": {
     "page": "資料維護區",
-    "default": "管理進車、車況、調車歷程與目前可售狀態。",
+    "default": "管理進車、車況、位置異動與目前可售狀態。",
     "template": "templates/sales/data_maintenance.html"
   },
   "data_maintenance.2cf69035cb84": {
@@ -618,7 +618,7 @@
   },
   "inventory_form.ad64a5a44030": {
     "page": "共通畫面說明",
-    "default": "變更實際位置後，系統會自動留下調度時間、來源與目的地。",
+    "default": "變更實際位置後，系統會自動留下異動時間、原位置與新位置。",
     "template": "templates/sales/inventory_form.html"
   },
   "inventory_list.2da29b285942": {

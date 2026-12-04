@@ -48,23 +48,25 @@
 {% if is_editing %}
 <section class="inventory-history-section" aria-labelledby="transfer-history-title">
   <div class="section-heading">
-    <div><p class="eyebrow">車輛調度</p><h2 id="transfer-history-title">調車歷程</h2></div>
+    <div><p class="eyebrow">放在哪裡</p><h2 id="transfer-history-title">位置異動</h2></div>
     <span class="muted">共 {{ transfer_history|length }} 筆</span>
   </div>
+  {# T-430 B-03：這裡只記改「實際位置」；調給別家的調出看庫存頁首「調出紀錄」，兩種紀錄不合併。 #}
+  <p class="muted inventory-history-note">改「實際位置」（放本店、放車行）的紀錄。調給別家（車改成已調出）看庫存頁首的「調出紀錄」。</p>
   {% if transfer_history %}
   <div class="inventory-transfer-table">
-    <div class="inventory-transfer-head"><span>調度時間</span><span>調出位置</span><span>調入位置</span><span>經手人／說明</span></div>
+    <div class="inventory-transfer-head"><span>異動時間</span><span>原位置</span><span>新位置</span><span>經手人／說明</span></div>
     {% for history in transfer_history %}
     <div class="inventory-transfer-row">
-      <span data-label="調度時間">{{ history.created_at|date:"Y/m/d H:i" }}</span>
-      <span data-label="調出位置">{{ history.from_location_label|default:history.from_location|default:"未記錄" }}</span>
-      <span data-label="調入位置">{{ history.to_location_label|default:history.to_location|default:"未記錄" }}</span>
+      <span data-label="異動時間">{{ history.created_at|date:"Y/m/d H:i" }}</span>
+      <span data-label="原位置">{{ history.from_location_label|default:history.from_location|default:"未記錄" }}</span>
+      <span data-label="新位置">{{ history.to_location_label|default:history.to_location|default:"未記錄" }}</span>
       <span data-label="經手人／說明"><strong>{{ history.actor_name|default:"系統" }}</strong>{% if history.reason %}<small>{{ history.reason }}</small>{% endif %}</span>
     </div>
     {% endfor %}
   </div>
   {% else %}
-  <div class="empty-state compact"><strong>尚無調車紀錄</strong><p>{% site_text 'inventory_form.ad64a5a44030' %}</p></div>
+  <div class="empty-state compact"><strong>尚無位置異動</strong><p>{% site_text 'inventory_form.ad64a5a44030' %}</p></div>
   {% endif %}
 </section>
 

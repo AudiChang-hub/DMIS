@@ -4426,7 +4426,7 @@ class OrderFlowTests(TestCase):
 
         empty_response = self.client.get(reverse("operations_report"))
         self.assertContains(empty_response, "全部進行中")
-        self.assertContains(empty_response, "?status=in_progress")
+        self.assertContains(empty_response, "?tab=open")
 
         order = self.make_order()
         order.status = SalesOrder.Status.ALLOCATED

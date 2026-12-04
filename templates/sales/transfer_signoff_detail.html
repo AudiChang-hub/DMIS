@@ -1,12 +1,12 @@
 {% extends "base.html" %}{% load static %}
-{% block title %}{{ signoff.number }} 調車紀錄｜車輛銷售管理{% endblock %}
+{% block title %}{{ signoff.number }} 調出紀錄｜車輛銷售管理{% endblock %}
 {% block head %}<link rel="stylesheet" href="{% static 'css/transfer-signoff.css' %}">{% endblock %}
 {% block content %}
 {% url 'transfer_signoff_list' as list_url %}
-{% include "sales/_page_back.html" with fallback_url=list_url label="返回調車紀錄" %}
+{% include "sales/_page_back.html" with fallback_url=list_url label="返回調出紀錄" %}
 <section class="hero-row compact-hero">
   <div>
-    <p class="eyebrow">調車紀錄・{{ signoff.number }}</p>
+    <p class="eyebrow">調出紀錄・{{ signoff.number }}</p>
     <h1>調往 {{ signoff.dealer_name }}</h1>
     <p class="muted">{{ signoff.signed_at|date:"Y/m/d H:i" }} {% if has_signature %}在店內簽收{% else %}調出{% endif %} {{ signoff.vehicles_snapshot|length }} 台，經手 {{ signoff.staff_name }}。調出後不算本店庫存，進車紀錄保留。</p>
   </div>
@@ -59,7 +59,7 @@
 
   {% if can_void %}
   <section class="section-block">
-    <div class="section-title"><div><h2>作廢調車</h2><small>admin 專用。仍為「已調出」的車會改回調出前狀態；之後已有其他異動的車維持不變。調車紀錄會保留。</small></div></div>
+    <div class="section-title"><div><h2>作廢調車</h2><small>admin 專用。仍為「已調出」的車會改回調出前狀態；之後已有其他異動的車維持不變。調出紀錄會保留。</small></div></div>
     <div class="section-body">
       <details class="draft-cleanup-delete">
         <summary class="button ghost small">作廢…</summary>

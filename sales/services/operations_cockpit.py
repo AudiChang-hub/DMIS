@@ -1,7 +1,7 @@
 """營運總表駕駛艙（T-167，使用者 2026-11-13 選 A 案）：公司現在好不好、為什麼、哪裡要處理。
 
 - 只彙總既有服務的結果，不新增金額或狀態規則；顯示門檻見 BUSINESS_RULES「營運總表顯示門檻」。
-- 比較基準：上月同期與去年同期並列、份量相同；走勢是近 12 個月今年 vs 去年。
+- 比較基準：上月同期與去年同期並列、份量相同（「上月」時寫成前一個月、去年同月，T-430）；走勢是近 12 個月今年 vs 去年。
 - 先算出全部指標（純資料，可快取），再依檢視者權限遮蔽；權限見 `for_viewer`。
 - 快取鍵含版號、日期、期間與資料指紋（各表筆數＋最後更新時間）：部署新版或資料一改就重算；
   不在指紋內的異動（例如只改車型、車行資料）最晚 CACHE_SECONDS 後反映。`refresh=True` 略過快取。
@@ -48,7 +48,7 @@ from sales.services.sales_metrics import (CANCELLED_STATUSES, DELIVERED_STATUSES
                                           payment_category, payout_due)
 
 ZERO = Decimal("0")
-CACHE_VERSION = 5       # T-402 多帶補助未申請（B-01）；原：T-363 卡片資料多帶側邊明細用的網址與 pk
+CACHE_VERSION = 6       # T-430 多帶 today（即時區塊標籤）；原：T-402 多帶補助未申請（B-01）
 CACHE_SECONDS = 600
 
 # ── 顯示門檻（使用者 2026-11-13 選定；文字說明只寫在 BUSINESS_RULES「營運總表顯示門檻」）──
@@ -69,7 +69,7 @@ CAMPAIGN_ENDING_DAYS = 30       # 原廠獎勵 30 天內結束要提醒
 
 PERIODS = OrderedDict((("month", "本月"), ("last_month", "上月"), ("ytd", "今年至今")))
 STAGE_LABELS = {
-    "allocation_pending": "待配車", "allocated": "待領牌", "delivery_pending": "待交付",
+    "allocation_pending": "待配車", "allocated": "待領牌", "delivery_pending": "待交車",  # T-430 C-09：待交付→待交車
 }
 STAGE_FILTERS = {
     "allocation_pending": "allocation_pending", "allocated": "registration_pending",
@@ -876,6 +876,7 @@ def build(period, today):
 
     return {
         "generated_at": timezone.localtime(),
+        "today": today,
         "period": period,
         "windows": windows,
         "pulse": _pulse(windows, source, non_performance),
@@ -905,9 +906,24 @@ def _amount_text(value, unit):
     return f"${value:,.0f}" if unit == "元" else f"{value:,.0f} {unit}"
 
 
-def _chips(metric, unit, has_previous):
+COMPARISON_LABELS = {"previous": "上月同期", "last_year": "去年同期"}
+
+
+def _comparison_labels(period, windows):
+    """比較基準的說法（T-430 C-18）：只改字，比較的期間不變。「上月」比的是前一個整月與去年同月。"""
+    if period != "last_month":
+        return dict(COMPARISON_LABELS)
+    start = windows["current"][0]
+    previous_start = windows["previous"][0]
+    return {"previous": f"前一個月（{previous_start.month} 月）",
+            "last_year": f"去年同月（{start.year - 1}/{start.month}）"}
+
+
+def _chips(metric, unit, has_previous, labels=None):
+    labels = labels or COMPARISON_LABELS
     chips = []
-    for key, pct_key, label in (("previous", "vs_previous", "上月同期"), ("last_year", "vs_last_year", "去年同期")):
+    for key, pct_key in (("previous", "vs_previous"), ("last_year", "vs_last_year")):
+        label = labels[key]
         if key == "previous" and not has_previous:
             continue
         base, pct = metric[key], metric[pct_key]
@@ -916,16 +932,17 @@ def _chips(metric, unit, has_previous):
         else:
             tone = "up" if pct > 0 else "down" if pct < 0 else "flat"
             change = "持平" if pct == 0 else f"{pct:+.0f}%".replace("-", "−")
-        chips.append({"label": label, "base": _amount_text(base, unit), "change": change, "tone": tone})
+        chips.append({"key": key, "label": label, "base": _amount_text(base, unit), "change": change, "tone": tone})
     return chips
 
 
-def _headline(view, has_previous, attention_count):
+def _headline(view, has_previous, attention_count, labels=None):
+    labels = labels or COMPARISON_LABELS
     count = view["pulse"]["count"]
     period_word = {"month": "本月至今", "last_month": "上月", "ytd": "今年至今"}[view["period"]]
     parts = [{"text": f"{period_word} "}, {"text": f"{count['value']:,}", "tone": "num"}, {"text": " 台"}]
     comparisons = []
-    for pct_key, label in (("vs_previous", "上月同期"), ("vs_last_year", "去年同期")):
+    for pct_key, label in (("vs_previous", labels["previous"]), ("vs_last_year", labels["last_year"])):
         if pct_key == "vs_previous" and not has_previous:
             continue
         pct = count[pct_key]
@@ -975,8 +992,21 @@ def _attention_split(items):
     return active, clear
 
 
-def _attention_items(data, flags):
-    """需要處理的全部項目（含沒有事的）；每項帶 group（T-299 四類）。"""
+def _payout_parts(row):
+    """C-10（T-430，使用者 2026-12-04 選 A）：撥款待入帳那一列的組成小字，直接用 card_terms 依三格加總，不另算。
+    例：「未交車 8＋已交車待撥款 2＋交車後未結清 5」；對帳佇列和三格張數對不上時，差額照寫。"""
+    counts = OrderedDict((label, 0) for _bucket, label, _suffix in RECONCILIATION_TERMS)
+    for term in row["card_terms"]:
+        counts[term["bucket"]] += term["count"]
+    parts = "＋".join(f"{label} {count}" for label, count in counts.items() if count)
+    if row["gap"]["count"]:
+        gap = f"對帳佇列{'多' if row['gap']['count_more'] else '少'} {row['gap']['count']} 張"
+        parts = f"{parts}；{gap}" if parts else gap
+    return parts
+
+
+def _attention_items(data, flags, reconciliation=None):
+    """需要處理的全部項目（含沒有事的）；每項帶 group（T-299 四類）。reconciliation 是 _reconciliation_terms 的結果。"""
     money, stock, flow, links = data["money"], data["stock"], data["flow"], flags["links"]
     order_url = lambda params: _url("order_list", params) if links["order_list"] else ""  # noqa: E731
     # 交車後未結清依付款方式拆成四項（T-275 第 9 項）；點進去是 risk＋pay 同一批單。
@@ -995,11 +1025,14 @@ def _attention_items(data, flags):
          "severity": "amber", "url": order_url({"risk": "unconfirmed"})},
     ]
     if flags["reconciliation"]:
-        for row in data["reconciliation"]["channels"]:
+        reconciliation = reconciliation or _reconciliation_terms(data["reconciliation"], data["money"]["split"],
+                                                                 flags["operations"])
+        for row in reconciliation["channels"]:
             shown = flags["operations"] and row["expected"]
             items.append({"key": f"reconciliation_{row['key']}", "label": row["label"], "value": row["pending"],
                           "unit": "張", "amount": row["expected"] if shown else None,
                           "detail": ("預估金額" if row["estimated"] else "預計金額") if shown else "",
+                          "parts": _payout_parts(row) if row["pending"] else "",
                           "severity": "amber",
                           "url": _url("reconciliation_list", {"status": "pending", "by_order": 1, "channel": row["key"]})
                           if links["reconciliation_list"] else ""})
@@ -1037,6 +1070,7 @@ def _attention_items(data, flags):
     for item in items:
         item.setdefault("amount", None)
         item.setdefault("detail", "")
+        item.setdefault("parts", "")
         item["group"] = _attention_group(item["key"])
     return items
 
@@ -1124,7 +1158,8 @@ def _reconciliation_terms(reconciliation, split, show_amounts):
             for cell in split[bucket]:
                 if cell["key"] not in keys or not cell["payout_count"]:
                     continue
-                terms.append({"label": f"{bucket_label}・{labels[cell['key']]}", "count": cell["payout_count"],
+                terms.append({"label": f"{bucket_label}・{labels[cell['key']]}", "bucket": bucket_label,
+                              "count": cell["payout_count"],
                               "of": cell["count"] if cell["payout_count"] < cell["count"] else None, "suffix": suffix,
                               "amount": cell["payout"], "estimated": cell["payout_estimated"]})
         count = sum(term["count"] for term in terms)
@@ -1191,7 +1226,9 @@ def for_viewer(data, flags):
         trend.pop("negative_profit_months")
     if not flags["operations"]:
         pulse.pop("received")
-    attention_items = _attention_items(data, flags)
+    reconciliation = (_reconciliation_terms(data["reconciliation"], data["money"]["split"], flags["operations"])
+                      if flags["reconciliation"] else None)
+    attention_items = _attention_items(data, flags, reconciliation)
     attention, clear = _attention_split(attention_items)
     attention_groups = _attention_groups(attention_items)
     view = {
@@ -1216,8 +1253,7 @@ def for_viewer(data, flags):
         for bucket, rows in data["money"]["split"].items())
     view["money"] = money
     if flags["reconciliation"]:
-        view["reconciliation"] = _reconciliation_terms(data["reconciliation"], data["money"]["split"],
-                                                       flags["operations"])
+        view["reconciliation"] = reconciliation
     money["by_payment"] = _outstanding_by_payment(data["money"]["split"], view.get("reconciliation"), flags)
     if flags["dealer_payouts"]:
         view["payouts"] = data["payouts"]
@@ -1238,9 +1274,10 @@ def for_viewer(data, flags):
     if flags["incentives"]:
         view["campaigns"] = data["campaigns"]
     has_previous = data["windows"]["previous"] is not None
+    labels = _comparison_labels(data["period"], data["windows"])
     for key, unit in (("count", "台"), ("sales", "元"), ("profit", "元"), ("new_orders", "張")):
         if key in pulse:
-            pulse[key] = {**pulse[key], "chips": _chips(pulse[key], unit, has_previous)}
+            pulse[key] = {**pulse[key], "chips": _chips(pulse[key], unit, has_previous, labels)}
     if not flags["links"]["order_list"]:
         pulse["new_orders"].pop("url", None)
         # 沒有全部訂單權限：副標與「怎麼算」只留文字，不給連結（T-320）。
@@ -1254,8 +1291,26 @@ def for_viewer(data, flags):
         if "flow" in view:
             view["flow"] = {**view["flow"], "stages": [{**stage, "aside": [{**kind, "url": ""} for kind in stage["aside"]]}
                                                        for stage in view["flow"]["stages"]]}
-    view["headline"] = _headline(view, has_previous, len(attention))
+    view["headline"] = _headline(view, has_previous, len(attention), labels)
+    view.update(_live_scope(data))
     return view
+
+
+def _live_scope(data):
+    """C-05（T-430）：需要處理、訂單流程、錢、貨、台數獎金、原廠獎勵都是今天的即時數字，不跟期間切換。
+    各區標題旁放同一句標籤；期間不是本月時，「需要處理」最上面多一行提醒。只改顯示，不改數字。"""
+    today = data["today"]
+    day = f"{today.month}/{today.day}"
+    notice = None
+    if data["period"] == "last_month":
+        start = data["windows"]["current"][0]
+        notice = {"lead": f"你在看 {start.year} 年 {start.month} 月。",
+                  "body": f"上面四張卡是 {start.month} 月的數字；以下標「今天 {day} 的即時數字」的區塊是今天的狀況，"
+                          f"不是 {start.month} 月底的數字。"}
+    elif data["period"] == "ytd":
+        notice = {"lead": f"你在看今年至今（{data['windows']['label']}）。",
+                  "body": f"上面四張卡是這段期間的數字；以下標「今天 {day} 的即時數字」的區塊是今天的狀況，不跟期間切換。"}
+    return {"live_scope": f"今天 {day} 的即時數字・不跟期間切換", "period_notice": notice}
 
 
 def home_summary(view):
@@ -1264,7 +1319,11 @@ def home_summary(view):
     pulse = view["pulse"]
 
     def previous_chip(metric):
-        return next((chip for chip in metric.get("chips", []) if chip["label"] == "上月同期"), None)
+        # T-430 C-18：用固定鍵找，不靠中文字（「上月」時說法不同）；沒有鍵的舊格式才看字。
+        def is_previous(chip):
+            return chip["key"] == "previous" if "key" in chip else chip.get("label") == COMPARISON_LABELS["previous"]
+
+        return next((chip for chip in metric.get("chips", []) if is_previous(chip)), None)
 
     attention = view["attention"]
     return {

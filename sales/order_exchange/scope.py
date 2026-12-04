@@ -74,9 +74,8 @@ def scope_labels(params, tab):
     labels.append(("分類", tabs.get(tab, "全部")))
     status = params.get("status")
     if status:
-        extra = {"deletion_pending": "刪除確認中", "urgent": "需要優先處理", "in_progress": "進行中",
-                 "registration_pending": "待領牌（含調車）"}
-        labels.append(("狀態", extra.get(status) or dict(SalesOrder.Status.choices).get(status, status)))
+        from sales.services.order_filters import status_filter_label   # T-430 C-09：和全部訂單下拉同一份說法
+        labels.append(("狀態", status_filter_label(status)))
     if params.get("src"):
         from sales.services.order_source_filter import LABEL, source_filter_context
         names = source_filter_context(params["src"])["names"]

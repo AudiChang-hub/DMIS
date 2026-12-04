@@ -287,8 +287,8 @@ def node(spec, position=2, siblings=9, attrs=()):
 
 
 class PieLegendMembersCascadeTests(SimpleTestCase):
-    """「其他」的成員連結（report-pie.js 產生的 p.report-pie-legend__members > a）不能吃到圖例列的 grid，否則一字一行（T-311 F2）。
-    在 app.css → reporting.css → report-overview.css（頁面載入順序）上真的算一次層疊，而不是找字串。"""
+    """「其他」的成員連結（report-pie.js 產生的 details.report-pie-legend__members > ul > li > a）不能吃到圖例列的 grid，否則一字一行（T-311 F2）。
+    T-418 E 改成收合清單後結構變了，目的不變。在 app.css → reporting.css → report-overview.css（頁面載入順序）上真的算一次層疊，而不是找字串。"""
     FILES = ("static/css/app.css", "static/css/reporting.css", "static/css/report-overview.css")
     # #5 電動車銷售統計的實際 DOM（瀏覽器量到的祖先鏈）。
     ANCESTORS = ("html", "body", "main.page-shell.page-shell--wide.report-reader-shell.report-overview-shell", "div.report-workspace",
@@ -301,28 +301,32 @@ class PieLegendMembersCascadeTests(SimpleTestCase):
 
     def chain(self, link_position):
         ancestors = [node(spec) for spec in self.ANCESTORS]
-        return ancestors + [node("div.report-pie-legend__other", position=6, siblings=6), node("p.report-pie-legend__members", position=5, siblings=5),
-                            node("a", position=link_position, siblings=4, attrs=("href", "data-report-drill"))]
+        return ancestors + [node("div.report-pie-legend__other", position=6, siblings=6), node("details.report-pie-legend__members", position=5, siblings=5),
+                            node("ul", position=2, siblings=2), node("li", position=link_position, siblings=4),
+                            node("a", position=1, siblings=2, attrs=("href", "data-report-drill"))]
 
     def test_script_builds_this_structure(self):
         pie = (ROOT / "static/js/report-pie.js").read_text(encoding="utf-8")
         self.assertIn("legend.className = 'report-overview-legend report-pie-legend'", pie)
         self.assertIn("item.classList.add('report-pie-legend__other')", pie)
-        self.assertIn("detail.className = 'report-pie-legend__members'", pie)
-        self.assertIn("const copy = link.cloneNode(false); copy.textContent = text; detail.append(copy);", pie)
+        self.assertIn("box.className = 'report-pie-legend__members'", pie)
+        self.assertIn("doc.createElement('details')", pie)
+        self.assertIn("const name = link ? link.cloneNode(false) : doc.createElement('span');", pie)
+        self.assertIn("item.append(name, value); list.append(item);", pie)
 
     def test_engine_sees_the_shared_legend_row_grid(self):
         # 對照組：圖例列本身的連結確實是 grid（共用規則），證明計算有讀到那條規則。
         row = [node(spec) for spec in self.ANCESTORS] + [node("a", attrs=("href", "data-report-drill"))]
         self.assertEqual(computed(self.rules(1440), row, "display"), "grid")
 
-    def test_member_links_are_inline_text_at_desktop_and_phone_width(self):
+    def test_member_links_are_plain_text_cells_at_desktop_and_phone_width(self):
         for width in (1440, 375):
             rules = self.rules(width)
             for position in (1, 2):
                 with self.subTest(width=width, link=position):
                     chain = self.chain(position)
-                    self.assertEqual(computed(rules, chain, "display"), "inline")
+                    self.assertEqual(computed(rules, chain, "display"), "block")  # 清單一列的名稱格；不是圖例列的 grid
+                    self.assertEqual(computed(rules, chain, "white-space"), "nowrap")
                     self.assertIn(computed(rules, chain, "grid-template-columns", ("grid-template", "grid")), (None, "none"))
                     self.assertEqual(computed(rules, chain, "overflow-wrap", ("word-wrap",)), "normal")
                     self.assertIn(computed(rules, chain, "padding"), (None, "0"))

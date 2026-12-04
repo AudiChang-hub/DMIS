@@ -13,6 +13,10 @@
   </div>
   {# 「確認完成」（使用者 2026-11-14 T-172 A′）：存檔不會自動完成；按下先跳確認卡，列出資料庫裡實際存下的值、 #}
   {# 牌險規費明細（稅金＋強制險）與獎勵會撤銷的活動（T-176）。原地送出、重新載入回到同一步驟與位置。 #}
+  {# 確認後直接帶到交車（T-401 A-27）：已交車、已結案、取消類不顯示。 #}
+  {% if order.is_registration_complete and not order.is_delivered and not order.is_cancelled_sale %}
+  <a class="button primary registration-completion__next" href="{% url 'order_detail' order.pk %}?tab=delivery#step-delivery">下一步：交車與收尾款 <span aria-hidden="true">→</span></a>
+  {% endif %}
   {% if not order.is_registration_complete %}
   <form method="post" action="{% url 'registration_complete' order.pk %}" data-inplace-form data-inplace-success="reload">
     {% csrf_token %}

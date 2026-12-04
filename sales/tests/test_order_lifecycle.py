@@ -323,7 +323,8 @@ class OrderLifecycleTests(TestCase):
         summary = card.split("<summary>", 1)[1].split("</summary>", 1)[0]
         self.assertNotIn("<button", summary)
         self.assertIn('name="csrfmiddlewaretoken"', card)
-        self.assertIn('data-confirm="確定登記取消這張訂單嗎？"', card)
+        # T-401 A-29：改用系統確認卡（data-lock-confirm）列出後果，取代瀏覽器原生確認框。
+        self.assertIn('data-lock-confirm="登記取消訂單"', card)
         self.assertIn("須完成退款結算", card)
         order.refresh_from_db()
         self.assertEqual(order.status, SalesOrder.Status.ALLOCATED)

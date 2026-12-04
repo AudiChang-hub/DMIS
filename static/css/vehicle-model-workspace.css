@@ -250,7 +250,10 @@ a.model-workspace-tab:focus-visible { outline: 3px solid var(--focus-ring); outl
   border: 1px solid var(--line); border-radius: var(--radius-pill); font: inherit; font-size: var(--text-xs); font-weight: 800; cursor: pointer;
 }
 .model-nav__close { width: 32px; padding: 0; font-size: var(--text-md, 1rem); }
-.model-nav__pin[aria-pressed="true"] { color: var(--on-accent); background: var(--forest); border-color: var(--forest); }
+/* T-401 A-10：釘選鈕改次要樣式（白底細框）＋圖釘；固定中只把圖釘填色、字改主色，不再整顆實心。 */
+.model-nav__pin { display: inline-flex; align-items: center; gap: var(--space-2); }
+.model-nav__pin[aria-pressed="true"] { color: var(--action-text); border-color: var(--line-strong); }
+.model-nav__pin[aria-pressed="true"] .nav-pin__head { fill: currentColor; }
 .model-nav__pin:focus-visible, .model-nav__close:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 
 .model-nav__search { display: block; padding: var(--space-3) var(--space-4); }

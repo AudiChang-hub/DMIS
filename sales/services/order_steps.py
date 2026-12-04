@@ -149,7 +149,9 @@ def build_order_steps(order, *, next_actions=None, requested=None, summary=None)
         ),
         "subsidy": dict(number=None, title="補助"),  # 狀態與摘要見 _subsidy_step（T-261）
         "closing": dict(
-            number=None, title="取消與結案",
+            # T-401 A-09（使用者 2026-12-04 選 A）：交車後這一區只剩「確認結案」，名稱改「結案」、圖示改 ✓；
+            # 未交車、已取消、例外結案維持「取消與結案」、×。網址 ?tab=closing 不變。
+            number=None, title="結案" if order.is_delivered and not order.is_cancelled_sale else "取消與結案",
             state="done" if order.is_closed else ("todo" if order.is_delivered else "optional"),
             summary=(order.display_status if order.is_cancelled_sale else
                      f"{timezone.localtime(order.closed_at):%Y/%m/%d} 已結案" if order.is_closed else
@@ -184,8 +186,10 @@ def build_order_steps(order, *, next_actions=None, requested=None, summary=None)
     if steps["documents"]["state"] == "optional":
         steps["documents"]["state_label"] = "選用"
     # 預設開啟目前步驟；沒有建議時開第一個待處理步驟，全部完成則回到訂單內容。
+    # 已結案的單先開「結案」結果區（T-401 A-12，使用者 2026-12-04 選 A）；不加唯讀模式，要改照舊點側欄。
     open_step = (
         TAB_STEP.get(requested or "") or current
+        or ("closing" if order.is_closed else None)
         or next((key for key in step_order if steps[key]["state"] == "todo"), None)
         or "order"
     )

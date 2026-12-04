@@ -30,7 +30,9 @@
     document.body.classList.toggle("is-order-nav-pinned", pinned);
     root.classList.toggle("is-pinned", pinned);
     pin.setAttribute("aria-pressed", String(pinned));
-    pin.textContent = pinned ? "取消釘選" : "釘選";
+    // 寫狀態不寫動作（T-401 A-10）：舊字樣和「取消訂單」只差一個字；圖釘在模板裡，這裡只換文字與提示。
+    (pin.querySelector("[data-pin-label]") || pin).textContent = pinned ? "固定中" : "固定側欄";
+    pin.title = pinned ? "側欄固定在左側；再按一下改成用完自動收起" : "按一下把側欄固定在左側，不會自動收起";
     setOpen(pinned, { focus: false });
   };
 

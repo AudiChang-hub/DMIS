@@ -48,7 +48,7 @@ class DeliveryMessageLinkTests(TestCase):
         self.assertContains(
             response,
             '<span class="message-text">車輛交付完成，訂單進入「已交車／待結案」；補助與文件處理完，'
-            '再到「取消與結案」按「確認結案」。 '
+            '再到「結案」按「確認結案」。 '  # T-401 A-09：交車後步驟名稱改「結案」
             f'<a class="message-link" href="{url}">前往結案</a></span>',
             html=False,
         )

@@ -281,7 +281,10 @@
   border-radius: var(--radius-pill); font: inherit; font-size: var(--text-xs); font-weight: 800; cursor: pointer;
 }
 .order-nav__close { width: 32px; padding: 0; font-size: var(--text-md, 1rem); }
-.order-nav__pin[aria-pressed="true"] { color: var(--on-accent); background: var(--forest); border-color: var(--forest); }
+/* T-401 A-10：釘選鈕改次要樣式（白底細框）＋圖釘；固定中只把圖釘填色、字改主色，不再整顆實心。 */
+.order-nav__pin { display: inline-flex; align-items: center; gap: var(--space-2); }
+.order-nav__pin[aria-pressed="true"] { color: var(--action-text); border-color: var(--line-strong); }
+.order-nav__pin[aria-pressed="true"] .nav-pin__head { fill: currentColor; }
 .order-nav__pin:focus-visible, .order-nav__close:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 .order-nav__body { overflow-y: auto; padding: var(--space-3); overscroll-behavior: contain; }
 

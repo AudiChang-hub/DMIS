@@ -85,8 +85,8 @@ def run(page, base, out, assets, facts):
     page.wait_for_timeout(800)
     page.screenshot(path=str(out / "06-delivered.jpg"), type="jpeg", quality=82, clip={"x": 0, "y": 0, "width": 1440, "height": 560})
 
-    # 結案（先拍，套表列印不影響訂單狀態）：「確認結案」在左側「取消與結案」面板裡
-    page.click(leaf_text(page, "取消與結案", "nav-close", left_of=300))
+    # 結案（先拍，套表列印不影響訂單狀態）：「確認結案」在左側「結案」面板裡（交車後由「取消與結案」改名，T-401 A-09）
+    page.click(leaf_text(page, "結案", "nav-close", left_of=300))
     page.wait_for_timeout(1200)
     close_section = section(page, "確認結案", "close-section")
     close = mark(page, "button:has-text('確認結案')", "close")

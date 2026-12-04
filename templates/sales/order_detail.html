@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% load site_copy %}{% load screen_access %}
 {% load static sales_format suzuki_parts %}
-{% load order_origin_tags id_crop_tags back_source_tags %}
+{% load order_origin_tags id_crop_tags back_source_tags lock_confirm_tags %}
 {% block head %}<link rel="stylesheet" href="{% static 'css/order-commission-recipient.css' %}"><link rel="stylesheet" href="{% static 'css/order-workspace.css' %}"><link rel="stylesheet" href="{% static 'css/order-steps.css' %}"><link rel="stylesheet" href="{% static 'css/order-finance.css' %}"><link rel="stylesheet" href="{% static 'css/dealer-payouts.css' %}"><link rel="stylesheet" href="{% static 'css/signing.css' %}"><link rel="stylesheet" href="{% static 'css/order-overview.css' %}">{% if workspace_finance %}<link rel="stylesheet" href="{% static 'css/manufacturer-advance.css' %}">{% endif %}{% endblock %}
 {% block title %}{{ order.number }}｜車輛銷售管理{% endblock %}
 {% block page_class %}page-shell--wide{% endblock %}
@@ -436,6 +436,8 @@
       </div>
       <p class="autosave-status registration-data-form__submit" data-autosave-status role="status" aria-live="polite">修改後會自動儲存</p>
     </form>
+    {# 「確認完成」放在日期／車牌／發票正下方，填完不用捲過文件區（T-401 A-26）；原地更新靠 id，不靠位置。 #}
+    {% include "sales/_registration_completion.html" %}
     {# 領牌帶入的金額（T-99）：與收支頁同一組標籤與等寬數字；一項一列、金額靠右，0 元淡化。 #}
     <div class="registration-figures" aria-label="領牌帶入的成本、獎勵與撥款">
       {% include "sales/_order_vehicle_cost_card.html" %}
@@ -556,8 +558,6 @@
       {% site_text 'order_detail.98bfed2bc1c1' as other_registration_hint %}
       {% include "sales/_registration_multi_documents.html" with key="other-registration" title="其他領牌相關資料" description="監理站收據、委託書、選號截圖等其他資料都可以放這裡，可上傳多份；名稱自動用檔名，點名稱即可改名。選填，不影響領牌完成。" documents=other_registration_documents document_type="other" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.doc,.docx,.odt,.xls,.xlsx,.ods,.txt,.csv" accept_label="圖片、PDF、Office 文件、文字檔" upload_label="選擇資料上傳" hint=other_registration_hint name_label="資料名稱" confirm_text="確定刪除這份資料嗎？刪除後無法復原。" %}
     </div>
-
-    {% include "sales/_registration_completion.html" %}
   {% endif %}
 </section>
 </div></section>{% endwith %}
@@ -679,8 +679,15 @@
       </div>
       <div class="delivery-completion-actions">
         <div class="delivery-completion-actions__copy">
-          <strong>完成前請再次確認交付資料</strong>
-          <p>{% site_text 'order_detail.8a1ee2445105' %}</p>
+          <div data-delivery-copy>
+            <strong>完成前請再次確認交付資料</strong>
+            <p>{% site_text 'order_detail.8a1ee2445105' %}</p>
+          </div>
+          {# 實收不足時直接在按鈕旁寫原因（T-401 A-11）；數字由 delivery-form.js 讀 data-delivery-due，和上方尾款區同一份。 #}
+          <div class="delivery-short" data-delivery-short role="status" aria-live="polite" hidden>
+            <strong data-delivery-short-title></strong>
+            <p><span data-delivery-short-detail></span> <a href="#delivery-balance" data-delivery-short-link>↑ 回到實收金額</a></p>
+          </div>
         </div>
         <button class="button primary" type="submit"{% if delivery_blockers %} disabled aria-disabled="true" title="{{ delivery_blockers.0 }}"{% endif %} data-lock-confirm="確認完成交車" data-lock-confirm-label="確認交車並鎖定" data-lock-lead="系統會用下面這些值完成交車；完成後訂單與實體車輛會鎖定。" data-lock-fields="delivered_at recipient_name recipient_phone handover_location delivery_method received_amount received_on payment_method" data-lock-required="recipient_name handover_location received_on?received_amount payment_method?received_amount">{% if delivery_blockers %}尚未符合交車條件{% elif balance_payment_form %}收尾款並完成交車{% else %}確認完成交付{% endif %}</button>
       </div>
@@ -943,7 +950,8 @@
   <form method="post" action="{% url 'cancellation_withdraw' order.pk %}" class="form-grid compact-grid">
     {% csrf_token %}
     <div class="wide"><label for="withdraw-reason">客戶改變心意？備註（選填）</label><input id="withdraw-reason" class="form-control" name="reason" maxlength="250"></div>
-    <div class="wide"><button class="button ghost" type="submit" data-confirm="撤銷取消後訂單回到待處理，原配車已釋回，需要重新配車。確定撤銷嗎？">撤銷取消</button></div>
+    <dl data-lock-values hidden><div><dt>撤銷後</dt><dd>訂單回到待處理；原配車已釋回，要重新配車</dd></div></dl>
+    <div class="wide"><button class="button ghost" type="submit" data-lock-confirm="撤銷取消" data-lock-confirm-label="確認撤銷取消" data-lock-lead="這張訂單不再取消，退款結算也不用做了。">撤銷取消</button></div>
   </form>
   {% endif_access %}
 </section>
@@ -979,7 +987,8 @@
     {% for field in cancellation_form %}<div class="{% if field.name == 'note' %}wide{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="required-inline">必填</span>{% endif %}</label>{{ field }}</div>{% endfor %}
     <div class="wide cancellation-disclosure__actions">
       <p class="cancellation-disclosure__notice"><strong>送出前請確認</strong>登記取消後，已配車輛會解除預留；若已有確認實收，須完成退款結算（可依約定沒收部分款項）後才算取消完成。分期公司已撥款的訂單不能取消。</p>
-      <button class="button danger" type="submit" data-confirm="確定登記取消這張訂單嗎？">登記取消訂單</button>
+      {% cancel_lock_rows order as cancel_rows %}<dl data-lock-values hidden>{% for row in cancel_rows %}<div><dt>{{ row.label }}</dt><dd>{{ row.value }}</dd></div>{% endfor %}</dl>
+      <button class="button danger" type="submit" data-lock-confirm="登記取消訂單" data-lock-confirm-label="確認登記取消" data-lock-lead="送出後這張訂單登記為取消；分期公司已撥款的訂單不能取消。">登記取消訂單</button>
     </div>
   </form>
 </details>
@@ -1017,7 +1026,7 @@
     <p class="wide">已確認實收 ${{ exception_close_form.received|number_with_commas }}；應退＝已收－沒收。車輛不會回到新車庫存。</p>
     {% for field in exception_close_form %}<div class="{% if field.name == 'reason' %}wide{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="required-inline">必填</span>{% endif %}</label>{{ field }}{% if field.help_text %}<small class="muted">{{ field.help_text }}</small>{% endif %}</div>{% endfor %}
     <div class="wide cancellation-disclosure__actions">
-      <button class="button danger" type="submit" data-confirm="確定以領牌後棄單例外結案嗎？訂單將結案，車輛改為已領牌車。">確認例外結案</button>
+      <button class="button danger" type="submit" data-lock-confirm="確認例外結案" data-lock-confirm-label="確認例外結案" data-lock-lead="已確認實收 ${{ exception_close_form.received|number_with_commas }}，應退＝已收－沒收。確認後訂單例外結案，車輛改為已領牌車，不回新車庫存。" data-lock-fields="forfeited_amount resale_price completed_on method">確認例外結案</button>
     </div>
   </form>
   {% endif_access %}{% endif %}
@@ -1030,7 +1039,8 @@
   {% if_access 'order_close' order.pk %}
   <form method="post" action="{% url 'order_close' order.pk %}">
     {% csrf_token %}<input type="hidden" name="action" value="reopen">
-    <button class="button ghost" type="submit" data-confirm="撤回結案後，訂單回到「已交車」。確定撤回嗎？">撤回結案</button>
+    <dl data-lock-values hidden><div><dt>撤回後</dt><dd>訂單回到「已交車」，重新出現在待結案</dd></div></dl>
+    <button class="button ghost" type="submit" data-lock-confirm="撤回結案" data-lock-confirm-label="確認撤回結案" data-lock-lead="補助或文件還有後續要處理時再撤回；處理完再按「確認結案」。">撤回結案</button>
   </form>
   {% endif_access %}
   {% else %}
@@ -1039,7 +1049,8 @@
   {% if_access 'order_close' order.pk %}
   <form method="post" action="{% url 'order_close' order.pk %}">
     {% csrf_token %}
-    <button class="button primary" type="submit" data-confirm="確認這張訂單的補助與文件都已處理完，要結案嗎？">確認結案</button>
+    {% close_lock_rows order as close_rows %}<dl data-lock-values hidden>{% for row in close_rows %}<div><dt>{{ row.label }}</dt><dd>{{ row.value }}</dd></div>{% endfor %}</dl>
+    <button class="button primary" type="submit" data-lock-confirm="確認結案" data-lock-confirm-label="確認結案" data-lock-lead="結案後這張單移到全部訂單的「已結案」，不再出現在待辦。系統不檢查補助與文件，請確認都已處理完；之後發現還有事，可以按「撤回結案」回到已交車。">確認結案</button>
   </form>
   {% endif_access %}
   {% endif %}

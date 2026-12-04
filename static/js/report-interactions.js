@@ -55,11 +55,13 @@ function reportChartOverviewColor(data, label, fallback, {layout, legendColors, 
 /* T-420：總覽版型的系列色。
    根因：堆疊段寫成 style="background:var(--chart-sN)"，讀 style.backgroundColor 得空字串；清單外的分類拿到空字串，SVG fill="" 畫成黑色、浮動框色塊透明。
    退回色改用段落上的 data-point-color（引擎色，與圖例同色，同 T-268 人口分析的修法）；都沒有才用中性灰。
-   電動車／油車頁另外把清單外的分類（例如新上架型號）依文字固定到 8 色之一：圖例、月份圖、圓餅、浮動框同色，換篩選也不變。 */
+   電動車／油車頁「依型號」「依銷售來源」另外把清單外的分類（例如新上架型號）依文字固定到 8 色之一：圖例、月份圖、圓餅、浮動框同色，換篩選也不變。
+   其他細分（車種分類、車色等）照舊用伺服器色。 */
+const REPORT_STABLE_SERIES = new Set(['legacy_model', 'legacy_sales_source']);
 function reportLabelSlot(label) { return [...String(label)].reduce((sum, ch) => (sum * 31 + ch.codePointAt(0)) >>> 0, 0) % 8; }
 function reportOverviewSeriesColor(data, label, fallback, {layout, legendColors, energy, pointColor} = {}) {
   const engine = data.classificationColors === 'true' || (data.chart === 'stacked' && data.series === 'color');
-  const stable = !engine && (layout === 'electric_overview' || layout === 'gasoline_overview');
+  const stable = !engine && (layout === 'electric_overview' || layout === 'gasoline_overview') && REPORT_STABLE_SERIES.has(data.series || data.dimension);
   const base = stable ? reportSlotColor(reportLabelSlot(label)) : (fallback || pointColor || REPORT_OTHER_COLOR);
   return reportChartOverviewColor(data, label, base, {layout, legendColors, energy});
 }

@@ -86,7 +86,7 @@ function reportEmptyState(chart) {
 /* T-311 月份切換圖的圖例與註記：圖例每個細分加上合計（T-418 起只寫張數，占比看浮動提示與圓餅）；圖下一行說明進行中的月份與未填日期。只做顯示用加總。 */
 function reportMonthSwitchNotes(chart, plotNode, groups, monthRows, currentPeriod) {
   const doc = chart.ownerDocument;
-  const unit = chart.dataset.metricLabel === '訂單台數' ? ' 張' : '';
+  const unit = chart.dataset.metricLabel === '訂單台數' ? ' 台' : '';
   const sums = new Map();
   chart.querySelectorAll('[data-stack-segment]').forEach(segment => {
     const label = segment.dataset.seriesLabel;
@@ -740,7 +740,7 @@ function initReportVisuals(root) {
         });
         const centre = (text, y, className) => { const item = document.createElementNS(ns, "text"); for (const [key, value] of Object.entries({x:150,y,"text-anchor":"middle",class:className})) item.setAttribute(key, String(value)); item.textContent = text; svg.append(item); };
         centre(chart.querySelector(".report-score strong")?.textContent.trim() || "", 160, "report-donut-total");
-        centre(chart.dataset.metricLabel === "訂單台數" ? "張訂單" : chart.dataset.metricLabel || "", 188, "report-donut-caption");
+        centre(chart.dataset.metricLabel === "訂單台數" ? "台" : chart.dataset.metricLabel || "", 188, "report-donut-caption");
         host.append(svg);
         if (offset < 99.99) { const note = document.createElement("p"); note.className = "report-muted"; note.textContent = "淡灰區域為未顯示群組；占比以完整篩選範圍計算。"; host.append(note); }
       } else host.replaceChildren(reportEmptyState(chart));

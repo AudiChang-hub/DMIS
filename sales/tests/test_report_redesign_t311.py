@@ -499,7 +499,7 @@ class SharedBaseTests(TestCase):
 
     def test_overview_header_card_link_hint_records_and_spark(self):
         html = self.page(total_vehicle_sales())
-        self.assertRegex(html, r'data-report-meta><b>2026/10</b> · 共 <b>2</b> 張')
+        self.assertRegex(html, r'data-report-meta><b>2026/10</b> · 共 <b>2</b> 台')  # T-432 C-25
         self.assertIn('class="report-card-orders" data-report-open-detail', html)
         self.assertIn("report-card-foot--overview", html)
         self.assertEqual(html.count('class="report-overview-hint"'), 1)

@@ -18,7 +18,8 @@ def _number(text):
 def _unit(result):
     metric = result["card"].get("metric")
     if metric == "count":
-        return "張"
+        # T-432 C-25：報表中心的「訂單台數」單位一律寫「台」，和營運總表一致。
+        return "台"
     if metric in ("sale_total", "average_price"):
         return "元"
     return ""
@@ -51,7 +52,7 @@ def reader_kpis(results):
     applied = [result for result in eligible if not result.get("retained_candidates")] or eligible
     tiles = []
     base = applied[0]
-    tiles.append({"label": "訂單", "value": f"{base['count']:,}", "unit": "張", "sub": "完整篩選範圍"})
+    tiles.append({"label": "台數", "value": f"{base['count']:,}", "unit": "台", "sub": "完整篩選範圍"})
     donut = next((result for result in applied if result["card"]["chart"] == "donut" and result["rows"]), None)
     if donut:
         ranked = sorted((row for row in donut["rows"] if row.get("percentage") is not None), key=lambda row: -row["percentage"])

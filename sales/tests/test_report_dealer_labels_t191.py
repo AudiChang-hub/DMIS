@@ -89,7 +89,7 @@ class DealerLabelPageTests(TestCase):
                 self.assertIn(title, labels)
                 self.assertFalse(any(OLD in label for label in labels))
         # 依月份分的平台頁與台數頁維持原本的摘要格。
-        self.assertEqual([tile["label"] for tile in self.get("platform").context["kpis"]][:2], ["訂單", "單月最高"])
+        self.assertEqual([tile["label"] for tile in self.get("platform").context["kpis"]][:2], ["台數", "單月最高"])  # T-432 C-25：第一格改叫「台數」
         self.assertIn("車行數", [tile["label"] for tile in self.get("count").context["kpis"]])
 
     def test_kpis_no_longer_carry_their_own_dealer_rule(self):

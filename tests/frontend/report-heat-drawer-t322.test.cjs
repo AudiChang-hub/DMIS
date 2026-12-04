@@ -141,7 +141,7 @@ test('有數字的格子是按鈕、空白格不是；整張表只有一個 Tab 
   // 月份補成連續的 2026/09、10、11：示範車行甲 09、11 有數字，10 是空白；示範車行乙只有 09。
   assert.deepEqual(buttons.map(button => `${button.dataset.heatLabel} ${button.dataset.heatMonth} ${button.textContent}`), ['示範車行甲 2026/09 2', '示範車行甲 2026/11 3', '示範車行乙 2026/09 1']);
   assert.ok(buttons.every(button => button.tagName === 'BUTTON' && button.type === 'button'));
-  assert.equal(buttons[1].getAttribute('aria-label'), '示範車行甲 2026 年 11 月 3 張，看明細');
+  assert.equal(buttons[1].getAttribute('aria-label'), '示範車行甲 2026 年 11 月 3 台，看明細');  // T-432 C-25：訂單台數寫「台」
   assert.equal(buttons[1].getAttribute('aria-haspopup'), 'dialog');
   assert.match(buttons[1].dataset.heatCell, /group=A11$/);
   assert.deepEqual(buttons.map(button => button.tabIndex), [0, -1, -1]);

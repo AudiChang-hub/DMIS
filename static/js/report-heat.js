@@ -89,7 +89,7 @@ function renderReportHeat(chart, {currentMonth = ''} = {}) {
   const data = reportHeatData(chart);
   if (!data.entities.length) return false;
   const dealer = chart.dataset.dimension !== 'month';
-  const unit = chart.dataset.metricLabel === '訂單台數' ? ' 張' : '';
+  const unit = chart.dataset.metricLabel === '訂單台數' ? ' 台' : '';
   const all = data.other ? [...data.entities, data.other] : data.entities;
   const maxCell = Math.max(REPORT_HEAT_LEVELS, ...all.flatMap(entity => data.months.map(month => entity.cells[month] || 0)));
   const maxTotal = Math.max(...all.map(entity => entity.total), 1);
@@ -352,7 +352,8 @@ function createReportHeatDrawer(doc, win) {
   async function load(button) {
     controller?.abort(); controller = new win.AbortController();
     const own = controller, mine = ++ticket;
-    const shown = Number(button.dataset.heatValue) || 0, unit = button.dataset.heatUnit;
+    // 面板列的是訂單（同明細「共 N 張」），格子改寫「台」後這裡仍寫「張」（T-432 C-25）。
+    const shown = Number(button.dataset.heatValue) || 0, unit = ' 張';
     count.textContent = `共 ${amount(shown, unit)}`; showLoading(shown);
     const timer = win.setTimeout(() => own.abort(), 15000);
     let response = null;

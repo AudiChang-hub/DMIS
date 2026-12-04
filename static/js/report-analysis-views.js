@@ -22,7 +22,7 @@ function renderReportButterfly(chart, attach) {
   const groups = [...chart.querySelectorAll('.report-stack-row')];
   const rows = [...chart.querySelectorAll('.report-results tr[data-point-value]')];
   if (!groups.length) return false;
-  const unit = chart.dataset.metricLabel === '訂單台數' ? ' 張' : '';
+  const unit = chart.dataset.metricLabel === '訂單台數' ? ' 台' : '';
   const data = groups.map((group, index) => {
     const segments = [...group.querySelectorAll('[data-stack-segment]')];
     const pick = label => segments.find(segment => segment.dataset.seriesLabel === label);
@@ -120,7 +120,7 @@ function renderReportHeatMatrix(chart, attach) {
   all.forEach(family => {
     const title = reportAnalysisMake(doc, 'div', 'report-matrix__group'); title.setAttribute('role', 'row');
     const titleCell = reportAnalysisMake(doc, 'span', '', family.name); titleCell.setAttribute('role', 'rowheader');
-    const titleTotal = reportAnalysisMake(doc, 'span', '', `${family.total.toLocaleString('zh-TW')} 張`); titleTotal.setAttribute('role', 'cell');
+    const titleTotal = reportAnalysisMake(doc, 'span', '', `${family.total.toLocaleString('zh-TW')} 台`); titleTotal.setAttribute('role', 'cell');
     title.append(titleCell, titleTotal); box.append(title);
     family.items.forEach(item => {
       const line = reportAnalysisMake(doc, 'div', 'report-matrix__row'); line.setAttribute('role', 'row');

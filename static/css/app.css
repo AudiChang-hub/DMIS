@@ -2373,7 +2373,7 @@ input[type="file"].form-control { padding: var(--space-3); }
 .tradein-doc__media .document-card .document-thumbnail, .tradein-doc__empty {
   flex: 1 0 100%; width: 100%; height: auto; aspect-ratio: 1.58; margin: 0; background: var(--surface);
 }
-.tradein-doc__media .document-card .document-download { flex: 1 1 8rem; }
+.tradein-doc__media .document-card .document-download { flex: 1 1 4.5rem; min-width: 0; }
 .tradein-doc__empty {
   display: grid; place-items: center; color: var(--muted); font-size: var(--text-sm);
   border: 1px dashed var(--line-strong); border-radius: var(--radius-md);

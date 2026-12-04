@@ -128,3 +128,43 @@ button.wizard-bar__link:hover { border-color: var(--line-strong); }
   /* T-241：手機的「下一步」列和底部選單疊在一起約佔 160px：拿掉外框高度下限、內距收小，只留按鈕高度。 */
   .wizard-nav.mobile-submit { min-height: 0; padding: var(--space-2); }
 }
+
+/* T-433 A-15（使用者 2026-12-04）：手機版（≤860px）建單精靈第一屏留給要填的欄位。
+   - 兩段每步都一樣的固定說明收成「ⓘ 填單說明」，點開才顯示原本兩段（文字只有一份）。
+   - 草稿狀態與「目前由你編輯」縮成兩行小字；別人正在編輯（.warning）、儲存失敗（.error）與欄位衝突照原樣顯示。
+   - 「刪除草稿」移到頁面最底下的紅色文字鈕「刪除這份草稿」（模板裡另一顆，同一個表單、同時出現），操作列只剩上一步｜下一步；確認框照舊。
+   只在精靈（表單裡有 .wizard-nav）生效；舊的非精靈建單表單與電腦版不動。 */
+.form-heading__help, .button.draft-delete-button--page { display: none; }
+@media (max-width: 860px) {
+  #order-form:has(.wizard-nav) .form-heading:not(:has(.form-heading__help[open])) > div > p.muted { display: none; }
+  #order-form:has(.wizard-nav) .form-heading__help { display: block; }
+  .form-heading__help > summary {
+    display: inline-flex; min-height: 36px; align-items: center; gap: var(--space-2);
+    color: var(--action-text); font-size: var(--text-sm); font-weight: 800; list-style: none; cursor: pointer;
+  }
+  .form-heading__help > summary::-webkit-details-marker { display: none; }
+  .form-heading__help > summary::after {
+    content: ""; width: 7px; height: 7px; margin: -3px 0 0 var(--space-1);
+    border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform var(--dur-2) var(--ease-out);
+  }
+  .form-heading__help[open] > summary::after { margin-top: 3px; transform: rotate(225deg); }
+  .form-heading__help-icon { font-size: var(--text-md, 1rem); line-height: 1; }
+  .form-heading__help > summary:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; border-radius: var(--radius-sm, 6px); }
+  #order-form:has(.wizard-nav) .draft-status:not(.error) {
+    margin: calc(-1 * var(--space-3)) 0 var(--stack-gap); padding: 0; background: none; border: 0; border-radius: 0; font-size: var(--text-xs);
+  }
+  #order-form:has(.wizard-nav) .draft-status:not(.error):has(+ .editing-presence.mine:not([hidden])) { margin-bottom: var(--space-1); }
+  #order-form:has(.wizard-nav) .editing-presence.mine {
+    margin: 0 0 var(--stack-gap); padding: 0 0 0 calc(9px + var(--space-2)); background: none; border: 0; border-radius: 0; font-size: var(--text-xs);
+  }
+  .wizard-nav .draft-delete-button { display: none; }
+  .button.draft-delete-button--page:not([hidden]) {
+    display: flex; width: fit-content; min-height: 44px; margin: var(--space-6) auto var(--space-4); padding-inline: var(--space-4);
+    color: var(--red-ink); background: none; border-color: transparent; box-shadow: none;
+    font-size: var(--text-sm); font-weight: 800; text-decoration: underline; text-underline-offset: 3px;
+  }
+  .button.draft-delete-button--page:hover { background: var(--red-soft); }
+  .button.draft-delete-button--page:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+  .button.draft-delete-button--page:disabled { opacity: .65; cursor: wait; }
+}
+@media (prefers-reduced-motion: reduce) { .form-heading__help > summary::after { transition: none; } }

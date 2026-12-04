@@ -2,7 +2,7 @@
 
 車種＝機種主檔名稱（沒有機種主檔用車型名稱），和報表中心 T-410 同口徑；
 沒有型號、型號和車種相同、Excel 匯入對不到主檔的佔位車型都照舊只印一次。
-簽收單、電車交車確認表等其他套表仍印純型號。
+電車交車確認表等其他套表仍印純型號；簽收單 T-419（使用者 2026-12-04 核准）起比照印「車種（型號）」。
 """
 from datetime import date
 from decimal import Decimal
@@ -77,7 +77,8 @@ class ModelLabelTests(TestCase):
         self.assertIn("車型：76 Belt（EV076SZV）", word)
         self.assertIn("車型：76Belt（EV076SZV）", squash(pdf))
 
-    def test_receipt_and_values_keep_pure_model_number(self):
+    def test_receipt_prints_family_with_model_number(self):
+        # T-419：簽收單「機種」改印「SUZUKI機車 76 Belt（EV076SZV）」；model_number 鍵仍是純型號。
         order = self.use_model()
 
         values = form_print.form_values(order)
@@ -85,8 +86,18 @@ class ModelLabelTests(TestCase):
             [form_print.PrintJob(order, "receipt")], today=date(2026, 12, 4)))).pages[0].extract_text())
 
         self.assertEqual(values["model_number"], "EV076SZV")
-        self.assertIn("EV076SZV", receipt)
-        self.assertNotIn("76Belt", receipt)
+        self.assertIn("SUZUKI機車76Belt（EV076SZV）", receipt)
+
+    def test_ev_delivery_keeps_pure_model_number(self):
+        # T-419 只改簽收單：電車交車確認表「型號：」仍印純型號。
+        order = self.use_model(brand="eReady", name="Fun", model_number="EV060L")
+        self.assertTrue(form_print.ev_delivery_applies(order))
+
+        sheet = squash(PdfReader(BytesIO(form_print.build_forms_pdf(
+            [form_print.PrintJob(order, "ev_delivery")]))).pages[0].extract_text())
+
+        self.assertIn("EV060L", sheet)
+        self.assertNotIn("Fun（EV060L）", sheet)
 
 
 class FormPrintListLabelTests(TestCase):

@@ -64,7 +64,7 @@ FORM_BY_KEY = {form.key: form for form in FORMS}
 FORM_FIELD_SOURCES = {
     "車行": "車行名稱；本店、平台單空白",
     "車主名稱": "訂單車主姓名／公司名稱",
-    "車種型號": "信封印「車種（型號）」，例如 76 Belt（EV076SZV），和型號相同或沒有型號時只印一次；其他套表印機種的純型號（沒有時用車型名稱）",
+    "車種型號": "信封與簽收單印「車種（型號）」，例如 76 Belt（EV076SZV），和型號相同或沒有型號時只印一次；電車交車確認表等其他套表印機種的純型號（沒有時用車型名稱）",
     "顏色": "訂單車色",
     "油：引擎號碼_電：車身號碼": "配車的引擎號碼（油車）或車身號碼（電車）；匯入舊單用歷史號碼",
     "車牌號碼": "最終車牌號碼",
@@ -172,10 +172,10 @@ LEGACY_PLACEHOLDER_BRAND = "歷史資料"
 
 
 def _model_label(model):
-    """信封與套表列印列表的車型：「車種（型號）」（T-417，和報表中心 T-410 同口徑）。
+    """信封、簽收單與套表列印列表的車型：「車種（型號）」（T-417、簽收單 T-419，和報表中心 T-410 同口徑）。
 
     車種取機種主檔名稱，沒有機種主檔用車型名稱（Excel 匯入對不到主檔的佔位車型，名稱就是原始型號文字）；
-    沒有型號、型號和車種相同（不計空白與大小寫）時只印一次。簽收單、交車確認表等仍用純型號 model_number。
+    沒有型號、型號和車種相同（不計空白與大小寫）時只印一次。交車確認表等仍用純型號 model_number。
     """
     from sales.reporting.tree_filter import family_name
 
@@ -537,7 +537,7 @@ def _draw_receipt(pdf, order, values, today, note, address):
     left, mid, right = 22.0 + dx, 57.5 + dx, 193.9 + dx
     rows = (
         ("廠牌", values["maker"], 6.5, False),
-        ("機種", f"{values['brand']}機車 {values['model_number']}".strip(), 6.6, True),
+        ("機種", f"{values['brand']}機車 {values['model_label']}".strip(), 6.6, True),  # T-419 車種（型號）
         (values["identifier_label"], values["identifier"], 6.5, False),
         ("顏色", values["color"], 6.6, False),
         ("牌照號碼", values["plate"], 10.5, True),

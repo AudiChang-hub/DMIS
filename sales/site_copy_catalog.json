@@ -101,6 +101,11 @@
     "default": "售價與工資會在加入訂單時保存快照；參考成本不會顯示在客戶訂單。",
     "template": "templates/sales/accessory_product_form.html"
   },
+  "accessory_quick_form.9e48eb7d3d2d": {
+    "page": "快速新增配件",
+    "default": "每列代表一項配件；新增的列會沿用上一列的類別，資料全部正確後才會整批建立。",
+    "template": "templates/sales/accessory_quick_form.html"
+  },
   "accessory_product_list.78db5a962a4a": {
     "page": "配件與工資",
     "default": "訂單只需選擇配件；售價與工資會保存為當時快照，後續修改主檔不影響舊訂單。",

@@ -4849,6 +4849,144 @@ QuickInventoryEntryFormSet = formset_factory(
 )
 
 
+QUICK_ACCESSORY_AMOUNT_ERRORS = {
+    "invalid": "請輸入整數，例如 1200。",
+    "max_decimal_places": "請輸入整數，例如 1200。",
+    "max_digits": "金額太大，請確認位數。",
+    "max_whole_digits": "金額太大，請確認位數。",
+    "min_value": "金額不可小於零。",
+}
+
+
+def quick_accessory_name_key(name):
+    """快速新增配件的重名比對（T-437）：全形半形視為相同（NFKC）、合併多餘空白、不分大小寫。"""
+    import unicodedata
+    return " ".join(unicodedata.normalize("NFKC", name or "").split()).casefold()
+
+
+def _quick_accessory_amount(label, **kwargs):
+    return forms.DecimalField(
+        label=label,
+        max_digits=12,
+        decimal_places=0,
+        min_value=0,
+        error_messages=QUICK_ACCESSORY_AMOUNT_ERRORS,
+        # 文字框＋數字鍵盤：打錯（例「一千二」）時原樣保留，錯誤寫在欄位下面。
+        widget=forms.TextInput(attrs={"inputmode": "numeric", "autocomplete": "off"}),
+        **kwargs,
+    )
+
+
+class QuickAccessoryEntryForm(forms.Form):
+    """快速新增配件的一列（T-437）：規則同單筆新增（名稱必填、最多 160 字，金額是整數且不小於零）；
+    種類固定一般配件、啟用中，類別單選（可選未分類），工資預設 0。"""
+
+    name = forms.CharField(
+        label="配件名稱",
+        max_length=160,
+        widget=forms.TextInput(attrs={"autocomplete": "off", "placeholder": "例如 SUI 前土除"}),
+    )
+    category = forms.ModelChoiceField(
+        label="類別",
+        queryset=AccessoryCategory.objects.none(),
+        required=False,
+        empty_label="未分類",
+        widget=forms.Select(attrs={"data-row-category": "1"}),
+    )
+    sale_price = _quick_accessory_amount("售價")
+    labor_fee = _quick_accessory_amount("工資", initial=0)
+    cost = _quick_accessory_amount("參考成本（選填）", required=False)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["category"].queryset = AccessoryCategory.objects.filter(active=True).order_by("sort_order", "name")
+        self.fields["cost"].widget.attrs["placeholder"] = "未維護"
+        for field in self.fields.values():
+            field.widget.attrs.setdefault("class", "form-control")
+        apply_mobile_keyboard_attrs(self)
+
+    def clean_name(self):
+        return " ".join(self.cleaned_data["name"].split())
+
+    def has_changed(self):
+        # 只沿用了類別、工資還是預設 0 的列，算空白列。
+        return bool(set(self.changed_data) - {"category", "labor_fee"})
+
+
+class BaseQuickAccessoryEntryFormSet(BaseFormSet):
+    default_error_messages = {
+        **BaseFormSet.default_error_messages,
+        "too_many_forms": "一次最多 %(num)d 列，請分批建立。",
+    }
+
+    def row_numbers(self):
+        """畫面上的第幾列：刪除的列已藏起來，不算。"""
+        numbers, visible = {}, 0
+        for form in self.forms:
+            if self._should_delete_form(form):
+                continue
+            visible += 1
+            numbers[form.prefix] = visible
+        return numbers
+
+    def entries(self):
+        return [
+            form for form in self.forms
+            if getattr(form, "cleaned_data", None) and not self._should_delete_form(form) and form.has_changed()
+        ]
+
+    def error_rows(self):
+        numbers = self.row_numbers()
+        return [numbers[form.prefix] for form in self.forms if form.prefix in numbers and form.errors]
+
+    def clean(self):
+        super().clean()
+        numbers = self.row_numbers()
+        names, active_forms = {}, []
+        for form in self.forms:
+            if self._should_delete_form(form) or not form.has_changed():
+                continue
+            name = getattr(form, "cleaned_data", {}).get("name")
+            if not name:
+                continue
+            key = quick_accessory_name_key(name)
+            active_forms.append((form, key))
+            if key in names:
+                form.add_error("name", f"與第 {names[key]} 列重複（空白、大小寫、全形半形不影響比對）。")
+            else:
+                names[key] = numbers[form.prefix]
+        if not active_forms and not any(
+            form.errors for form in self.forms if not self._should_delete_form(form) and form.has_changed()
+        ):
+            raise forms.ValidationError("請至少填寫一項配件。")
+        if not names:
+            return
+        existing = {}
+        for product in AccessoryProduct.objects.prefetch_related("categories").order_by("pk"):
+            existing.setdefault(quick_accessory_name_key(product.name), product)
+        for form, key in active_forms:
+            product = existing.get(key)
+            if product is not None:
+                form.add_error("name", existing_accessory_message(product))
+
+
+def existing_accessory_message(product):
+    categories = "、".join(category.name for category in sorted(product.categories.all(), key=lambda c: (c.sort_order, c.name))) or "未分類"
+    price = f"配件金 ${product.credit_amount:,.0f}" if product.is_credit else f"售價 ${product.sale_price:,.0f}"
+    status = "啟用中" if product.active else "已停用"
+    return f"已有同名配件「{product.name}」（{categories}・{price}・{status}），請改名或刪除此列。"
+
+
+QuickAccessoryEntryFormSet = formset_factory(
+    QuickAccessoryEntryForm,
+    formset=BaseQuickAccessoryEntryFormSet,
+    extra=5,
+    can_delete=True,
+    max_num=100,
+    validate_max=True,
+)
+
+
 class SignedContractForm(forms.ModelForm):
     class Meta:
         model = SalesOrder

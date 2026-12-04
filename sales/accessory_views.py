@@ -9,18 +9,18 @@
 from urllib.parse import urlencode
 
 from django.contrib import messages
-from django.contrib.admin.models import CHANGE, DELETION, LogEntry
+from django.contrib.admin.models import ADDITION, CHANGE, DELETION, LogEntry
 from django.contrib.auth.decorators import login_required
 from django.contrib.contenttypes.models import ContentType
 from django.core.paginator import Paginator
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Count, Prefetch, ProtectedError, Q
 from django.http import QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
-from .forms import AccessoryProductBulkForm
+from .forms import AccessoryProductBulkForm, QuickAccessoryEntryFormSet
 from .models import AccessoryCategory, AccessoryProduct
 from .status_tabs import STATUSES, queryset_status_counts, requested_status
 
@@ -247,3 +247,54 @@ def accessory_product_delete(request, pk):
         return redirect(back)
     messages.success(request, f"已刪除配件「{name}」。之後在訂單加購列自行填寫同名配件時，存檔會再自動加回清單。")
     return redirect(back)
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def accessory_quick_create(request):
+    """快速新增配件（T-437，比照快速進車）：一頁填多列，全部正確才整批建立；任一列有錯就一筆都不寫。
+    種類固定一般配件、啟用中；每項寫一筆 LogEntry ADDITION，不寫內部備註。"""
+    formset = QuickAccessoryEntryFormSet(request.POST or None, prefix="accessories")
+    error_summary = ""
+    if request.method == "POST":
+        if formset.is_valid():
+            try:
+                with transaction.atomic():
+                    created = []
+                    for form in formset.entries():
+                        data = form.cleaned_data
+                        product = AccessoryProduct.objects.create(
+                            name=data["name"],
+                            kind=AccessoryProduct.Kind.ACCESSORY,
+                            sale_price=data["sale_price"],
+                            labor_fee=data["labor_fee"],
+                            cost=data.get("cost"),
+                            active=True,
+                        )
+                        category = data.get("category")
+                        if category:
+                            product.categories.set([category])
+                        cost = "未維護" if product.cost is None else product.cost
+                        _log(request, product, ADDITION, (
+                            f"快速新增配件：類別 {category.name if category else '未分類'}；"
+                            f"售價 {product.sale_price}；工資 {product.labor_fee}；參考成本 {cost}"
+                        ))
+                        created.append(product)
+            except IntegrityError:
+                formset._non_form_errors = formset.error_class(
+                    ["資料在送出期間發生變動，可能已有同名配件，請檢查標示內容後再試一次。"]
+                )
+            else:
+                messages.success(request, f"已完成快速新增，共建立 {len(created)} 項配件。")
+                return redirect("accessory_product_list")
+        rows = formset.error_rows()
+        if rows:
+            error_summary = (
+                f"有 {len(rows)} 列要修正（第 {'、'.join(map(str, rows))} 列，已標紅），所有配件都還沒建立；"
+                "已填的內容都保留，改好後再按「建立全部配件」。"
+            )
+    return render(
+        request,
+        "sales/accessory_quick_form.html",
+        {"formset": formset, "error_summary": error_summary},
+    )

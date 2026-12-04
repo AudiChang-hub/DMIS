@@ -29,6 +29,7 @@ DATA_MAINTENANCE_ROUTES = {
     "vehicle_model_commission",
     "accessory_product_list",
     "accessory_product_create",
+    "accessory_quick_create",
     "accessory_product_edit",
     "accessory_category_list",
     "dealer_reward_catalog_list",

@@ -15,6 +15,7 @@
   <div class="hero-actions">
     <a class="button secondary" href="{% url 'accessory_category_list' %}">管理類別</a>
     {% if not screen_read_only %}{% if selected.edit %}<a class="button secondary" href="{{ view_url }}">結束批次修改</a>{% else %}<a class="button secondary" href="{{ edit_url }}">批次修改</a>{% endif %}{% endif %}
+    {% if not screen_read_only %}<a class="button secondary" href="{% url 'accessory_quick_create' %}">＋ 快速新增</a>{% endif %}
     <a class="button primary" href="{% url 'accessory_product_create' %}">＋ 新增配件</a>
   </div>
 </section>

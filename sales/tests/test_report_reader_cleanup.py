@@ -34,7 +34,8 @@ class ReportReaderCleanupTests(TestCase):
         config = {**self.config, 'reader_layout':'sales_overview', 'records_columns':['legacy_source_name','energy','payment_confirmed','historical_received_price','total_received']}
         rows = record_context(config, {})
         # T-407：內建報表頁的明細一定有「車號」欄（沒有領牌日期欄時排最前面）。
-        self.assertEqual(rows['records_headers'], ['車號','售出車行','能源別','收款狀態','收款價'])
+        # T-418 D（使用者 12-04）：內建報表頁不顯示「收款價」，設定裡留著也不出現。
+        self.assertEqual(rows['records_headers'], ['車號','售出車行','能源別','收款狀態'])
         sorted_orders = list(record_queryset(config, {'records_sort':'legacy_source_name'}))
         names = [record_cells(order, ['legacy_source_name'])[0]['value'] for order in sorted_orders]
         self.assertEqual(names, ['阿明','馭盛','馭盛'])

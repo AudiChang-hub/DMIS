@@ -72,6 +72,21 @@
 .report-record-panel{scroll-margin-top:6rem}.report-record-panel th{white-space:nowrap}.report-record-panel td{min-width:5rem}.report-record-panel .report-table-wrap{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-gutter:stable}.report-record-panel .report-results{min-width:max-content}
 @media(max-width:800px){.report-record-panel .report-results{min-width:0}.report-record-panel td{min-width:0}.report-record-panel th{white-space:normal}}
 @media print{.report-record-panel .report-results{min-width:0;font-size:8pt}.report-record-panel th{white-space:normal}.report-record-panel td{min-width:0;overflow-wrap:anywhere}.report-record-panel .report-table-wrap{overflow:visible}}
+/* T-418 G：內建報表頁的來源訂單明細凍結前幾欄（電動車／油車五欄、其他頁與台數統計四欄；欄序不變）。
+   只在表格排版（寬於 800px）凍結；欄寬縮到貼合內容（width:1px＋nowrap），文字不換行、不截斷。
+   第 2 欄起的 left 由 report-count.js 依前面凍結欄的實際寬度寫進 --record-freeze-N。 */
+@media(min-width:800.02px){
+.report-reader-main .report-record-panel .report-detail-table :is(th,td)[data-record-frozen]{position:sticky;left:0;z-index:1;width:1px;min-width:0;white-space:nowrap;background:var(--surface)}
+.report-reader-main .report-record-panel .report-detail-table thead th[data-record-frozen]{z-index:2;background:var(--surface-soft)}
+.report-reader-main .report-record-panel .report-detail-table th[data-record-frozen] a{white-space:nowrap}
+.report-reader-main .report-record-panel .report-detail-table :is(th,td)[data-record-frozen="1"]{left:var(--record-freeze-1,auto)}
+.report-reader-main .report-record-panel .report-detail-table :is(th,td)[data-record-frozen="2"]{left:var(--record-freeze-2,auto)}
+.report-reader-main .report-record-panel .report-detail-table :is(th,td)[data-record-frozen="3"]{left:var(--record-freeze-3,auto)}
+.report-reader-main .report-record-panel .report-detail-table :is(th,td)[data-record-frozen="4"]{left:var(--record-freeze-4,auto)}
+.report-reader-main .report-record-panel .report-detail-table :is(th,td)[data-record-frozen-edge]{box-shadow:inset -1px 0 var(--line),6px 0 8px -6px color-mix(in srgb, var(--shadow-ink) 28%, transparent)}
+}
+/* end T-418 G */
+.report-record-options .report-record-option-note{font-size:var(--text-xs);color:var(--muted);white-space:nowrap}
 .report-selection-controls{display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap;margin-top:var(--stack-gap-sm)}.report-selection-controls label{font-weight:700}.report-selection-controls select{width:auto;min-height:44px}.report-selection-controls p{flex-basis:100%;margin:0;color:var(--muted);font-size:var(--text-sm-plus)}@media(max-width:800px){.report-selection-controls select{width:100%}}
 .report-card-filters{display:flex;gap:var(--space-3);align-items:flex-end;flex-wrap:wrap;margin:var(--stack-gap-sm) 0}.report-card-filters label{flex:1 1 150px;min-width:0;font-size:var(--text-sm-plus);font-weight:600}.report-card-filters select{display:block;width:100%;min-height:44px;margin-top:var(--space-2)}.report-chart{scroll-margin-top:6rem}
 .report-workspace :is(.report-card-filters,.report-selection-controls) select{box-sizing:border-box;min-width:0;padding:var(--space-3) var(--space-6) var(--space-3) var(--space-3);border:1px solid var(--line);border-radius:var(--radius-md);background-color:var(--surface);color:var(--ink);font:inherit;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='m3 5 4 4 4-4' fill='none' stroke='%237c8ca3' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}

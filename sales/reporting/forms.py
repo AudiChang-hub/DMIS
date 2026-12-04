@@ -174,6 +174,11 @@ class ReportForm(ScopeForm):
         existing = self.initial.get("records_columns", [])
         return [key for key in existing if key in selected] + [key for key in selected if key not in existing]
 
+    def builtin_hidden_record_columns(self):
+        """T-418 D：內建報表（閱讀版型）不顯示的明細欄；設計器在這幾欄旁加小字說明。自訂報表回傳空的。"""
+        from .records import READER_HIDDEN_RECORD_COLUMNS
+        return () if (self["reader_layout"].value() or "standard") == "standard" else READER_HIDDEN_RECORD_COLUMNS
+
 
 class CardForm(ScopeForm):
     font_size = forms.TypedChoiceField(label="圖表文字大小", choices=[(0, "依原版型"), (16, "16 px"), (18, "18 px"), (20, "20 px"), (24, "24 px")], coerce=int, required=False, empty_value=0)

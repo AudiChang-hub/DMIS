@@ -24,7 +24,7 @@ from .reader_layouts import kpi_spark, reader_cards, reader_meta
 from .forms import CardFormSet, FilterForm, ReportForm
 from .tree_filter import build_tree, drop_stale_focus, expand_cards, tree_enabled
 from .models import ReportDefinition, ReportRevision
-from .records import RECORD_COLUMNS, DEFAULT_RECORD_COLUMNS, RECORD_NOTE, record_context, record_queryset, record_cells, screen_cell_value, screen_model_number, visible_record_columns
+from .records import RECORD_COLUMNS, DEFAULT_RECORD_COLUMNS, record_note, record_context, record_queryset, record_cells, screen_cell_value, screen_model_number, visible_record_columns
 
 
 def is_editor(user):
@@ -573,7 +573,7 @@ def records_export(request, pk):
     writer = csv.writer(response)
     writer.writerow(["報表", csv_safe(report.published["title"]), "篩選", csv_safe(filter_query(filters))])
     writer.writerow(["報表固定範圍", csv_safe("；".join(scope_labels(report.published.get("fixed_filters", {}))) or "不限")])
-    writer.writerow(["口徑", NOTE if grouped else RECORD_NOTE])
+    writer.writerow(["口徑", NOTE if grouped else record_note(report.published)])
     writer.writerow(HEADERS if grouped else [RECORD_COLUMNS[key] for key in columns])
     for order in queryset.iterator(chunk_size=250):
         values = population_cells(order, color_labels) if grouped else [cell["value"] for cell in record_cells(order, columns)]

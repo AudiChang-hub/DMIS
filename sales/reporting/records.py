@@ -51,9 +51,26 @@ DEFAULT_RECORD_COLUMNS = ["registration_date", "source", "model_number", "energy
 RECORD_NOTE = "明細依 DMIS 目前訂單與收款紀錄顯示；歷史車行、收款價、禮券與贈品保留匯入來源值，不代表目前實收、已結清或獎勵已發放。原始未填寫、欄位未提供與實際零值分開呈現；新訂單的歷史欄標為非歷史匯入。不輸出證件、聯絡資訊或原始資料中的帳號密碼。"
 
 
+# T-418 D（使用者 12-04 選 D-A）：內建報表頁（閱讀版型）的畫面與明細 CSV 不顯示這四欄；資料庫欄位、資料與報表設定都保留。
+READER_HIDDEN_RECORD_COLUMNS = ("historical_received_price", "legacy_gift_card", "legacy_platform_gift", "legacy_premium")
+# 內建報表的口徑說明短版：拿掉提到收款價、禮券與贈品的部分（這幾欄已不顯示）；自訂報表照用 RECORD_NOTE。
+READER_RECORD_NOTE = "明細依 DMIS 目前訂單與收款紀錄顯示；歷史車行保留匯入來源值。原始未填寫、欄位未提供與實際零值分開呈現；新訂單的歷史欄標為非歷史匯入。不輸出證件、聯絡資訊或原始資料中的帳號密碼。"
+
+
 def visible_record_columns(config):
     columns = config.get('records_columns', DEFAULT_RECORD_COLUMNS)
-    return [key for key in columns if key != 'total_received'] if config.get('reader_layout', 'standard') != 'standard' else columns
+    if config.get('reader_layout', 'standard') == 'standard':
+        return columns
+    return [key for key in columns if key != 'total_received' and key not in READER_HIDDEN_RECORD_COLUMNS]
+
+
+def record_note(config):
+    return RECORD_NOTE if config.get('reader_layout', 'standard') == 'standard' else READER_RECORD_NOTE
+
+
+# T-418 G（使用者 12-04 選 G-B）：不調欄序，桌機表格排版凍結畫面上的前幾欄；自訂報表與大數據分組不凍結。
+RECORD_FREEZE_COLUMNS = {"electric_overview": 5, "gasoline_overview": 5, "sales_overview": 4, "platform_overview": 4,
+                         "dealer_overview": 4, "count_overview": 4}
 
 
 # T-407（使用者 12-03）：報表中心內建報表頁的明細表「車型／型號」改成「車種／型號」——第一行車種名稱、下一行小字型號，
@@ -241,19 +258,23 @@ def record_context(config, filters, page_number=1):
     sort = filters.get('records_sort', '')
     headers = []
     labels = {**RECORD_COLUMNS, **SCREEN_RECORD_COLUMNS}
+    freeze = min(RECORD_FREEZE_COLUMNS.get(config.get("reader_layout"), 0), len(columns))
+    frozen = {key: index for index, key in enumerate(columns[:freeze])}
     for key in columns:
         headers.append({'extra': key in extra, 'label': display_header(config, labels[key]), 'query': filter_query({**filters, 'records_sort': key if sort == '-' + key else '-' + key}),
-                        'sortable': key in RECORD_SORTS or key in SCREEN_RECORD_SORTS, 'direction': 'descending' if sort == '-' + key else 'ascending' if sort == key else 'none'})
+                        'sortable': key in RECORD_SORTS or key in SCREEN_RECORD_SORTS, 'direction': 'descending' if sort == '-' + key else 'ascending' if sort == key else 'none',
+                        'frozen': frozen.get(key), 'frozen_edge': frozen.get(key) == freeze - 1})
     data_columns = [key for key in columns if key in RECORD_COLUMNS]
 
     def cells(order):
         data = {cell["key"]: cell for cell in record_cells(order, data_columns)}
         row = [{**(data.get(key) or {"key": key, "label": labels[key], "value": screen_cell_value(order, key)}),
-                "label": display_header(config, labels[key]), "extra": key in extra} for key in columns]
+                "label": display_header(config, labels[key]), "extra": key in extra,
+                "frozen": frozen.get(key), "frozen_edge": frozen.get(key) == freeze - 1} for key in columns]
         for cell in row:
             if cell["key"] == "model_family":
                 cell["sub"] = screen_model_number(order, cell["value"])
         return row
     return {"records_page": page, "records_headers": [display_header(config, labels[key]) for key in columns], "records_sort_headers": headers,
-            "records_rows": [{"pk": order.pk, "cells": cells(order)} for order in page], "records_note": RECORD_NOTE,
-            "records_extra_count": len(extra)}
+            "records_rows": [{"pk": order.pk, "cells": cells(order)} for order in page], "records_note": record_note(config),
+            "records_extra_count": len(extra), "records_freeze": freeze}

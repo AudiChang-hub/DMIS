@@ -146,12 +146,18 @@ class ReportingTests(TestCase):
         for index,order in enumerate(SalesOrder.objects.order_by('pk')):
             row=LegacyImportRow.objects.create(batch=batch,sheet_name='銷售',source_row=index+1,fingerprint=str(index)*64,action='create',mapped_data={'model_number':'EV060L'},raw_data=raw_rows[index])
             LegacySalesSnapshot.objects.create(order=order,import_row=row)
+        # T-418 D（使用者 12-04）：內建報表（閱讀版型）不顯示這三欄，排序改用自訂報表（standard）測；欄位與排序口徑不變。
+        standard = {**config, 'reader_layout':'standard'}
         for key in ('legacy_gift_card','legacy_platform_gift','legacy_premium'):
             for prefix in ('','-'):
-                rows=list(record_queryset(config,{'records_sort':prefix+key}))
+                rows=list(record_queryset(standard,{'records_sort':prefix+key}))
                 self.assertEqual(len(rows),3)
                 for order in rows:
                     self.assertEqual(getattr(order,RECORD_SORTS[key]),record_cells(order,[key])[0]['value'])
+                # 閱讀版型帶這些排序參數時忽略（照預設日期排序），不報錯。
+                rows=list(record_queryset(config,{'records_sort':prefix+key}))
+                self.assertEqual(len(rows),3)
+                self.assertFalse(hasattr(rows[0],RECORD_SORTS[key]))
 
     def test_electric_layout_month_links_filters_and_other_factories_stay_independent(self):
         import json

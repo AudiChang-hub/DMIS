@@ -499,7 +499,7 @@ class SharedBaseTests(TestCase):
         self.assertIn('class="report-card-orders" data-report-open-detail', html)
         self.assertIn("report-card-foot--overview", html)
         self.assertEqual(html.count('class="report-overview-hint"'), 1)
-        self.assertIn("顯示其他 4 欄", html)  # 閱讀版型明細 11 欄（不含實收），只留 7 個常用欄
+        self.assertIn("顯示其他 3 欄", html)  # 閱讀版型明細 10 欄（不含實收；T-418 D 不顯示收款價），只留 7 個常用欄
         self.assertIn("data-record-extra", html)
         self.assertIn("report-record-note--line", html)
         self.assertIn('class="report-kpi__spark"', html)

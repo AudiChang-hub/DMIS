@@ -1,4 +1,4 @@
-// T-418 G：來源訂單明細凍結前幾欄。每一欄的 left＝前面凍結欄實際寬度的累加，寫在表格的 CSS 變數上，
+// T-418 G：來源訂單明細凍結前幾欄。每一欄的 left＝前面凍結欄實際寬度的累加，寫在外層捲動框的 CSS 變數上；
 // 明細原地換新（排序、換頁、連動篩選）或欄寬改變（字型載入、視窗縮放、打開收合）時要重算。
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -45,7 +45,7 @@ test('掃描只處理尚未初始化、有凍結欄的表格（明細原地換�
   const first = fakeTable([50, 60, 70, 80]);
   const second = fakeTable([40, 40, 40, 40]);
   second.table.dataset.recordFreezeReady = 'true';
-  const root = {querySelectorAll: selector => (selector === 'table[data-record-freeze]' ? [first.table, second.table] : [])};
+  const root = {querySelectorAll: selector => (selector === '[data-record-freeze]' ? [first.table, second.table] : [])};
   scanReportRecordFreeze(root);
   assert.equal(first.props['--record-freeze-3'], '180px');
   assert.equal(second.props['--record-freeze-1'], undefined);

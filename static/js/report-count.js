@@ -65,3 +65,49 @@ if (typeof document !== 'undefined') document.addEventListener('click', event =>
   reader.toggleAttribute('data-show-record-extra', show);
   reader.querySelectorAll('[data-record-extra-toggle]').forEach(item => item.setAttribute('aria-pressed', String(show)));
 });
+
+/* T-418 G：內建報表頁的來源訂單明細凍結前幾欄（CSS 在 reporting.css「T-418 G」）。第 2 欄起的 left＝前面凍結欄的實際寬度累加，
+   寫在外層捲動框（.report-table-wrap[data-record-freeze]）的 --record-freeze-N，凍結欄繼承。欄寬會因字型載入、視窗縮放、打開收合的明細或「顯示其他欄」改變，用 ResizeObserver 重算。
+   明細在排序、換頁、連動篩選時會整塊原地換新（report-interactions.js），這裡自己用 MutationObserver 找新表格，不改那支檔。 */
+function reportRecordFreezeOffsets(widths) {
+  const offsets = [];
+  widths.reduce((left, width) => { offsets.push(left); return left + width; }, 0);
+  return offsets;
+}
+
+function initReportRecordFreeze(wrap) {
+  if (wrap.dataset.recordFreezeReady) return;
+  wrap.dataset.recordFreezeReady = 'true';
+  const heads = [...wrap.querySelectorAll('thead [data-record-frozen]')];
+  const update = () => {
+    reportRecordFreezeOffsets(heads.map(cell => cell.getBoundingClientRect().width)).forEach((left, index) => {
+      if (index) wrap.style.setProperty(`--record-freeze-${index}`, `${Math.round(left * 100) / 100}px`);
+    });
+  };
+  update();
+  if (typeof ResizeObserver === 'function') {
+    const observer = new ResizeObserver(update);
+    heads.forEach(cell => observer.observe(cell));
+  }
+}
+
+function scanReportRecordFreeze(root) {
+  root.querySelectorAll('[data-record-freeze]').forEach(wrap => {
+    if (!wrap.dataset.recordFreezeReady) initReportRecordFreeze(wrap);
+  });
+}
+
+if (typeof document !== 'undefined' && typeof MutationObserver === 'function') {
+  const start = () => {
+    scanReportRecordFreeze(document);
+    let pending = false;
+    new MutationObserver(() => {
+      if (pending) return;
+      pending = true;
+      requestAnimationFrame(() => { pending = false; scanReportRecordFreeze(document); });
+    }).observe(document.body, {childList: true, subtree: true});
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+}
+
+if (typeof module !== 'undefined' && module.exports) module.exports = {reportRecordFreezeOffsets, initReportRecordFreeze, scanReportRecordFreeze};

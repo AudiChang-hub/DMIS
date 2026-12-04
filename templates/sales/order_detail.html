@@ -724,17 +724,19 @@
     {% endif %}
   </div>
 
-  {% comment %}汰舊／補助作業（使用者 2026-10-22 T-81、T-82）：補助申請項目在上（標題列右側是撥款銀行與匯款帳戶），
+  {% comment %}汰舊／補助作業（使用者 2026-10-22 T-81、T-82）：補助申請項目在上，
   下方「汰舊與舊車資料」把舊車主、舊車與報廢資料併成一張卡。「申請汰舊／政府補助」不再手動勾選，由補助項目推導；
-  舊車主戶籍、舊車估價、舊車未繳稅金不再輸入（欄位與既有值保留）。銀行、帳戶與舊車報廢欄位屬營運表單，以 form 屬性併入、各自自動儲存。{% endcomment %}
+  舊車主戶籍、舊車估價、舊車未繳稅金不再輸入（欄位與既有值保留）。銀行、帳戶與舊車報廢欄位屬營運表單，以 form 屬性併入、各自自動儲存。
+  T-428（使用者 2026-12-04）：卡片改成左圖右文（文件和它對應的文字同一列），撥款銀行與匯款帳戶搬到存摺封面旁；
+  卡片裡有各文件的上傳、刪除表單，所以移到補助表單外，補助欄位以 form="subsidy-data-form" 歸回。{% endcomment %}
   {% if order.can_manage_subsidy %}
-  <form data-workspace-save="subsidy" class="subsidy-edit-form" method="post" action="{% url 'subsidy_data_update' order.pk %}" data-owner-name="{{ order.owner_name }}" data-owner-id="{{ order.owner_id_number }}" data-subsidy-form data-was-enabled="{% if order.is_trade_in_subsidy %}true{% else %}false{% endif %}" data-has-documents="{% if order.subsidy_documents.all|length %}true{% else %}false{% endif %}">
+  <div class="subsidy-edit-frame">
+  <form id="subsidy-data-form" data-workspace-save="subsidy" class="subsidy-edit-form" method="post" action="{% url 'subsidy_data_update' order.pk %}" data-owner-name="{{ order.owner_name }}" data-owner-id="{{ order.owner_id_number }}" data-subsidy-form data-was-enabled="{% if order.is_trade_in_subsidy %}true{% else %}false{% endif %}" data-has-documents="{% if order.subsidy_documents.all|length %}true{% else %}false{% endif %}">
     {% csrf_token %}
     <input type="hidden" name="_order_revision" value="{{ order.revision }}">
     <section class="dynamic-detail-section subsidy-items" data-subsidy-items>
       <div class="subsidy-items__head">
         <div class="subsidy-items__title"><h3>補助申請項目</h3><small>各單位金額與送件日期分開記錄；合計 $<output data-subsidy-total>{{ order.subsidy_total|number_with_commas }}</output></small></div>
-        {% include "sales/_subsidy_payout_fields.html" %}
       </div>
       {{ subsidy_item_formset.management_form }}
       <datalist id="subsidy-name-suggestions">{% for name in subsidy_name_suggestions %}<option value="{{ name }}"></option>{% endfor %}</datalist>
@@ -751,10 +753,12 @@
       <template data-empty-form><div class="dynamic-detail-row" data-form-row>{% with item_form=subsidy_item_formset.empty_form %}{% for hidden in item_form.hidden_fields %}{{ hidden }}{% endfor %}{% for field in item_form.visible_fields %}{% if field.name != 'DELETE' %}<div><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}</div>{% endif %}{% endfor %}<label class="delete-detail-control">{{ item_form.DELETE }} <span>移除此項</span></label>{% endwith %}</div></template>
       <button class="button ghost" type="button" data-add-form>＋ 新增補助項目</button>
     </section>
-    <section class="tradein-card" aria-labelledby="tradein-card-title">
+    <p class="autosave-status" data-autosave-status role="status" aria-live="polite">修改後會自動儲存</p>
+  </form>
+    <section class="tradein-card" aria-labelledby="tradein-card-title" data-tradein-card>
       <div class="tradein-card__head">
         <h3 id="tradein-card-title">汰舊與舊車資料</h3>
-        <small>{% if order.is_trade_in_subsidy %}有申請汰舊類補助，請備齊舊車主與舊車資料{% else %}補助項目沒有汰舊類時，這裡可以留空{% endif %}</small>
+        <small>{% if order.is_trade_in_subsidy %}有申請汰舊類補助，請備齊舊車主與舊車資料{% else %}沒有汰舊類時，舊車主與舊車可以留空；撥款帳戶照常填寫{% endif %}</small>
       </div>
       {% comment %}同一人居多（使用者 2026-10-22 T-84）：打勾＝新舊車主不同人；不勾＝同一人，舊車主欄位收起、沿用新車主資料。{% endcomment %}
       {% with owner_same=order.old_owner_same_as_owner %}
@@ -763,20 +767,55 @@
         {{ subsidy_form.old_owner_different }}
         <span><strong>新舊車主不同人</strong><small>{% site_text 'order_detail.16d07928b807' %}</small></span>
       </label>
-      {% endif %}
-      {# 人在上、車在下（使用者 2026-10-22 T-87）：上方只放舊車主，舊車車牌移到下方「舊車與報廢」第一格。 #}
-      <div class="subsidy-edit-grid tradein-card__people">
-        {% if order.is_trade_in_subsidy %}<div class="tradein-owner-same" data-old-owner-same{% if not owner_same %} hidden{% endif %}><span>舊車主</span><strong>同新車主{% if order.owner_name %}・{{ order.owner_name }}{% endif %}</strong><small>證件與存摺沿用下訂附件</small></div>{% endif %}
-        <div data-old-owner-field{% if order.is_trade_in_subsidy and owner_same %} hidden{% endif %}><label for="{{ subsidy_form.old_owner_name.id_for_label }}">舊車主姓名</label>{{ subsidy_form.old_owner_name }}</div>
-        <div data-old-owner-field{% if order.is_trade_in_subsidy and owner_same %} hidden{% endif %}><label for="{{ subsidy_form.old_owner_id_number.id_for_label }}">舊車主身分證字號</label>{{ subsidy_form.old_owner_id_number }}</div>
-        <div data-old-owner-field{% if order.is_trade_in_subsidy and owner_same %} hidden{% endif %}><label for="{{ subsidy_form.old_owner_phone.id_for_label }}">舊車主電話</label>{{ subsidy_form.old_owner_phone }}</div>
+      {# 人在上、車在下（T-87）；左圖右文（T-428）：正面｜姓名、證號，反面｜電話，存摺｜撥款銀行與匯款帳戶。 #}
+      <div class="tradein-docs tradein-card__people">
+        <div class="tradein-owner-same" data-old-owner-same{% if not owner_same %} hidden{% endif %}><span>舊車主</span><strong>同新車主{% if order.owner_name %}・{{ order.owner_name }}{% endif %}</strong><small>證件與存摺沿用下訂附件</small></div>
+        <div class="tradein-doc" data-tradein-doc="old_owner_id_front" data-old-owner-field{% if owner_same %} hidden{% endif %}>
+          {% include "sales/_tradein_doc_side.html" with side=tradein_docs.old_owner_id_front %}
+          <div class="tradein-doc__fields">
+            <div><label for="{{ subsidy_form.old_owner_name.id_for_label }}">舊車主姓名</label>{{ subsidy_form.old_owner_name }}</div>
+            <div><label for="{{ subsidy_form.old_owner_id_number.id_for_label }}">舊車主身分證字號</label>{{ subsidy_form.old_owner_id_number }}</div>
+          </div>
+        </div>
+        <div class="tradein-doc" data-tradein-doc="old_owner_id_back" data-old-owner-field{% if owner_same %} hidden{% endif %}>
+          {% include "sales/_tradein_doc_side.html" with side=tradein_docs.old_owner_id_back %}
+          <div class="tradein-doc__fields">
+            <div><label for="{{ subsidy_form.old_owner_phone.id_for_label }}">舊車主電話</label>{{ subsidy_form.old_owner_phone }}</div>
+          </div>
+        </div>
+        {# 銀行帳號（T-428 追加，使用者選 B）：不同人時舊車主存摺旁放舊車主銀行與帳號（選填），撥款帳戶（新車主）放新車主存摺旁；同一人照舊在合併列。 #}
+        <div class="tradein-doc" data-tradein-doc="old_owner_bankbook">
+          {% include "sales/_tradein_doc_side.html" with side=tradein_docs.old_owner_bankbook %}
+          {% include "sales/_tradein_old_owner_bank.html" with hidden=owner_same %}
+          {% if owner_same %}{% include "sales/_tradein_payout.html" with owner_suffix="hidden" %}{% endif %}
+        </div>
+        <div class="tradein-doc" data-tradein-doc="new_owner_bankbook" data-old-owner-field{% if owner_same %} hidden{% endif %}>
+          {% include "sales/_tradein_doc_side.html" with side=tradein_docs.new_owner_bankbook %}
+          {% if not owner_same %}{% include "sales/_tradein_payout.html" with owner_suffix="shown" %}{% endif %}
+        </div>
       </div>
-      {% if order.is_trade_in_subsidy %}{% include "sales/_owner_declaration_print.html" with hidden=owner_same %}{% endif %}
+      {% include "sales/_owner_declaration_print.html" with hidden=owner_same %}
+      {% else %}
+      <div class="subsidy-edit-grid tradein-card__people">
+        <div data-old-owner-field><label for="{{ subsidy_form.old_owner_name.id_for_label }}">舊車主姓名</label>{{ subsidy_form.old_owner_name }}</div>
+        <div data-old-owner-field><label for="{{ subsidy_form.old_owner_id_number.id_for_label }}">舊車主身分證字號</label>{{ subsidy_form.old_owner_id_number }}</div>
+        <div data-old-owner-field><label for="{{ subsidy_form.old_owner_phone.id_for_label }}">舊車主電話</label>{{ subsidy_form.old_owner_phone }}</div>
+      </div>
+      <div class="tradein-docs">
+        <div class="tradein-doc" data-tradein-doc="new_owner_bankbook">
+          {% include "sales/_tradein_doc_side.html" with side=tradein_docs.new_owner_bankbook %}
+          {% include "sales/_tradein_payout.html" %}
+        </div>
+      </div>
+      {% endif %}
       {% endwith %}
+      {% if order.is_trade_in_subsidy %}
+      {% if workspace_finance %}{% include "sales/_tradein_vehicle_docs.html" with form=operations_old_vehicle_form plate=subsidy_form.trade_in_plate %}{% else %}{% include "sales/_tradein_vehicle_docs.html" with form=None plate=subsidy_form.trade_in_plate %}{% endif %}
+      {% else %}
       {% if workspace_finance %}{% include "sales/_ops_old_vehicle_inline.html" with form=operations_old_vehicle_form plate=subsidy_form.trade_in_plate %}{% else %}{% include "sales/_ops_old_vehicle_inline.html" with form=None plate=subsidy_form.trade_in_plate %}{% endif %}
+      {% endif %}
     </section>
-    <p class="autosave-status" data-autosave-status role="status" aria-live="polite">修改後會自動儲存</p>
-  </form>
+  </div>
   {% if workspace_finance %}{% include "sales/_ops_shell_form.html" with section_form=operations_old_vehicle_form section_key="old_vehicle" form_id="ops-old-vehicle-form" %}{% include "sales/_ops_shell_form.html" with section_form=operations_subsidy_form section_key="subsidy" form_id="ops-subsidy-form" %}{% endif %}
   {% if order.old_owner_ocr_name or order.old_owner_ocr_id_number %}
   <div class="ocr-conflict-card">
@@ -826,7 +865,7 @@
     </div>
   </div>
     <div class="registration-document-list subsidy-document-list">
-      {% for row in subsidy_document_rows %}
+      {% for row in subsidy_list_rows %}
       <article class="registration-document-row {% if row.document %}is-uploaded{% endif %}" data-subsidy-document-row data-required-when-enabled="{% if row.required_when_enabled %}true{% else %}false{% endif %}">
         <div class="registration-document-row__name">
           <strong>{{ row.label }}</strong>

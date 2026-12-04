@@ -2321,7 +2321,7 @@ input[type="file"].form-control { padding: var(--space-3); }
 .tradein-card__head small { color: var(--muted); }
 .tradein-card .subsidy-owner-toggle { margin: var(--space-3) var(--inset-pad) 0; border-radius: var(--radius-md); background: var(--mint); }
 .tradein-card .subsidy-owner-toggle:has(input:checked) { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--forest); }
-.subsidy-edit-grid > .tradein-owner-same {
+.subsidy-edit-grid > .tradein-owner-same, .tradein-docs > .tradein-owner-same {
   grid-column: 1 / -1;
   display: grid; align-content: center; gap: 2px; padding: var(--space-3) var(--space-4);
   border: 1px dashed var(--line-strong); border-radius: var(--radius-md); background: var(--surface);
@@ -2348,6 +2348,50 @@ input[type="file"].form-control { padding: var(--space-3); }
 .tradein-card__scrap .field { margin: 0; gap: var(--space-2); }
 .tradein-card__scrap .autosave-status { margin: 0; padding: 0 var(--inset-pad) var(--space-3); }
 .tradein-card__scrap .autosave-status:empty { display: none; }
+/* 補助表單與汰舊卡同一個外框（T-428）：卡片裡有文件的上傳、刪除表單，移到補助表單外，框線改由外層容器畫。 */
+.subsidy-edit-frame { overflow: clip; border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.subsidy-stage > .subsidy-edit-frame { margin: var(--stack-gap-sm) var(--card-pad); }
+.subsidy-edit-frame > .subsidy-edit-form { margin: 0; border: 0; border-radius: 0; }
+/* 汰舊卡左圖右文（T-428，使用者 2026-12-04）：每張文件一列，左邊縮圖與上傳／替換／刪除，右邊是印在這張文件上的資料。
+   比照新車主身分證的排法（.identity-compare／.capture-card 的尺寸與色票），但用自己的 class，不掛新車主證件的裁切腳本。 */
+.tradein-docs { display: grid; gap: var(--stack-gap-sm); padding: var(--stack-gap-sm) var(--inset-pad) 0; }
+.tradein-docs + .tradein-card__scrap, .tradein-docs + .owner-declaration-print[hidden] + .tradein-card__scrap { margin-top: var(--stack-gap-sm); }
+.tradein-docs--vehicle { padding-bottom: var(--inset-pad); }
+.tradein-doc {
+  display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); align-items: start; gap: var(--stack-gap-sm);
+  padding: var(--inset-pad); background: var(--surface-subtle); border: 1px solid var(--line); border-radius: var(--radius-lg);
+}
+.tradein-doc__image {
+  display: grid; align-content: start; gap: var(--space-2); min-width: 0; padding: var(--inset-pad);
+  background: var(--surface-soft); border: 1px dashed var(--green-border); border-radius: var(--radius-md);
+}
+.tradein-doc__title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); color: var(--muted); font-size: var(--text-sm); font-weight: 800; }
+.tradein-doc__media { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+.tradein-doc__media > form { margin: 0; }
+.tradein-doc__media .document-card { display: contents; }
+.tradein-doc__media .document-card-title { display: none; }
+.tradein-doc__media .document-card .document-thumbnail, .tradein-doc__empty {
+  flex: 1 0 100%; width: 100%; height: auto; aspect-ratio: 1.58; margin: 0; background: var(--surface);
+}
+.tradein-doc__media .document-card .document-download { flex: 1 1 4.5rem; min-width: 0; }
+.tradein-doc__empty {
+  display: grid; place-items: center; color: var(--muted); font-size: var(--text-sm);
+  border: 1px dashed var(--line-strong); border-radius: var(--radius-md);
+}
+.tradein-doc__meta { color: var(--muted); font-size: var(--text-xs); line-height: 1.5; overflow-wrap: anywhere; }
+.tradein-doc__fields { display: grid; align-content: start; gap: var(--stack-gap-sm); min-width: 0; }
+.tradein-doc__fields > div:not(.field):not(.subsidy-payout) { display: grid; gap: var(--space-2); }
+.tradein-doc__fields label, .tradein-doc__subtitle { color: var(--muted); font-size: var(--text-sm); font-weight: 800; }
+.tradein-doc__subtitle, .tradein-doc__note { margin: 0; }
+.tradein-doc__note { color: var(--muted); font-size: var(--text-sm); line-height: 1.6; }
+.tradein-doc__fields .field { margin: 0; gap: var(--space-2); }
+.tradein-doc__fields--pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tradein-doc__fields .subsidy-payout { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2) var(--space-3); }
+.tradein-doc__fields .subsidy-payout .autosave-status { text-align: left; }
+@media (max-width: 600px) {
+  .tradein-doc { grid-template-columns: minmax(0, 1fr); }
+  .tradein-doc__fields--pair, .tradein-doc__fields .subsidy-payout { grid-template-columns: minmax(0, 1fr); }
+}
 .other-subsidy-documents__heading h3 { margin: 0 0 3px; font-size: var(--text-md); }
 .other-subsidy-documents__heading p { margin: 0; color: var(--muted); font-size: var(--text-sm); }
 :is(.other-subsidy-documents, .other-insurance) .other-subsidy-documents__form {

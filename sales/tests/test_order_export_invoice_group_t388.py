@@ -47,6 +47,8 @@ COLUMN_KEYS = (
     'approved_discount_amount', 'discounted_total', 'deposit_amount', 'actual_balance', 'accessories', 'other_fees',
     'old_owner_phone', 'old_owner_same_as_owner', 'battery_rate_plan', 'vehicle_control_confirmed',
     'plate_insurance_fee_expense',
+    # T-428（2026-12-04 使用者選 B）：舊車主銀行與帳號，加在最後、預設不勾；前面各欄不變。
+    'old_owner_bank_name', 'old_owner_remittance_account',
 )
 COLUMN_LABELS = (
     '訂單編號', '訂單日期', '車種', '型號', '型式', '顏色', '引擎／車身號碼', '車主名稱', '車牌號碼', '車款售價', '實際撥款', '成本',
@@ -62,7 +64,7 @@ COLUMN_LABELS = (
     '領牌日狀態', '交車日', '結案日', '訂單來源類型', '訂單來源', '指定歸屬車行', '車主類型', '英文姓名', '國籍', '居留期限', '交車方式',
     '選號方式', '指定號碼與志願序', '領牌偏好備註', '訂單備註', '是否有汰舊', '付款方式', '付款方式明細', '分期開辦費', '牌險費', '選號費',
     '總價優惠', '優惠後總價', '訂金', '尾款', '配件', '其他費用', '舊車主電話', '舊車主同新車主', '車控與電池備註', '車控與電池已確認',
-    '牌險手續費支出',
+    '牌險手續費支出', '舊車主銀行', '舊車主匯款帳戶',
 )
 
 

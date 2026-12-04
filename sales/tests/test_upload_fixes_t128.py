@@ -64,7 +64,8 @@ class ReplacePreviewAndSubsidyUploadTests(inplace.InplaceUploadTests.__bases__[0
     def test_subsidy_documents_uploadable_without_trade_in(self):
         SalesOrder.objects.filter(pk=self.order.pk).update(is_trade_in_subsidy=False)
         html = self.detail()
-        row = html.split("<strong>新車主存摺封面</strong>", 1)[1].split("</article>", 1)[0]
+        # T-428：沒有汰舊時新車主存摺封面在「汰舊與舊車資料」卡的存摺列（撥款帳戶旁），上傳照舊。
+        row = html.split('data-tradein-doc="new_owner_bankbook"', 1)[1].split("tradein-doc__fields", 1)[0]
         self.assertIn('value="new_owner_bankbook"', row)
         self.assertNotRegex(row, r"data-subsidy-upload-control\s+hidden")
         response = self.client.post(reverse("subsidy_document_upload", args=[self.order.pk]),

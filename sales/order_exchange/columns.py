@@ -322,6 +322,9 @@ EXTRA = (
     Column("vehicle_control_confirmed", "車控與電池已確認", "fulfillment", lambda o: bool(_op("vehicle_control_confirmed_at")(o)), BOOL),
     # 牌險手續費支出（T-332）：人工填寫的支出，可改完匯回；舊匯出 92 欄不變，所以放在這裡、預設不勾。
     _money("plate_insurance_fee_expense"),
+    # 舊車主銀行與帳號（T-428，使用者 2026-12-04 選 B，選填）：跟撥款帳戶同一套授權與查看紀錄；只能看，要改請到訂單頁。
+    Column("old_owner_bank_name", "舊車主銀行", "pii", _op("old_owner_bank_name", ""), permission="payout_account"),
+    Column("old_owner_remittance_account", "舊車主匯款帳戶", "pii", _op("old_owner_remittance_account", ""), permission="payout_account"),
 )
 
 COLUMNS = LEGACY_EXPORT + EXTRA

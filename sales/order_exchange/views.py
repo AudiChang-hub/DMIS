@@ -139,7 +139,7 @@ def order_export_download(request):
             contains_profit=summary["profit"],
             baseline=baseline,
         )
-        if {"bank_name", "remittance_account"} & {column.key for column in selected_columns}:
+        if {"bank_name", "remittance_account", "old_owner_bank_name", "old_owner_remittance_account"} & {column.key for column in selected_columns}:
             OrderEvent.objects.bulk_create([
                 OrderEvent(order_id=pk, event_type="payout_account_viewed", actor_name=actor,
                            description="匯出訂單 Excel（含補助撥款帳戶）")

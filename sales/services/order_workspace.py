@@ -42,6 +42,9 @@ def payout_summary_context(request, order):
         'account': account,
         'account_masked': mask_account(account),
         'has_account': bool(account),
+        # T-428（使用者 2026-12-04 選 B）：新舊車主不同人時的舊車主銀行與帳號，同一套權限、完整顯示；選填，空白不提醒。
+        'old_owner_bank_name': profile.old_owner_bank_name if profile else '',
+        'old_owner_account': profile.old_owner_remittance_account if profile else '',
     }}
 
 

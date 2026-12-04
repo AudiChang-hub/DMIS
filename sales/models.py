@@ -5293,6 +5293,10 @@ class OrderOperationsProfile(TimeStampedModel):
     subsidy_amount = models.DecimalField("補助金額", max_digits=12, decimal_places=0, default=0)
     bank_name = models.CharField("銀行", max_length=120, blank=True)
     remittance_account = models.CharField("匯款帳戶", max_length=120, blank=True)
+    # T-428（使用者 2026-12-04 選 B）：新舊車主不同人時，舊車主自己的銀行與帳號；完全選填，不提醒、不擋任何步驟。
+    # 上面那組（bank_name／remittance_account）仍是買受人（新車主）的撥款帳戶，退稅同意書照印那組。
+    old_owner_bank_name = models.CharField("舊車主銀行", max_length=120, blank=True, default="", db_default="")
+    old_owner_remittance_account = models.CharField("舊車主匯款帳戶", max_length=120, blank=True, default="", db_default="")
     subsidy_applied_on = models.DateField("申請日", blank=True, null=True)
     industry_bureau_status = models.CharField("工業局", max_length=30, choices=AgencyStatus.choices, default=AgencyStatus.NOT_SUBMITTED)
     environment_ministry_status = models.CharField("環境部", max_length=30, choices=AgencyStatus.choices, default=AgencyStatus.NOT_SUBMITTED)

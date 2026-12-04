@@ -3550,7 +3550,9 @@ class OrderOperationsForm(forms.ModelForm):
         }
 
     # 訂單工作台把營運資料拆到各步驟：舊車與報廢、補助追蹤在補助步驟，車控與贈品在交車步驟，其餘在收支步驟。
-    SUBSIDY_SECTION_FIELDS = {"subsidy_amount", "bank_name", "remittance_account", "subsidy_applied_on"}
+    # T-428（使用者 2026-12-04 選 B）：舊車主銀行與帳號跟撥款帳戶同一區段、同一套權限；完全選填。
+    OLD_OWNER_BANK_FIELDS = ("old_owner_bank_name", "old_owner_remittance_account")
+    SUBSIDY_SECTION_FIELDS = {"subsidy_amount", "bank_name", "remittance_account", "subsidy_applied_on", *OLD_OWNER_BANK_FIELDS}
     OLD_VEHICLE_SECTION_FIELDS = {
         "old_vehicle_engine_number", "old_vehicle_brand",
         "old_vehicle_displacement_cc", "old_vehicle_manufactured_on", "scrapped_on", "recycled_on",
@@ -3591,6 +3593,15 @@ class OrderOperationsForm(forms.ModelForm):
         for name in list(self.fields):
             if name not in keep:
                 self.fields.pop(name)
+        # 畫面上沒有這組欄位（沒有汰舊，或部署切換期間的舊版頁面）時送出，不可把已存的舊車主帳號清成空白。
+        if self.is_bound:
+            for name in self.OLD_OWNER_BANK_FIELDS:
+                if name in self.fields and self.add_prefix(name) not in self.data:
+                    self.fields.pop(name)
+        # 畫面上已有小標「舊車主銀行與帳號」，欄名跟撥款帳戶那組一樣叫「銀行」「匯款帳戶」。
+        for name, label in zip(self.OLD_OWNER_BANK_FIELDS, ("銀行", "匯款帳戶")):
+            if name in self.fields:
+                self.fields[name].label = label
         self._default_vehicle_control_password()
         self._default_vehicle_control_account()
         synced_fields = {

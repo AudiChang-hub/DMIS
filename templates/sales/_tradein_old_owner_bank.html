@@ -1,0 +1,20 @@
+{% comment %}T-428（使用者 2026-12-04 選 B）：新舊車主不同人時，舊車主自己的銀行與帳號，放在舊車主存摺封面右邊。
+完全選填（通常不會填）：不提醒、不列缺件或列印清單、不擋任何步驟，空白也不出現警示。權限照撥款帳戶那組（_subsidy_payout_fields.html）：
+財務可改（營運表單 form="ops-subsidy-form"，不能改時停用）、作業人員唯讀完整顯示、都沒有只放一行說明。
+同一人時先收起（hidden），打勾「不同人」時 subsidy-items.js 立刻展開，不用等存好。{% endcomment %}
+<div class="tradein-doc__fields" data-old-owner-bank{% if hidden %} hidden{% endif %}>
+  <p class="tradein-doc__subtitle">舊車主銀行與帳號</p>
+  {% if workspace_finance %}
+  <div class="subsidy-payout subsidy-payout--old-owner">
+    {% include "sales/_field.html" with field=operations_subsidy_form.old_owner_bank_name %}
+    {% include "sales/_field.html" with field=operations_subsidy_form.old_owner_remittance_account %}
+  </div>
+  {% elif payout_summary %}
+  <dl class="subsidy-payout subsidy-payout--old-owner is-readonly">
+    <div><dt>銀行</dt><dd>{{ payout_summary.old_owner_bank_name|default:"—" }}</dd></div>
+    <div><dt>匯款帳戶</dt><dd>{{ payout_summary.old_owner_account|default:"—" }}</dd></div>
+  </dl>
+  {% else %}
+  <p class="tradein-doc__note">舊車主銀行與帳號由財務人員登記。</p>
+  {% endif %}
+</div>

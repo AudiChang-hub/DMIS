@@ -182,6 +182,8 @@ html.has-overview-open { overflow: hidden; }
 .order-overview__table th, .order-overview__table td { padding: var(--space-2) var(--space-4); }
 .order-overview__table td { font-size: var(--text-sm); font-weight: 600; user-select: text; }
 .order-overview__table tr[hidden] { display: none; }
+/* 分期公司撥款列的算式小字（T-431 A-03）：接在項目名稱下一行，只顯示、不進複製。 */
+.order-overview__cell-hint { display: block; margin-top: 2px; color: var(--muted); font-size: var(--text-xs); font-weight: 500; }
 .order-overview__card[hidden] { display: none; }
 .order-overview__empty { margin: 0; padding: var(--space-6); color: var(--muted); text-align: center; }
 

@@ -107,6 +107,8 @@ def balance_breakdown(order, summary=None, records=None):
     再扣舊車折抵、分期公司撥款、已收訂金、其他已收款＝應收。應收一律取 payment_summary 的 delivery_due
     （與交車判斷同一個數字）；逐項推算對不上（人工調整過的尾款、舊資料）時改列收支合計並標示 fallback，不另算一套。
     0 元的項目不列。"""
+    from sales.services.deposit_step import deposit_overpaid_notice
+
     records = list(order.payment_records.all()) if records is None else list(records)
     summary = summary or payment_summary(order, records)
     due = summary["delivery_due"]
@@ -171,6 +173,7 @@ def balance_breakdown(order, summary=None, records=None):
         "total": total, "extras": extras, "deductions": deductions, "lines": lines if exact else [], "fallback": fallback,
         "received": summary["customer_received"],
         "disbursement": installment_disbursement_basis(order, records),
+        "deposit_overpaid": deposit_overpaid_notice(order, records),
     }
 
 

@@ -4012,7 +4012,8 @@ class DepositStepForm(forms.Form):
         if payment.pk and payment.reversal_entries.exists():
             self.fields["confirmed"].disabled = True
         from sales.services.deposit_step import deposit_warning
-        self.deposit_warning = "" if confirmed else deposit_warning(order)
+        # 收妥後也保留多收提醒（T-431 A-04），以實收金額判斷。
+        self.deposit_warning = deposit_warning(order, payment.received_amount if confirmed else None)
 
     def clean(self):
         cleaned = super().clean()

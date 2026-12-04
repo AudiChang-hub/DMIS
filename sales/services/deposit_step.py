@@ -157,6 +157,24 @@ def deposit_warning(order, amount=None):
     return f"提醒：訂金超過分期外應收 {part:,.0f} 元，多收的部分不會抵到分期金額，請確認是否正確。"
 
 
+def deposit_overpaid_notice(order, records=None):
+    """分期單訂金多收的提醒（T-431 A-04，使用者 2026-12-04 選 A）：交車頁與訂單總覽「金額與付款」用。
+
+    只提醒、不改收款口徑（U-06 方案 A 維持，不算溢收）；訂金收妥後照樣提醒，以實收金額計。沒多收回傳空字串。"""
+    from sales.services.customer_receivable import installment_customer_part
+
+    if order.payment_type != order.PaymentType.INSTALLMENT:
+        return ""
+    records = list(order.payment_records.all()) if records is None else records
+    payment = next((p for p in records if p.system_key == "deposit"), None)
+    amount = (payment.received_amount if payment and payment.confirmed else order.deposit_amount) or ZERO
+    part = installment_customer_part(order)
+    if not amount or amount <= part or amount > order.discounted_total:
+        return ""
+    return (f"訂金多收 ${amount - part:,.0f}：訂金 ${amount:,.0f} 超過分期外應收（客人自付）${part:,.0f}。"
+            "多收的錢不會抵分期撥款，交車前請退還客人或改訂金。")
+
+
 def deposit_state(order):
     """給畫面即時更新用：收妥狀態、是否鎖定與步驟摘要。"""
     payment = next((p for p in order.payment_records.all() if p.system_key == "deposit"), None)
@@ -167,7 +185,8 @@ def deposit_state(order):
         "locked": confirmed,
         "summary": deposit_summary(order, payment),
         "amount": str(amount),
-        "warning": "" if confirmed else deposit_warning(order),
+        # 收妥後也保留多收提醒（T-431 A-04），以實收金額判斷。
+        "warning": deposit_warning(order, amount),
     }
 
 

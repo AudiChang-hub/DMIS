@@ -122,3 +122,43 @@ class OverviewPayoutFormulaA03Tests(InstallmentFixtures):
             expected_amount=Decimal("70000"), expected_amount_overridden=True)
         order = SalesOrder.objects.get(pk=order.pk)
         self.assertEqual(self.payout_line(order)["hint"], "")
+
+
+class DepositOverpaidA04Tests(InstallmentFixtures):
+    """分期外應收 3,050（牌險 2,350＋其他費用 700）；訂金 5,000 多收 1,950。"""
+    REMINDER = "訂金多收 $1,950：訂金 $5,000 超過分期外應收（客人自付）$3,050。多收的錢不會抵分期撥款，交車前請退還客人或改訂金。"
+
+    def test_delivery_ledger_shows_amber_reminder(self):
+        order = self.installment(deposit="5000")
+        self.assertEqual(installment_customer_part(order), Decimal("3050"))
+        self.assertTrue(order.payment_records.get(system_key="deposit").confirmed)  # 建單填的訂金已收妥，提醒仍要在
+        ledger = ledger_html(self.page(order))
+        self.assertIn("ledger__note", ledger)
+        self.assertIn(self.REMINDER, ledger)
+        # 收款口徑不變（U-06 方案 A）：應收 0、不算溢收。
+        summary = payment_summary(order)
+        self.assertEqual((summary["delivery_due"], summary["customer_overpaid"]), (0, 0))
+
+    def test_overview_price_section_shows_reminder(self):
+        order = self.installment(deposit="5000")
+        price = next(section for section in build_order_overview(order)["sections"] if section["key"] == "price")
+        self.assertEqual(price["notice"], self.REMINDER)
+        self.assertIn(self.REMINDER, self.page(order, "order_overview"))
+
+    def test_deposit_step_keeps_warning_after_received(self):
+        from sales.forms import DepositStepForm
+        from sales.services.deposit_step import deposit_state
+        order = self.installment(deposit="5000")
+        self.assertTrue(deposit_state(order)["confirmed"])
+        self.assertIn("提醒：訂金超過分期外應收", deposit_state(order)["warning"])
+        payment = order.payment_records.get(system_key="deposit")
+        self.assertIn("提醒：訂金超過分期外應收", DepositStepForm(order=order, payment=payment).deposit_warning)
+
+    def test_no_reminder_when_not_overpaid_or_cash(self):
+        order = self.installment(deposit="3050")
+        cash = self.create(deposit_amount="5000", deposit_date="2026-12-01", deposit_method="cash")
+        for each in (order, cash):
+            self.assertNotIn("訂金多收", ledger_html(self.page(each)))
+            self.assertNotIn("訂金多收", self.page(each, "order_overview"))
+            price = next(section for section in build_order_overview(each)["sections"] if section["key"] == "price")
+            self.assertEqual(price.get("notice", ""), "")

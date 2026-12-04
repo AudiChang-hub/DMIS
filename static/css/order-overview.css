@@ -158,6 +158,8 @@ html.has-overview-open { overflow: hidden; }
 .order-overview__value { flex: 1; min-width: 0; font-size: var(--text-sm-plus); font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; user-select: text; }
 .order-overview__value.is-mono { font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .order-overview__row.is-empty .order-overview__value { color: var(--line-strong); font-weight: 400; }
+/* 分期單訂金多收的提醒（T-431 A-04）：琥珀底，接在區塊最下方、與欄位列同寬內距。 */
+.order-overview__notice { margin: var(--space-1) var(--space-4) var(--space-4); padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--amber-soft); color: var(--amber-ink); font-size: var(--text-xs); font-weight: 600; line-height: 1.5; }
 .order-overview__row.is-wide { grid-template-columns: 1fr; gap: var(--space-1); align-items: start; }
 /* T-307 空白欄位留在原位：標籤與「—」改小字、行高縮小（不調淡顏色，維持 AA）；窄版也維持一行。 */
 .order-overview__row.is-empty { min-height: 30px; padding-block: var(--space-1); grid-template-columns: 8.5em minmax(0, 1fr); gap: var(--space-3); align-items: center; }

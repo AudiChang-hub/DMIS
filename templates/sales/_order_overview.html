@@ -44,6 +44,7 @@
         </div>
         {% endfor %}
       </dl>
+      {% if section.notice %}<p class="order-overview__notice" role="note">{{ section.notice }}</p>{% endif %}
     </section>
     {% endfor %}
     </div>

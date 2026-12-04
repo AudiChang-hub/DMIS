@@ -28,6 +28,7 @@
     </dl>
     <p class="ledger__note" role="note">這張單的尾款有人工調整或屬舊資料，逐項加總對不上，這裡改列收支合計；明細請到「收入與支出」核對。</p>
     {% endif %}
+    {% if b.deposit_overpaid %}<p class="ledger__note" role="note">{{ b.deposit_overpaid }}</p>{% endif %}
     {% if b.disbursement %}<p class="ledger__aside">分期公司撥款另列在「收入與支出」：預計 ${{ b.disbursement.expected|number_with_commas }}＝{{ b.disbursement.formula }}。</p>{% endif %}
   </section>
 {% endwith %}

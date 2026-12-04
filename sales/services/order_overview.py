@@ -257,6 +257,10 @@ def build_order_overview(order, *, include_finance=True):
         ]),
     ]
 
+    # 分期單訂金多收的琥珀提醒（T-431 A-04）：接在「金額與付款」最下方，只顯示、不進複製內容。
+    from sales.services.deposit_step import deposit_overpaid_notice
+    next(section for section in sections if section["key"] == "price")["notice"] = deposit_overpaid_notice(order)
+
     # 分期一律列出（現金單各欄「—」），區塊位置不因付款方式改變（T-289）。
     sections.append(_section("installment", "分期", [
         _row("分期公司", order.installment_company),

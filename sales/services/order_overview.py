@@ -257,6 +257,10 @@ def build_order_overview(order, *, include_finance=True):
         ]),
     ]
 
+    # 分期單訂金多收的琥珀提醒（T-431 A-04）：接在「金額與付款」最下方，只顯示、不進複製內容。
+    from sales.services.deposit_step import deposit_overpaid_notice
+    next(section for section in sections if section["key"] == "price")["notice"] = deposit_overpaid_notice(order)
+
     # 分期一律列出（現金單各欄「—」），區塊位置不因付款方式改變（T-289）。
     sections.append(_section("installment", "分期", [
         _row("分期公司", order.installment_company),
@@ -342,7 +346,9 @@ def build_order_overview(order, *, include_finance=True):
     })
     # 沒有訂單作業權限時不列收入與支出明細。
     if include_finance:
+        from sales.services.payment_summary import installment_disbursement_basis
         payments = list(order.payment_records.all())
+        basis = installment_disbursement_basis(order, payments)
         tables.append({
             "key": "payments",
             "title": "收入與支出",
@@ -354,6 +360,9 @@ def build_order_overview(order, *, include_finance=True):
                  _date(record.received_on) or EMPTY, record.payment_method or EMPTY, record.note or EMPTY)
                 for record in payments
             ],
+            # 分期公司撥款列的小字（T-431 A-03）：只顯示，不進複製內容。
+            "hints": [f"預計＝{basis['formula']}" if basis and record.system_key == "installment_disbursement" else ""
+                      for record in payments],
         })
 
     for table in tables:
@@ -362,8 +371,9 @@ def build_order_overview(order, *, include_finance=True):
             {
                 "copy": "	".join(row),
                 "cells": [(column, cell, index in table["numeric"]) for index, (column, cell) in enumerate(zip(table["columns"], row))],
+                "hint": hint,
             }
-            for row in table["rows"]
+            for row, hint in zip(table["rows"], table.get("hints") or [""] * len(table["rows"]))
         ]
     by_key = {section["key"]: section for section in sections}
     cards = [by_key[key] for pair in OVERVIEW_PAIRS for key in pair]

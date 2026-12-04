@@ -44,6 +44,7 @@
         </div>
         {% endfor %}
       </dl>
+      {% if section.notice %}<p class="order-overview__notice" role="note">{{ section.notice }}</p>{% endif %}
     </section>
     {% endfor %}
     </div>
@@ -59,7 +60,7 @@
       <div class="inventory-table-wrap order-overview__table-wrap" tabindex="0" aria-label="{{ table.title }}，可水平捲動">
         <table class="inventory-table inventory-table--fit order-overview__table" data-overview-table>
           <thead><tr>{% for column in table.columns %}<th scope="col"{% if forloop.counter0 in table.numeric %} class="is-number"{% endif %}>{{ column }}</th>{% endfor %}</tr></thead>
-          <tbody>{% for line in table.lines %}<tr data-overview-row data-label="{{ table.title }}" data-copy="{{ line.copy }}">{% for column, cell, numeric in line.cells %}<td data-label="{{ column }}"{% if numeric %} class="is-number"{% endif %}>{{ cell }}</td>{% endfor %}</tr>{% empty %}<tr class="order-overview__table-empty" data-overview-row data-label="{{ table.title }}" data-copy=""><td colspan="{{ table.columns|length }}">{{ table.empty }}</td></tr>{% endfor %}</tbody>
+          <tbody>{% for line in table.lines %}<tr data-overview-row data-label="{{ table.title }}" data-copy="{{ line.copy }}">{% for column, cell, numeric in line.cells %}<td data-label="{{ column }}"{% if numeric %} class="is-number"{% endif %}>{{ cell }}{% if forloop.first and line.hint %}<small class="order-overview__cell-hint">{{ line.hint }}</small>{% endif %}</td>{% endfor %}</tr>{% empty %}<tr class="order-overview__table-empty" data-overview-row data-label="{{ table.title }}" data-copy=""><td colspan="{{ table.columns|length }}">{{ table.empty }}</td></tr>{% endfor %}</tbody>
         </table>
       </div>
     </section>

@@ -7,6 +7,8 @@ EXPECTED_KEYS = {"deposit", "balance", "installment_disbursement", "platform_dis
 CLOSED_SALE_STATUSES = {"cancelled", "cancel_refund_pending", "exception_closed"}
 # 其中已結束的（不再等退款結算），沒有待收就算已收清。
 FINAL_CLOSED_STATUSES = {"cancelled", "exception_closed"}
+# 交車頁應收計算式的分期那一行（T-431 A-03，同建立訂單與訂購單「由分期公司支付」的車價分期）。
+SPLIT_LABEL = "車價分期（由分期公司付）"
 
 
 def is_settled_history(order):
@@ -105,6 +107,8 @@ def balance_breakdown(order, summary=None, records=None):
     再扣舊車折抵、分期公司撥款、已收訂金、其他已收款＝應收。應收一律取 payment_summary 的 delivery_due
     （與交車判斷同一個數字）；逐項推算對不上（人工調整過的尾款、舊資料）時改列收支合計並標示 fallback，不另算一套。
     0 元的項目不列。"""
+    from sales.services.deposit_step import deposit_overpaid_notice
+
     records = list(order.payment_records.all()) if records is None else list(records)
     summary = summary or payment_summary(order, records)
     due = summary["delivery_due"]
@@ -141,8 +145,14 @@ def balance_breakdown(order, summary=None, records=None):
     deductions = []
     if valuation:
         deductions.append({"label": "舊車折抵", "amount": valuation})
-    if order.payment_type == "installment" and lender > 0:
-        deductions.append({"label": "分期公司撥款（車價分期）", "amount": lender})
+    # 系統建立的分期單直接讀車價分期（T-431 A-03）：倒推的值在訂金多收時會少掉多收的部分；
+    # 多收時餘數為負、應收照舊取 max(…, 0)＝delivery_due，多收由琥珀提醒說明（A-04）。舊單照舊倒推。
+    split = order.installment_split_amount if order.payment_type == "installment" and order.cash_receivable_v2 else ZERO
+    if split > 0:
+        deductions.append({"label": SPLIT_LABEL, "amount": split})
+        lender = max(lender - split, ZERO)  # 餘數為正＝客人應收比分期外應收少（人工調整過）→ 走備援顯示
+    elif order.payment_type == "installment" and lender > 0:
+        deductions.append({"label": SPLIT_LABEL, "amount": lender})
         lender = ZERO
     if deposit_received:
         deductions.append({"label": "已收訂金", "amount": deposit_received})
@@ -162,7 +172,31 @@ def balance_breakdown(order, summary=None, records=None):
         "due": due, "exact": exact, "charges": charges, "charges_total": charges_total, "discount": discount,
         "total": total, "extras": extras, "deductions": deductions, "lines": lines if exact else [], "fallback": fallback,
         "received": summary["customer_received"],
+        "disbursement": installment_disbursement_basis(order, records),
+        "deposit_overpaid": deposit_overpaid_notice(order, records),
     }
+
+
+def installment_disbursement_basis(order, records=None):
+    """分期公司撥款預計的算法（T-431 A-03）：預計＝車價分期 × 撥款比例（建單時保存的分期方案快照），
+    交車頁與訂單總覽「收入與支出」的小字用，把車價分期和撥款預計兩個數字串起來。
+    固定金額方案、本單另填沒有比例、撥款應收人工改過時不列，免得寫出對不上的算式。"""
+    if order.payment_type != "installment":
+        return None
+    snapshot = order.installment_plan_snapshot or {}
+    rate = snapshot.get("expected_disbursement_rate")
+    if rate is None or snapshot.get("expected_disbursement_method") == "fixed":
+        return None
+    records = list(order.payment_records.all()) if records is None else records
+    record = next((p for p in records if p.system_key == "installment_disbursement"), None)
+    if record is None or record.expected_amount_overridden:
+        return None
+    rate = Decimal(str(rate))
+    bonus = Decimal(str(snapshot.get("extra_disbursement_bonus") or 0))
+    formula = f"車價分期 ${order.installment_split_amount:,.0f} × 撥款比例 {rate.normalize():f}%"
+    if bonus:
+        formula += f"＋額外撥款獎金 ${bonus:,.0f}"
+    return {"expected": record.expected_amount or ZERO, "formula": formula}
 
 
 def effective_records(records):

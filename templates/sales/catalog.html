@@ -4,9 +4,10 @@
 {% site_navigation %}
 <section class="hero-row compact-hero"><div><p class="eyebrow">{% if user.is_authenticated %}馭盛・建立訂單{% else %}馭盛・車款{% endif %}</p><h1>選一台適合的車</h1><p class="muted">{% site_text 'catalog.32d283d85dbf' %}</p></div></section>
 {% if intake_can_submit %}<p class="catalog-direct">已知道車款，或需要未上架的車型？ <a class="button ghost small" href="{% url 'order_start' %}">直接填寫訂單</a></p>{% endif %}
-<form method="get" class="card stacked-form catalog-filter" data-catalog-filters data-auto-submit>
+<form method="get" class="card stacked-form catalog-filter{% if selected_brand or selected_name or selected_number or selected_energy %} has-catalog-filters{% endif %}" data-catalog-filters data-auto-submit>
 {# T-434（T-404 A-35，使用者 2026-12-04 選 A）：手機版四個篩選收成「篩選車款」，點開從底部升起；面板裡照舊選了就自動更新，「看結果」只關閉面板（catalog-filter-sheet.js）。 #}
 {# 電腦版面板以 display: contents 照舊攤開，按鈕、面板標頭與底部不顯示。_catalog_filters.html 是型錄管理共用，不改。 #}
+{# T-435（使用者 2026-12-06 選 A）：有選條件時伺服器端先標 has-catalog-filters（同 catalog-filter-sheet.js 只數四個篩選），沒有 JS 時也看得到「清除篩選」。 #}
 <button type="button" class="button ghost catalog-filter-open" data-catalog-filter-open aria-haspopup="dialog" aria-controls="catalog-filter-sheet"><span data-catalog-filter-label>篩選車款</span><span class="ui-chevron" aria-hidden="true"></span></button>
 <dialog class="catalog-filter-sheet" id="catalog-filter-sheet" aria-labelledby="catalog-filter-sheet-title" data-catalog-filter-sheet>
 <header class="catalog-filter-sheet__head"><h2 id="catalog-filter-sheet-title">篩選車款</h2><button type="button" class="catalog-filter-sheet__close" data-catalog-filter-close aria-label="關閉篩選">×</button></header>

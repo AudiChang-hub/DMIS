@@ -9,13 +9,15 @@
 """
 from decimal import Decimal
 
+from sales.services.money import to_decimal
+
 ZERO = Decimal("0")
 # 監理站選號費；請其他代辦人員領牌時，選號支出由人工改成實際付出的金額。
 PLATE_SELECTION_STATION_FEE = Decimal("1000")
 
 
 def _money(value):
-    return Decimal(str(value or 0))
+    return to_decimal(value, missing="falsy", default=ZERO)
 
 
 def _profile(order):

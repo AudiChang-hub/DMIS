@@ -3,13 +3,14 @@ from django import template
 from django.core.exceptions import ObjectDoesNotExist
 
 from sales.models import RegistrationDocument
+from sales.services.money import fmt
 from sales.services.settlement_cost import resolve_settlement_cost
 
 register = template.Library()
 
 
 def _money(value):
-    return f"{value or 0:,.0f}"
+    return fmt(value, missing="falsy", default=0)
 
 
 def plate_fee_text(order):

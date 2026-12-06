@@ -11,13 +11,15 @@ from decimal import Decimal
 
 from django.db.models import Exists, OuterRef
 
+from sales.services.money import to_decimal
+
 ZERO = Decimal("0")
 # 列表用子查詢一次取出，避免逐張查詢（with_compulsory_gift_flag）。
 ANNOTATION = "compulsory_insurance_gift"
 
 
 def _money(value):
-    return Decimal(str(value)) if value not in (None, "") else ZERO
+    return to_decimal(value, missing="blank", default=ZERO)
 
 
 def compulsory_insurance_gifted(order):

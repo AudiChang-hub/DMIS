@@ -19,6 +19,7 @@ from django.db import transaction
 from django.http import QueryDict
 
 from sales.models import OrderEvent, OrderExportRecord, OrderOperationsProfile, SalesOrder
+from sales.services.money import fmt
 
 from . import columns as cols
 from .retention import is_expired
@@ -691,7 +692,7 @@ def _save_row(item, decision, fields, user, reason):
 
 
 def _money(value):
-    return "" if value is None else f"{Decimal(value):,.0f}"
+    return fmt(value, missing="none", blank="", convert="decimal")
 
 
 def _metrics(order_pk, user):

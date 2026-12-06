@@ -6,6 +6,7 @@ from decimal import Decimal
 
 from django.core.exceptions import ObjectDoesNotExist
 
+from sales.services.money import fmt
 from sales.services.registration_fee import registration_rate_label
 
 EMPTY = "—"
@@ -44,10 +45,10 @@ def _roc(value):
 
 def _money(value):
     """畫面顯示 $12,345；複製時給純數字 12345，貼到其他表單不必再刪符號。"""
-    if value in (None, ""):
-        return "", ""
-    number = Decimal(str(value))
-    return f"${number:,.0f}", f"{number:.0f}"
+    return (
+        fmt(value, missing="blank", blank="", convert="str", prefix="$"),
+        fmt(value, missing="blank", blank="", convert="str", grouping=False),
+    )
 
 
 def _accessory_money(line, value):

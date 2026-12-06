@@ -15,6 +15,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 from reportlab.platypus import Paragraph, Table, TableStyle
 
+from sales.services.money import fmt
 from sales.services.pdf_signature import draw_signature_image, draw_signature_note
 from sales.services.registration_fee import registration_rate_label
 from sales.services.site_copy import print_copy
@@ -154,7 +155,7 @@ def fitted_row_height(row, col_widths, minimum=7 * mm):
 
 
 def money(value):
-    return f"{value:,.0f}"
+    return fmt(value)
 
 
 def _credit_money(value):

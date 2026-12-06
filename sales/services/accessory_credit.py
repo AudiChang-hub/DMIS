@@ -8,6 +8,8 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from types import SimpleNamespace
 
+from sales.services.money import or_default
+
 ZERO = Decimal("0")
 
 # ---- 使用者決定的規則（2026-11-24 使用者確認；改變決定時只改這三個值，
@@ -38,7 +40,7 @@ class CreditBreakdown:
 
 
 def _money(value):
-    return value if value is not None else ZERO
+    return or_default(value, ZERO, missing="none")
 
 
 def _is_gift(line):

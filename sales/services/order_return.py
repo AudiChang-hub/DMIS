@@ -28,6 +28,7 @@ from sales.models import (
 from sales.services.audit_note import SUMMARY_PREFIX, note_or_summary, optional_note, with_note
 from sales.services.inventory_history import STATUS_LABELS, status_change
 from sales.services.inventory_restore import CONFIRM_FALLBACK as _RESTORE_FALLBACK, identifier_tail as vehicle_tail
+from sales.services.money import fmt
 from sales.services.order_deletion import _locked_order, _sync_settlements, is_order_delivered
 
 Status = SalesOrder.Status
@@ -39,7 +40,7 @@ ZERO = Decimal("0")
 
 
 def _money(value):
-    return f"{(value or ZERO):,.0f}"
+    return fmt(value, missing="falsy", default=ZERO)
 
 
 def _parse_amount(value, *, allow_zero=True):

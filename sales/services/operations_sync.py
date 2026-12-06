@@ -8,6 +8,7 @@ from sales.services.agency_fee import (
     plate_fee_waived, registration_fee_cost,
 )
 from sales.services.customer_receivable import default_customer_balance
+from sales.services.money import or_default
 
 
 BALANCE_LABEL = "尾款"
@@ -15,7 +16,7 @@ LEGACY_INSTALLMENT_BALANCE_LABEL = "分期外應收"
 
 
 def _money(value):
-    return value or Decimal("0")
+    return or_default(value, Decimal("0"), missing="falsy")
 
 
 def _sync_financial_field(profile, field_name, value):

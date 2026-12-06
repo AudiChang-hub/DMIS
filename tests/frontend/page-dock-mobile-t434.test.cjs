@@ -1,5 +1,5 @@
 // T-434（T-404 B-13，使用者 2026-12-04 照提案做）：手機（≤860px）右下角懸浮鈕依捲動方向出現。
-// 往下捲（在讀列表）收起；往上捲超過一小段才浮出；停下 3 秒沒動作又收起；鍵盤焦點在鈕上時不收；電腦版維持 T-297 的規則。
+// 往下捲（在讀列表）收起；往上捲超過一小段才浮出；停下 3 秒沒動作又收起；鍵盤焦點在鈕上時不收；電腦版 T-435 起也用同一套規則。
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -122,20 +122,23 @@ test('手機：回到頂部附近（半個畫面內）收起；載入時已在�
   assert.equal(restored.shown(), false);
 });
 
-test('電腦版維持原規則：往下捲超過一個畫面就出現、停下也不收', () => {
+// T-435（使用者 2026-12-06 選 A）：電腦版也改用同一套規則；電腦版另外的「滑鼠停在鈕上不收」見 page-dock-desktop-t435。
+test('電腦版也依捲動方向：往下捲不出現、往上捲出現、停 3 秒收起', () => {
   const page = loadPage({mobile: false});
   page.scrollBy(0, 3000, 60);
+  assert.equal(page.shown(), false);
+  page.scrollBy(3000, 2800, 20);
   assert.equal(page.shown(), true);
-  page.advance(10000);
-  assert.equal(page.shown(), true);
+  page.advance(3000);
+  assert.equal(page.shown(), false);
 });
 
-test('視窗由手機切到電腦寬度時改用電腦版規則', () => {
+test('視窗在手機與電腦寬度間切換，規則相同，不會因此跳出來', () => {
   const page = loadPage();
   page.scrollBy(0, 3000, 60);
   assert.equal(page.shown(), false);
   page.media.matches = false;
   page.fire('resize');
   page.flush();
-  assert.equal(page.shown(), true);
+  assert.equal(page.shown(), false);
 });

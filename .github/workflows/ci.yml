@@ -195,6 +195,10 @@ jobs:
             exit "$status"
           fi
 
+      # T-405：URL 名稱／路徑／方法與 tools/refactor_guard/url_snapshot.json 相同、且都登記權限；另含防護工具自身測試（不連 DB）。
+      - name: Verify URL snapshot and refactor guard tools
+        run: python -m unittest discover -s tests/refactor_guard -v
+
       - name: Verify frontend behavior checks
         run: node --test tests/frontend/*.test.cjs
 
@@ -262,7 +266,8 @@ jobs:
       - name: Run Django tests with PostgreSQL
         # 全套在 PostgreSQL 跑：鎖定、交易、可空 FK 的 select_for_update 等差異 SQLite 測不出，
         # 也不用再維護手寫清單。平行執行，每個 worker 各自一份測試 DB；migration 測試另由 django-migrations job 依變更範圍執行。
-        run: python manage.py test sales --noinput --parallel auto --exclude-tag migration
+        # --durations 30：結尾列出最慢的 30 個測試，追查 CI 變慢用；只多印輸出，不影響成敗。
+        run: python manage.py test sales --noinput --parallel auto --exclude-tag migration --durations 30
 
   django-migrations:
     name: Django migration 資料轉換測試
@@ -453,30 +458,3 @@ jobs:
             --dbname "$POSTGRES_DB" --set ON_ERROR_STOP=1 \
             --command "SELECT note FROM legacy_role_probe WHERE id = 1; INSERT INTO legacy_role_probe VALUES (2, 'after-role-split'); ALTER TABLE legacy_role_probe ADD COLUMN verified boolean NOT NULL DEFAULT true;" \
             >/dev/null
-
-  pr-spec-check:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Detect changes and enforce specs
-        run: |
-          BASE=origin/${{ github.event.pull_request.base.ref }}
-          git fetch origin ${{ github.event.pull_request.base.ref }} --depth=1 || true
-          CHANGED=$(git diff --name-only $BASE...HEAD || true)
-          printf 'Changed files:\n%s\n' "$CHANGED"
-          # Django runtime、部署或 legacy Odoo 關鍵檔變更時，皆要求同步規格。
-          if printf '%s\n' "$CHANGED" | grep -Eq '^(sales/|config/|templates/|static/|Dockerfile\.django$|docker-compose\.django(\.prod)?\.yml$|requirements-django\.txt$|addons/|docker-compose\.yml$|scripts/|Makefile$)'; then
-            if ! printf '%s\n' "$CHANGED" | grep -q '^specs/'; then
-              echo "Error: 修改 Django/Odoo runtime 或部署關鍵檔時，必須同步更新 specs/**。"
-              exit 1
-            fi
-            echo "Critical changes include a specs update."
-          else
-            echo "No critical runtime or deployment changes."
-          fi

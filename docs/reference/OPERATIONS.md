@@ -10,6 +10,10 @@
 - migration、儲存或重大財務異動前備份；還原步驟必須可操作，不用 `docker compose down` 或破壞性 Git 解決失敗。
 - 下列流程移自 README；執行前核對目前腳本及實際部署。文件整理本身不授權重啟或部署。
 
+## 主機與連線
+
+- 正式主機 SSH：`ssh -i "<SSH 金鑰>" -o IdentitiesOnly=yes -o BatchMode=yes <正式主機別名> "<指令>"`；專案目錄 `/path/to/DMIS-next`（實際值記在本機，不放 repo）；僅限已授權維運。
+
 ## 正式部署
 
 正式專案目錄為 `/path/to/DMIS-next`。第一次設定：
@@ -129,6 +133,14 @@ chmod +x scripts/deploy_django.sh scripts/deploy_web_bluegreen.sh scripts/backup
 
 資料庫與 Redis 不會因應用更新而重啟。任一檢查失敗時不得用 `docker compose down`
 繞過保護，應依 log 修正或回復前一個已驗證版本。
+
+## 各版退版注意
+
+- T-320 代交車（2.42.0）：退回 2.41.1 前，先執行這個指令：`python manage.py convert_proxy_delivery_orders --revert`（先看 dry-run 清單，再加 `--apply`），把交易類型「代交車」的單改回一般新車；2.41.1 不認得代交車，那些單存檔會失敗。系統建立的單車輛成本設成人工調整的 0（2.41.1 不會依車型帶成本），車價收入不動，匯入單收支不動；dry-run 標「退版後可能產生人員傭金」的單要另外核對。
+- T-96 統一撥款對帳（2026-10-22）：
+  - 回到上一版：部署上一版，反向 migration 0196 只刪除未入帳、金額 0 的平台撥款列。14760B 重算後的預計撥款 28,800 保留，不還原。
+  - 已入帳的平台單：如果平台撥款已在對帳頁入帳過才 rollback，舊版不認得平台撥款列（`system_key=platform_disbursement`）。之後該訂單只要再同步一次收款，收支的「實際車價收入」就會還原成入帳前的人工值。
+  - 做法：rollback 前先唯讀列出已入帳的平台撥款列，回舊版後逐張到收支人工重填；否則不要 rollback，改以修正版往前修。
 
 ## 儲存、備份與排程
 

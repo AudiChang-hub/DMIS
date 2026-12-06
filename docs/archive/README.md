@@ -11,4 +11,8 @@
 - 舊 prompts 與四份 PR 原文分別保留於本期 `prompts/`、`PR/` 子目錄；原入口已轉為有效指引或導向頁。
 - 大量舊 specs 保留原路徑，時效見 [specs 索引](../../specs/README.md)，不要求每次讀取。
 
+## 2026-12-06 HANDOFF 清空（T-405 9-1）
+
+- [2026-10-17 HANDOFF](2026-12-06/HANDOFF-2026-10-17.md)：清成空白範本前的原文。SSH 範本與各版退版注意已移到 [OPERATIONS](../reference/OPERATIONS.md)，發布前核對移到 [RELEASE_POLICY](../RELEASE_POLICY.md)，教學錄影提醒移到 `tools/tutorials/scenarios/open_order.py`。
+
 封存不是刪除；不得掃描 backups／logs／實際客戶輸出来補全文件。

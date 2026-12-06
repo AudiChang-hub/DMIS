@@ -8,7 +8,7 @@
 - 待辦：12 月底確認 eReady（Fun EV060L／76 Belt EV076SZV／Run EV076S）原廠獎勵 2027 年是否延續；結束日已於 11-11 清空，備份在主機 backups/t146_incentive_effective_to_20261111.json。本店單指定車行不算該車行基礎傭金（維持現行）。
 - 帳號權限：三個業務帳號一致、業務全開；帳號管理、完整性報告限 admin；淨利店內帳號都看得到。2026-10-15 起取消淨利解鎖與敏感資料的密碼驗證／身分證遮罩（見 BUSINESS_RULES）。
 - 部署：藍綠零停機 `./scripts/deploy_django.sh`（`--rollback` 秒退）；migration 先擴充後收斂，否則自動短暫停機（見 [OPERATIONS](../reference/OPERATIONS.md)）。
-- 主機與 SSH：見 [HANDOFF](HANDOFF.md)。
+- 主機與 SSH：見 [OPERATIONS](../reference/OPERATIONS.md)。
 - CI 由 PostgreSQL job 跑 Django 全套（不再跑 SQLite 全套），2.50.3 實測約 16 分鐘（PG 15、migration 13、其餘 1–2；上限 45）。O4 異地備份等 QNAP（T-406）。
 - 規則：[商業規則](BUSINESS_RULES.md)、[UI](../reference/UI_GUIDELINES.md)；工具：[AI_TOOL_POLICY](../reference/AI_TOOL_POLICY.md)。1.23–1.34 見[發布歷史](../archive/2026-10-02/CURRENT_STATE-release-history.md)。
 - 技術棧：Python 3.12、Django 5.2、HTMX、Channels、RQ、PostgreSQL 16、Redis 7。

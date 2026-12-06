@@ -84,6 +84,11 @@ def app_version(request):
     from sales.services.profit_access import profit_context
     from sales.access.services import is_root, policy_for
     from sales.access.registry import ROUTES
+    if not hasattr(request, "user"):
+        # T-438：AuthenticationMiddleware 之前就失敗的請求（例如 Host 不在 ALLOWED_HOSTS）
+        # 渲染錯誤頁時還沒有 user，視為匿名、沒有任何權限，避免 400 變成 500。
+        from django.contrib.auth.models import AnonymousUser
+        request.user = AnonymousUser()
     access_policy = policy_for(request)
     route_name = getattr(getattr(request, "resolver_match", None), "url_name", None)
     screen_key = ROUTES.get(route_name, (None,))[0]

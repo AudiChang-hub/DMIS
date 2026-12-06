@@ -5662,6 +5662,16 @@ html[aria-busy="true"], html[aria-busy="true"] body { cursor: progress; }
 @media (prefers-reduced-motion: reduce) {
   .catalog-filter .catalog-filter-sheet[open] { animation: none; }
 }
+/* T-435（使用者 2026-12-06 選 A）：電腦版型錄篩選框，說明下邊距＋grid 間距＋按鈕列上邊距疊成 53px 空白。
+   「清除篩選」併到說明文字那一列靠右，沒選條件時不顯示（同手機）；有沒有條件由 catalog-filter-sheet.js 與範本（沒有 JS 時）標 has-catalog-filters。
+   只寫型錄頁的 .catalog-filter，型錄管理（共用 _catalog_filters.html）與手機版不動。 */
+@media (min-width: 860.02px) {
+  .catalog-filter { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--stack-gap); }
+  .catalog-filter .catalog-manage-filters { grid-column: 1 / -1; }
+  .catalog-filter .help-text { margin: 0; }
+  .catalog-filter .catalog-manage-actions { margin: 0; }
+  .catalog-filter:not(.has-catalog-filters) [data-catalog-clear] { display: none; }
+}
 
 /* ===== 全站版面節奏 ===== */
 /* 全站共通版面：沿用各主題色，不影響紙本範本。 */

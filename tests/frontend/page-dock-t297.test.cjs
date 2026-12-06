@@ -37,6 +37,8 @@ function loadPage({innerHeight = 800, scrollY = 0, reduce = false, obstacles = [
     scrollTo(options) { scrolls.push(options); },
     matchMedia: query => ({matches: reduce && query === '(prefers-reduced-motion: reduce)'}),
     getComputedStyle: node => node.style || {position: 'static', bottom: 'auto'},
+    setTimeout() { return 1; },  // T-435：電腦版也有停 3 秒收起的計時；這裡的情境不推進時間（計時另見 page-dock-desktop-t435）
+    clearTimeout() {},
   };
   const document = {
     activeElement: null, body: {}, documentElement: {},
@@ -60,12 +62,15 @@ test('沒有懸浮鈕的頁面不做任何事', () => {
   assert.equal(page.listeners.scroll, undefined);
 });
 
+// T-435（使用者 2026-12-06 選 A）：電腦版也改成依捲動方向，往上捲才出現；這裡的情境先往上捲一段讓它出現。
 test('超過一個畫面高才出現，門檻之內不出現', () => {
   const page = loadPage({innerHeight: 800});
   assert.equal(page.dock.classList.contains('is-shown'), false);
+  page.scrollTo(860);
   page.scrollTo(800);
   assert.equal(page.dock.classList.contains('is-shown'), false, '剛好一個畫面高還不出現');
-  page.scrollTo(801);
+  page.scrollTo(900);
+  page.scrollTo(850);
   assert.equal(page.dock.classList.contains('is-shown'), true);
   assert.equal(page.spacer.hidden, false, '出現後頁尾留空，最後一段內容不被蓋住');
 });
@@ -73,6 +78,7 @@ test('超過一個畫面高才出現，門檻之內不出現', () => {
 test('回到頂部附近（半個畫面內）才隱藏，中間維持原狀不閃爍', () => {
   const page = loadPage({innerHeight: 800});
   page.scrollTo(2000);
+  page.scrollTo(1900);
   page.scrollTo(600);
   assert.equal(page.dock.classList.contains('is-shown'), true, '往回捲到一個畫面內仍顯示');
   page.scrollTo(401);
@@ -83,8 +89,10 @@ test('回到頂部附近（半個畫面內）才隱藏，中間維持原狀不�
   assert.equal(page.dock.classList.contains('is-shown'), false, '隱藏後要再超過一個畫面才出現');
 });
 
-test('載入時已在下方（重新整理、回到列表捲動還原）就直接顯示', () => {
+test('載入時已在下方（重新整理、回到列表捲動還原）先不出現，往上捲才出現', () => {
   const page = loadPage({innerHeight: 800, scrollY: 3000});
+  assert.equal(page.dock.classList.contains('is-shown'), false);
+  page.scrollTo(2940);
   assert.equal(page.dock.classList.contains('is-shown'), true);
 });
 
@@ -105,6 +113,7 @@ test('↑ 在減少動態時用 instant 直接跳到頂端', () => {
 test('隱藏時焦點若在懸浮鈕上，交給頁面開頭', () => {
   const page = loadPage({innerHeight: 800});
   page.scrollTo(2000);
+  page.scrollTo(1900);
   page.topButton.focus();
   page.scrollTo(0);
   assert.equal(page.dock.classList.contains('is-shown'), false);
@@ -116,6 +125,7 @@ test('底部黏住的儲存列或固定列在下面時往上讓開；一般內�
   const savebarChild = {style: {position: 'static', bottom: 'auto'}, parentElement: bar};
   const page = loadPage({innerHeight: 800, obstacles: [savebarChild]});
   page.scrollTo(2000);
+  page.scrollTo(1900);
   // 懸浮鈕底在 780：讓到儲存列頂（700）上方 12px → 往上 92px。
   assert.equal(page.dockStyle['--page-dock-lift'], '92px');
 
@@ -123,5 +133,6 @@ test('底部黏住的儲存列或固定列在下面時往上讓開；一般內�
   const backdrop = {style: {position: 'fixed', bottom: '0px'}, getBoundingClientRect: () => ({top: 0, bottom: 800, height: 800})};
   const plain = loadPage({innerHeight: 800, obstacles: [header, backdrop, {style: {position: 'static', bottom: 'auto'}}]});
   plain.scrollTo(2000);
+  plain.scrollTo(1900);
   assert.equal(plain.dockStyle['--page-dock-lift'], '0px');
 });

@@ -3,7 +3,9 @@
 // 遇到底部的固定列（手機主選單、黏在底部的儲存列等）就往上讓開，不蓋住它們；層級低於側邊目錄、彈窗與提示。
 // 手機（≤860px，T-434／T-404 B-13，使用者 2026-12-04）：懸浮鈕會蓋住列表右側的金額與按鈕，改成依捲動方向出現——
 // 往下捲（在讀列表）收起；往上捲超過一小段才浮出；停下 3 秒沒動作又收起；鍵盤焦點在鈕上時不收。
-// 出現、收起的動畫沿用 CSS（減少動態時沒有動畫，直接出現／消失）。電腦版維持上面的規則。
+// 出現、收起的動畫沿用 CSS（減少動態時沒有動畫，直接出現／消失）。
+// 電腦版（T-435，使用者 2026-12-06 選 A）：懸浮鈕也會蓋住表格最右欄的按鈕，改用和手機同一套規則；
+// 電腦版另外加一條：滑鼠停在鈕上時不收（手機沒有滑鼠停留，照 T-434 不變）。
 (() => {
   const dock = document.querySelector("[data-page-dock]");
   if (!dock) return;
@@ -12,18 +14,21 @@
   const SHOW_AT = 1;
   const HIDE_BELOW = 0.5;
   const GAP = 12;
-  const REVEAL_UP = 48;  // 手機：往上累積捲超過這段才浮出，手指微動不會閃出來
-  const IDLE_MS = 3000;  // 手機：停下這麼久沒捲動就收起
+  const REVEAL_UP = 48;  // 往上累積捲超過這段才浮出，手指微動、滾輪輕碰不會閃出來
+  const IDLE_MS = 3000;  // 停下這麼久沒捲動就收起
   let shown = false;
   let frame = 0;
   let lastY = window.scrollY || 0;
   let upTravel = 0;
   let idleTimer = 0;
+  let hovering = false;
 
   const phone = window.matchMedia ? window.matchMedia("(max-width: 860px)") : null;
   const isPhone = () => Boolean(phone && phone.matches);
   const reduceMotion = () => Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const focusInside = () => dock.contains(document.activeElement);
+  const mouseOver = () => hovering && !isPhone();  // 電腦版：滑鼠停在鈕上
+  const held = () => focusInside() || mouseOver();
   const clearIdle = () => {
     if (!idleTimer) return;
     window.clearTimeout(idleTimer);
@@ -33,7 +38,7 @@
     clearIdle();
     idleTimer = window.setTimeout(() => {
       idleTimer = 0;
-      if (isPhone() && !focusInside()) setShown(false);
+      if (!held()) setShown(false);
     }, IDLE_MS);
   };
   const pageStart = () => document.getElementById("main-content") || document.querySelector("main");
@@ -76,6 +81,7 @@
   const setShown = value => {
     if (value === shown) return;
     shown = value;
+    if (!value) hovering = false;  // 收起時鈕不能點也不能停（pointer-events: none），舊的停留狀態不算
     if (value && spacer) spacer.hidden = false;
     // 鍵盤焦點在懸浮鈕上卻要隱藏時，先把焦點交給頁面開頭，不讓焦點掉到看不見的地方。
     if (!value && dock.contains(document.activeElement)) {
@@ -90,17 +96,13 @@
     const y = window.scrollY || 0;
     const delta = y - lastY;
     lastY = y;
-    if (!isPhone()) {
-      clearIdle();
-      upTravel = 0;
-      setShown(shown ? y > viewport * HIDE_BELOW : y > viewport * SHOW_AT);
-    } else if (y <= viewport * HIDE_BELOW) {
+    if (y <= viewport * HIDE_BELOW) {
       upTravel = 0;
       clearIdle();
       setShown(false);
     } else if (delta > 0) {
       upTravel = 0;
-      if (!focusInside()) {
+      if (!held()) {
         clearIdle();
         setShown(false);
       }
@@ -108,11 +110,11 @@
       upTravel -= delta;
       if (shown || (upTravel >= REVEAL_UP && y > viewport * SHOW_AT)) {
         setShown(true);
-        if (!focusInside()) armIdle();
+        if (!held()) armIdle();
       }
     }
-    // 由電腦寬度切到手機時可能正顯示著，沒在計時就補上，停 3 秒照樣收起。
-    if (isPhone() && shown && !idleTimer && !focusInside()) armIdle();
+    // 顯示中卻沒在計時（例如在電腦寬度滑鼠停留時切到手機寬度），補上計時，停 3 秒照樣收起。
+    if (shown && !idleTimer && !held()) armIdle();
     if (shown) measureLift();
   };
   const schedule = () => {
@@ -127,13 +129,25 @@
       if (start) start.focus({preventScroll: true});
     });
   }
-  // 手機：鍵盤焦點進到懸浮鈕就停止計時（不收）；離開後重新計時 3 秒。
+  // 鍵盤焦點進到懸浮鈕就停止計時（不收）；離開後重新計時 3 秒（電腦版滑鼠還停在鈕上就等滑鼠移開）。
   window.addEventListener("focusin", event => {
     if (dock.contains(event.target)) clearIdle();
   });
   window.addEventListener("focusout", event => {
     if (!dock.contains(event.target) || dock.contains(event.relatedTarget)) return;
-    if (isPhone() && shown) armIdle();
+    if (shown && !mouseOver()) armIdle();
+  });
+  // 電腦版：滑鼠移到懸浮鈕上就停止計時（不收）；移開後重新計時 3 秒。只算滑鼠，觸控點一下不算停留。
+  window.addEventListener("pointerover", event => {
+    if (event.pointerType !== "mouse" || !dock.contains(event.target)) return;
+    hovering = true;
+    if (mouseOver()) clearIdle();
+  });
+  window.addEventListener("pointerout", event => {
+    if (!hovering || !dock.contains(event.target) || dock.contains(event.relatedTarget)) return;
+    const wasOver = mouseOver();
+    hovering = false;
+    if (wasOver && shown && !focusInside()) armIdle();
   });
   window.addEventListener("scroll", schedule, {passive: true});
   window.addEventListener("resize", schedule);

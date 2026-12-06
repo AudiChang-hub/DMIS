@@ -262,7 +262,8 @@ jobs:
       - name: Run Django tests with PostgreSQL
         # 全套在 PostgreSQL 跑：鎖定、交易、可空 FK 的 select_for_update 等差異 SQLite 測不出，
         # 也不用再維護手寫清單。平行執行，每個 worker 各自一份測試 DB；migration 測試另由 django-migrations job 依變更範圍執行。
-        run: python manage.py test sales --noinput --parallel auto --exclude-tag migration
+        # --durations 30：結尾列出最慢的 30 個測試，追查 CI 變慢用；只多印輸出，不影響成敗。
+        run: python manage.py test sales --noinput --parallel auto --exclude-tag migration --durations 30
 
   django-migrations:
     name: Django migration 資料轉換測試

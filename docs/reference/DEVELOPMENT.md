@@ -33,6 +33,7 @@ python manage.py test <受影響測試> --noinput
 - 依賴變更跑 `python -m pip_audit -r requirements-django.txt`。
 - 設定／容器變更跑 `python manage.py check --deploy`、建置 `Dockerfile.django`、檢查 runtime allowlist 與非 root 使用者。只用測試專用 secret 與 DB，CI 不能使用正式密碼。
 - migration 檢查使用 `--check --dry-run`；不因為跑測試順便對正式 DB migrate。
+- 拆檔、搬移或刪除程式的重構批次，另跑 [refactor_guard](../../tools/refactor_guard/README.md)（URL 快照、AST 等價、mock 路徑、migration 檢查）。
 - 財務稽核 `python manage.py audit_financial_consistency --sample-limit 30` 是唯讀；仍須確認目標與授權。
 - 純文件／AI 設定修改跑 `python -m unittest discover -s tests/context -v` 與 `python scripts/check_release.py`，不需啟動應用或升應用版號。
 

@@ -28,6 +28,7 @@ from sales.services.legacy_import import (
     confirm_import,
     file_sha256,
 )
+from sales.tests.imported_fixtures import create_import_batch, inventory_row
 
 RECEIVED = date(2026, 3, 1)
 
@@ -197,7 +198,13 @@ class InventoryImportDispositionTests(TestCase):
         from importlib import import_module
         from django.apps import apps as django_apps
         from sales.models import LegacyImportRow, VehicleInventoryHistory
-        vehicles = self.run_import(inventory_workbook([("FR040", 0, "示範車行乙"), ("FR041", 1, "示範車行甲"), ("FR042", 0, "")]))
+        create_import_batch(
+            [inventory_row("FR040", 0, source_row=2, notes=("示範車行乙",)),
+             inventory_row("FR041", 1, source_row=3, notes=("示範車行甲",)),
+             inventory_row("FR042", 0, source_row=4)],
+            sheets=["進貨"], source_sheets=["進貨"], filename="inventory.xlsx",
+        )
+        vehicles = {vehicle.identifier: vehicle for vehicle in VehicleInventory.objects.select_related("current_dealer", "disposition_dealer")}
         # 模擬 1.61.0 前的匯入結果：數量 0 停用、沒讀 M 欄、都在本店。
         VehicleInventory.objects.filter(pk__in=[v.pk for v in vehicles.values()]).update(
             status=VehicleInventory.Status.INACTIVE, current_dealer=None, note="",

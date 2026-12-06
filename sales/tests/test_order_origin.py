@@ -1,6 +1,5 @@
 """訂單來源標記（1.86.23）：手動開單／Excel 匯入／Excel 匯入已修改，顯示在訂單編號下方。"""
 from datetime import date
-from io import BytesIO
 from tempfile import TemporaryDirectory
 
 from django.contrib.auth import get_user_model
@@ -9,17 +8,15 @@ from django.db import connection
 from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from openpyxl import load_workbook
 
 from sales.models import (
     LegacyImportBatch, LegacyImportRow, LegacySalesSnapshot, OrderEvent, SalesOrder, Store, VehicleColor, VehicleModel,
 )
-from sales.services import historical_delivery, import_order_review
-from sales.services.legacy_import import build_import_preview, confirm_import, file_sha256
+from sales.services import historical_delivery
 from sales.services.order_origin import (
     IMPORTED, IMPORTED_EDITED, MANUAL, attach_order_origin, current_order_origin, order_origin, with_order_origin,
 )
-from sales.tests.test_legacy_import import workbook_bytes
+from sales.tests.imported_fixtures import NO_PLATE, create_imported_order, record_excel_plate_update
 
 
 class OrderOriginRuleTests(TestCase):
@@ -31,25 +28,9 @@ class OrderOriginRuleTests(TestCase):
         override.enable()
         self.addCleanup(override.disable)
         self.addCleanup(tempdir.cleanup)
-        self.counter = 0
 
-    def run_import(self, **cells):
-        workbook = load_workbook(BytesIO(workbook_bytes()))
-        for cell, value in cells.items():
-            workbook["銷貨"][cell] = value
-        stream = BytesIO()
-        workbook.save(stream)
-        self.counter += 1
-        upload = SimpleUploadedFile(f"origin-{self.counter}.xlsx", stream.getvalue())
-        batch = LegacyImportBatch.objects.create(
-            import_type="operations", source_file=upload, original_filename=upload.name,
-            file_sha256=file_sha256(upload), file_size=len(stream.getvalue()), uploaded_by="tester",
-        )
-        build_import_preview(batch, sheets=["銷貨"])
-        return batch
-
-    def imported_order(self, **cells):
-        confirm_import(self.run_import(**cells), "tester")
+    def imported_order(self, **options):
+        create_imported_order(**options)
         return SalesOrder.objects.filter(legacy_snapshot__isnull=False).get()
 
     def origin(self, order):
@@ -67,12 +48,9 @@ class OrderOriginRuleTests(TestCase):
         self.assertEqual(self.origin(imported).label, "Excel 匯入")
 
     def test_reimport_update_and_excel_plate_completion_are_not_user_edits(self):
-        order = self.imported_order(AS4=None)
-        second = self.run_import()
-        row = second.rows.get(sheet_name="銷貨", source_row=4)
-        import_order_review.decide(row, decision="update", order_id=order.pk, fields=["plate_number"],
-                                   reason="Excel 補車牌", actor_name="admin")
-        confirm_import(second, "tester")
+        order = self.imported_order(**NO_PLATE)
+        # 重新匯入同一列、用 Excel 補上車牌：只重建這個流程留在訂單上的紀錄。
+        record_excel_plate_update(order, reason="Excel 補車牌", actor_name="tester")
         order.refresh_from_db()
         self.assertEqual(order.status, SalesOrder.Status.COMPLETED, "前提：重新匯入補上車牌並完成交車")
         self.assertEqual(set(order.events.values_list("event_type", flat=True)),
@@ -98,7 +76,7 @@ class OrderOriginRuleTests(TestCase):
         self.assertEqual(self.origin(order).key, IMPORTED)
 
     def test_user_edit_marks_imported_order_as_edited(self):
-        order = self.imported_order(AS4=None)
+        order = self.imported_order(**NO_PLATE)
         self.client.force_login(self.admin)
         response = self.client.post(reverse("historical_delivery_complete", args=[order.pk]),
                                     {"plate": "new-0001", "delivered_on": "2026-10-12", "reason": "已領牌交車"})

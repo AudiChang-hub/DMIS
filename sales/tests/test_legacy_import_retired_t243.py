@@ -11,9 +11,8 @@ from django.urls import reverse
 from sales.legacy_import_retired import RETIRED_MESSAGE
 from sales.models import LegacyImportBatch, LegacyImportRow, LegacySalesSnapshot, SalesOrder, SalesSource, Store
 from sales.services.home_favorites import LINKS
-from sales.services.legacy_import import build_import_preview, confirm_import, file_sha256
 from sales.services.order_search import rebuild_order_search_index
-from sales.tests.test_legacy_import import workbook_bytes
+from sales.tests.imported_fixtures import channel_row, create_import_batch, create_imported_order, sales_row
 
 
 class LegacyImportRetiredTests(TestCase):
@@ -29,20 +28,14 @@ class LegacyImportRetiredTests(TestCase):
         self.counter = 0
 
     def preview_batch(self):
+        """已上傳、停在「待確認」的銷貨批次。"""
         self.counter += 1
-        data = workbook_bytes()
-        upload = SimpleUploadedFile(f"retired-{self.counter}.xlsx", data)
-        batch = LegacyImportBatch.objects.create(
-            import_type="operations", source_file=upload, original_filename=upload.name,
-            file_sha256=file_sha256(upload), file_size=len(data), uploaded_by="tester",
-        )
-        build_import_preview(batch, sheets=["銷貨"])
-        return batch
+        return create_import_batch([sales_row()], confirm=False, filename=f"retired-{self.counter}.xlsx")
 
     def imported_order(self):
-        batch = self.preview_batch()
-        confirm_import(batch, "tester")
-        return batch, SalesOrder.objects.get(legacy_snapshot__isnull=False)
+        self.counter += 1
+        order = create_imported_order(filename=f"retired-{self.counter}.xlsx")
+        return order.legacy_snapshot.import_row.batch, SalesOrder.objects.get(legacy_snapshot__isnull=False)
 
     def assert_retired(self, response):
         self.assertRedirects(response, reverse("order_list"), fetch_redirect_response=False)
@@ -82,7 +75,7 @@ class LegacyImportRetiredTests(TestCase):
         # 上傳也只導回：銷貨、進貨、車行名冊三種都不建立新批次。
         for kind, extra in (("operations", {"sheets": ["銷貨"]}), ("operations", {"sheets": ["進貨"]}), ("channels", {})):
             with self.subTest(kind=kind, extra=extra):
-                upload = SimpleUploadedFile("new.xlsx", workbook_bytes(kind))
+                upload = SimpleUploadedFile("new.xlsx", b"PK")
                 self.assert_retired(self.client.post(reverse("legacy_import_list"),
                                                      {"import_type": kind, "source_file": upload, **extra}))
         self.assertEqual(LegacyImportBatch.objects.count(), 1)
@@ -94,13 +87,7 @@ class LegacyImportRetiredTests(TestCase):
         self.assertFalse(SalesOrder.objects.exists())
 
     def test_channel_roster_batch_urls_redirect_and_never_import(self):
-        data = workbook_bytes("channels")
-        upload = SimpleUploadedFile("roster.xlsx", data)
-        batch = LegacyImportBatch.objects.create(
-            import_type="channels", source_file=upload, original_filename=upload.name,
-            file_sha256=file_sha256(upload), file_size=len(data), uploaded_by="tester",
-        )
-        build_import_preview(batch)
+        batch = create_import_batch([channel_row()], confirm=False, import_type="channels", filename="roster.xlsx")
         sources_before = SalesSource.objects.count()
         self.assert_retired(self.client.get(reverse("legacy_import_detail", args=[batch.pk])))
         self.assert_retired(self.client.post(reverse("legacy_import_confirm", args=[batch.pk])))

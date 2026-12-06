@@ -1,19 +1,15 @@
-from io import BytesIO
 from tempfile import TemporaryDirectory
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
-from openpyxl import load_workbook
 
 from sales.access.models import ScreenAccessGrant, UserAccessState
-from sales.models import LegacyImportBatch, OrderEvent, SalesOrder, Store
-from sales.services.legacy_import import build_import_preview, confirm_import, file_sha256
+from sales.models import OrderEvent, SalesOrder, Store
 
 from sales.services.order_workspace import mask_account
-from sales.tests.test_legacy_import import workbook_bytes
+from sales.tests.imported_fixtures import create_imported_order
 
 FULL_ACCOUNT = "299540972331"
 BANK = "中國信託基隆分行"
@@ -38,18 +34,12 @@ class PayoutAccountVisibilityTests(TestCase):
         self.addCleanup(override.disable)
         self.addCleanup(self.temp.cleanup)
         Store.objects.create(name="總店", code="MAIN")
-        workbook = load_workbook(BytesIO(workbook_bytes()))
-        sales = workbook["銷貨"]
-        sales["BF4"], sales["BG4"] = FULL_ACCOUNT, BANK
-        stream = BytesIO()
-        workbook.save(stream)
-        upload = SimpleUploadedFile("payout.xlsx", stream.getvalue())
-        batch = LegacyImportBatch.objects.create(
-            import_type="operations", source_file=upload, original_filename="payout.xlsx",
-            file_sha256=file_sha256(upload), file_size=len(stream.getvalue()),
+        # Excel 銀行（BF）、匯款帳戶（BG）兩欄內容填反，匯入時依內容判斷；同一檔也匯入進貨頁籤。
+        create_imported_order(
+            mapped={"remittance_account": FULL_ACCOUNT, "bank_name": BANK},
+            raw={"銀行": FULL_ACCOUNT, "匯款帳戶": BANK},
+            inventory=True, filename="payout.xlsx", uploaded_by="",
         )
-        build_import_preview(batch)
-        confirm_import(batch, "tester")
         self.order = SalesOrder.objects.get()
         self.assertEqual(self.order.operations.remittance_account, FULL_ACCOUNT)
 

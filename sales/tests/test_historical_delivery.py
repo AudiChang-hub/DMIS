@@ -14,6 +14,7 @@ from sales.models import LegacyImportBatch, LegacyImportRow, OrderChange, OrderO
 from sales.services import historical_delivery, import_order_review
 from sales.services.legacy_import import build_import_preview, confirm_import, file_sha256
 from sales.services.operations_sync import sync_order_operations
+from sales.tests.imported_fixtures import NO_PLATE, create_imported_order
 from sales.tests.test_legacy_import import workbook_bytes
 
 
@@ -44,7 +45,7 @@ class HistoricalDeliveryTests(TestCase):
         return batch
 
     def test_rows_without_plate_import_as_delivery_pending(self):
-        confirm_import(self.run_import(AS4=None), "tester")
+        create_imported_order(**NO_PLATE)
         order = SalesOrder.objects.get()
         self.assertEqual(order.status, SalesOrder.Status.DELIVERY_PENDING)
         self.assertIsNone(order.delivered_at)
@@ -52,13 +53,13 @@ class HistoricalDeliveryTests(TestCase):
         self.assertIsNotNone(order.registration_date, "保留預計領牌日期")
 
     def test_rows_with_plate_import_as_completed(self):
-        confirm_import(self.run_import(), "tester")
+        create_imported_order()
         order = SalesOrder.objects.get()
         self.assertEqual(order.status, SalesOrder.Status.COMPLETED)
         self.assertEqual(order.delivered_by, "歷史資料匯入")
 
     def test_admin_completes_with_plate_and_date(self):
-        confirm_import(self.run_import(AS4=None), "tester")
+        create_imported_order(**NO_PLATE)
         order = SalesOrder.objects.get()
         self.client.force_login(self.admin)
         from sales.tests.profit_helpers import unlock_profit
@@ -77,7 +78,7 @@ class HistoricalDeliveryTests(TestCase):
                                reverse("historical_delivery_complete", args=[order.pk]), msg_prefix="完成後不再顯示補登表單")
 
     def test_completion_validates_and_staff_cannot_use_it(self):
-        confirm_import(self.run_import(AS4=None), "tester")
+        create_imported_order(**NO_PLATE)
         order = SalesOrder.objects.get()
         with self.assertRaisesMessage(ValueError, "請填寫車牌號碼"):
             historical_delivery.complete_imported_order(order.pk, plate="", delivered_on=date(2026, 10, 1), actor="a", reason="原因")
@@ -92,7 +93,7 @@ class HistoricalDeliveryTests(TestCase):
         self.assertEqual(order.status, SalesOrder.Status.DELIVERY_PENDING)
 
     def test_reopen_completed_order_without_plate(self):
-        confirm_import(self.run_import(), "tester")
+        create_imported_order()
         order = SalesOrder.objects.get()
         with self.assertRaisesMessage(ValueError, "已有車牌"):
             historical_delivery.reopen_imported_order(order.pk, actor="a", reason="測試")
@@ -117,7 +118,7 @@ class HistoricalDeliveryTests(TestCase):
         self.assertEqual(order.delivered_at.date(), order.registration_date)
 
     def test_pending_historical_order_keeps_imported_financials(self):
-        confirm_import(self.run_import(AS4=None), "tester")
+        create_imported_order(**NO_PLATE)
         order = SalesOrder.objects.get()
         profile = OrderOperationsProfile.objects.get(order=order)
         self.assertTrue(profile.legacy_finance_reconciliation)

@@ -18,6 +18,8 @@
   快速進車（`inventory-quick-entry.css`）、配件批次修改（`accessory-bulk.css`）、統一撥款對帳（`reconciliation.css`）。
   `test_ui_consistency.PageStylesheetSplitTests` 擋下這些前綴回到 app.css；
   搬移工具與驗收（全路由截圖比對、CSS coverage）在 `tools/ui_audit/`（不進 CI）。
+  CI 例外：改到 `templates/`、`static/`、`sales/` 檔名含 views 的程式時，「瀏覽器版面與無障礙檢查」job 跑 `tools/ui_audit/ci_check.py`
+  （375／768／1280 版面、手機水平捲動與文字截斷、axe WCAG 2.0 A／AA），`ui_baseline.json` 以外的新問題即失敗；`layout-audit.js` 只在 `?ui_audit=1` 時載入。
 - 顏色、圓角、字級一律使用 `app.css` 開頭的設計參數。六種外觀主題靠同一組參數切換，
   寫死色碼會讓夜間／高對比外觀失效。例外：參數定義與主題區塊、主題選擇器的預覽色塊、列印樣式與 `contract.css`。
   半透明色用 `color-mix(in srgb, var(--參數) N%, transparent)`；陰影與遮罩用 `--shadow-ink`。

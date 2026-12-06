@@ -8,6 +8,7 @@ from reportlab.lib.pagesizes import A4, A5, landscape
 from reportlab.lib.units import mm
 from reportlab.pdfgen import canvas
 
+from sales.services.money import fmt
 from sales.services.order_contract_pdf import FONT_REGULAR
 
 
@@ -64,7 +65,7 @@ def _roc_date(value):
 
 
 def _money(value):
-    return f"{value:,.0f}" if value is not None else ""
+    return fmt(value, missing="none", blank="")
 
 
 def order_print_values(order, today=None):

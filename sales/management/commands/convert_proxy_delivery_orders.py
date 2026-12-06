@@ -25,6 +25,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from sales.models import OrderChange, OrderEvent, OrderOperationsProfile, SalesOrder, SalesSource
+from sales.services.money import fmt
 from sales.services.operations_sync import sync_order_operations
 from sales.services.payment_summary import payment_summary
 
@@ -113,7 +114,7 @@ def _revert(order):
 
 
 def _money(value):
-    return f"{value:,.0f}"
+    return fmt(value)
 
 
 class Command(BaseCommand):

@@ -7,6 +7,8 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from django.utils import timezone
 
+from sales.services.money import or_default
+
 ZERO = Decimal("0")
 
 DISCOUNT_FIELDS = (
@@ -64,7 +66,7 @@ def approve_discount_now(order, *, amount, reason, actor_name, note):
 
 
 def _money(value):
-    return value if value is not None else ZERO
+    return or_default(value, ZERO, missing="none")
 
 
 def intake_pre_discount_total(form, formset, fee_formset):

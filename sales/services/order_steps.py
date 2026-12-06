@@ -7,6 +7,8 @@ from decimal import Decimal
 from django.urls import reverse
 from django.utils import timezone
 
+from sales.services.money import fmt
+
 ZERO = Decimal("0")
 
 STEP_ORDER = ("order", "deposit", "documents", "allocation", "registration", "finance", "delivery")
@@ -81,7 +83,7 @@ def _print_only_summary(order):
 
 
 def _money(value):
-    return f"{(value or ZERO):,.0f}"
+    return fmt(value, missing="falsy", default=ZERO)
 
 
 def _deposit(order):

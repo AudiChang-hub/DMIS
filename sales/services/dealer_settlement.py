@@ -10,11 +10,13 @@
 """
 from decimal import Decimal
 
+from sales.services.money import whole
+
 ZERO = Decimal("0")
 
 
 def _money(value):
-    return Decimal(value or 0).quantize(Decimal("1"))
+    return whole(value, missing="falsy", from_str=False)
 
 
 def _installment_fee_terms(order, accessories):

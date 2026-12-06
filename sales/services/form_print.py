@@ -22,6 +22,7 @@ from reportlab.pdfgen import canvas
 
 # 匯入即註冊黑體 MSJH（正式站為文泉驛正黑）；聲明書原稿為黑體。
 from sales.services import order_contract_pdf  # noqa: F401
+from sales.services.money import fmt
 
 SANS = "MSJH"
 KAI = "FormKai"
@@ -104,7 +105,7 @@ def _text(value):
 
 
 def _money(value):
-    return f"{value:,.0f}" if value else ""
+    return fmt(value, missing="falsy", blank="")
 
 
 def _identifier(order):

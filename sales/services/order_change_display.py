@@ -1,7 +1,7 @@
 from collections import Counter
-from decimal import Decimal, InvalidOperation
 
 from sales.models import SalesOrder
+from sales.services.money import fmt
 
 
 GROUPS = (
@@ -145,11 +145,7 @@ CHOICE_MAPS["主要付款方式"] = CHOICE_MAPS["計價基準"]
 
 
 def _money(value):
-    try:
-        amount = Decimal(str(value))
-    except (InvalidOperation, TypeError, ValueError):
-        return str(value)
-    return f"${amount:,.0f}"
+    return fmt(value, convert="str", invalid="text", prefix="$")
 
 
 def _format_value(label, value):

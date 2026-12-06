@@ -92,3 +92,21 @@ class MoneyParityTests(SimpleTestCase):
         for path in FUNCTIONS:
             with self.subTest(function=path):
                 self.assertEqual(actual[path], expected[path])
+
+
+class SharedMoneyModuleTests(SimpleTestCase):
+    """共用模組本身：參數打錯要報錯，不可默默當成「不檢查」。"""
+
+    def test_unknown_missing_mode_raises(self):
+        from sales.services.money import fmt, is_missing, to_decimal
+
+        for call in (lambda: is_missing(None, "null"), lambda: fmt(None, missing="empty"),
+                     lambda: to_decimal("", missing="blanks")):
+            with self.subTest(call=call), self.assertRaises(ValueError):
+                call()
+
+    def test_whole_keeps_context_rounding(self):
+        from sales.services.money import whole
+
+        self.assertEqual([whole(Decimal(v)) for v in ("0.5", "1.5", "2.5", "-2.5")],
+                         [Decimal("0"), Decimal("2"), Decimal("2"), Decimal("-2")])

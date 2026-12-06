@@ -4,7 +4,6 @@
 原廠獎勵與車行附加獎勵改為活動制（T-149）後不再逐車型沿用；沿用到新年式時可把新年式加入原年式所在的活動。
 """
 from datetime import timedelta
-from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -24,6 +23,7 @@ from sales.models import (
     VehicleSettlementCostRule,
 )
 from sales.services.installment_plan import resolve_installment_plan_version
+from sales.services.money import fmt
 from sales.services.price_version import resolve_vehicle_price_version
 from sales.services.settlement_cost import resolve_settlement_cost
 
@@ -86,9 +86,7 @@ def validate_effective_from(value, today=None):
 
 
 def money(value):
-    if value is None:
-        return "未填"
-    return f"${Decimal(value):,.0f}"
+    return fmt(value, missing="none", blank="未填", convert="decimal", prefix="$")
 
 
 def model_label(model):

@@ -5,6 +5,8 @@
 """
 from django.core.exceptions import ValidationError
 
+from sales.services.money import fmt
+
 SUMMARY_PREFIX = "系統摘要："
 NOTE_LABEL = "備註（選填）"
 NOTE_HELP = "可留白，系統會自動記下動作、金額與操作人。"
@@ -31,7 +33,7 @@ def with_note(text, note, sep="；"):
 
 
 def money(value):
-    return f"${value or 0:,.0f}"
+    return fmt(value, missing="falsy", default=0, prefix="$")
 
 
 def change_text(label, before, after):

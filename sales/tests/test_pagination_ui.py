@@ -18,7 +18,6 @@ class SharedPaginationUiTests(SimpleTestCase):
         "_incentive_campaign_results.html",
         "dealer_reward_campaign_list.html",
         "inventory_list.html",
-        "legacy_import_detail.html",
         "announcement_manage.html",
         "order_list.html",
         "reconciliation_list.html",

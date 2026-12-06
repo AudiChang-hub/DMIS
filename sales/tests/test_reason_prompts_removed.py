@@ -16,8 +16,6 @@ from sales.forms import (
     PaymentRecordForm, PaymentReversalForm, ReallocationForm, ReconciliationRecordForm, RefundCompletionForm,
     SubsidyDataForm, VehicleInventoryForm,
 )
-from sales.historical_date_change import HistoricalDateChangeForm
-from sales.historical_replacement import HistoricalReplacementForm
 from sales.intake_forms import IntakeOrderForm
 from sales.inventory_restore_views import InventoryRestoreForm
 from sales.models import OrderChange, OrderEvent, PaymentRecord, SalesOrder, VehicleInventory
@@ -79,8 +77,7 @@ class AdjustmentReasonFieldsRemovedTests(SimpleTestCase):
         """(b) 重大動作：原因欄改「備註（選填）」。"""
         for form_class in (
             DeletionForm, OrderReturnForm, InventoryRestoreForm, CancellationRequestForm, ExceptionCloseForm,
-            PaymentReversalForm, OverpaymentRefundForm, ReallocationForm, HistoricalDateChangeForm,
-            HistoricalReplacementForm, CompanyForm, OrderPermissionForm,
+            PaymentReversalForm, OverpaymentRefundForm, ReallocationForm, CompanyForm, OrderPermissionForm,
         ):
             with self.subTest(form=form_class.__name__):
                 field = form_class.base_fields["reason"]

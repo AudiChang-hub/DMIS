@@ -8,7 +8,6 @@ from .help import views as help_views
 from . import catalog_photo_views
 from . import draft_cleanup_views
 from . import accessory_views
-from . import import_review_views
 from . import historical_delivery_views
 from . import transfer_signoff_views
 from . import inventory_restore_views
@@ -28,9 +27,7 @@ from . import form_print_views
 from . import order_overview_views
 from . import site_copy_views
 from . import system_settings_views
-from .historical_replacement import historical_buyer_replacement
-from .historical_date_change import historical_date_change
-from .legacy_import_retired import retired as legacy_import_retired
+from .legacy_import_retired import retired_import
 from .reporting import views as report_views
 from .reporting import classification_views
 from .reporting import payout_views
@@ -228,38 +225,22 @@ urlpatterns = [
     path("data/print-templates/<int:pk>/orders/<int:order_pk>/", views.positioned_template_preview, name="positioned_template_order_print"),
     path("data/print-templates/<int:pk>/delete/", views.positioned_template_delete, name="positioned_template_delete"),
     path("data/customers/", views.customer_list, name="customer_list"),
-    # T-243：舊 Excel 匯入停用；舊網址一律導回全部訂單並說明（網址名稱保留給權限設定與舊版本說明）。
-    path("data/imports/", legacy_import_retired(views.legacy_import_list), name="legacy_import_list"),
-    path("data/imports/<uuid:pk>/", legacy_import_retired(views.legacy_import_detail), name="legacy_import_detail"),
-    path("data/imports/<uuid:pk>/rows/<int:row_pk>/replace/<int:order_pk>/", legacy_import_retired(historical_buyer_replacement), name="historical_buyer_replacement"),
-    path("data/imports/<uuid:pk>/rows/<int:row_pk>/date/<int:order_pk>/", legacy_import_retired(historical_date_change), name="historical_date_change"),
-    path("data/imports/<uuid:pk>/status/", legacy_import_retired(views.legacy_import_status), name="legacy_import_status"),
-    path("data/imports/<uuid:pk>/confirm/", legacy_import_retired(views.legacy_import_confirm), name="legacy_import_confirm"),
-    path("data/imports/<uuid:pk>/delete/", legacy_import_retired(views.legacy_import_delete), name="legacy_import_delete"),
-    path("data/imports/<uuid:pk>/archive/", legacy_import_retired(views.legacy_import_archive), name="legacy_import_archive"),
-    path("data/imports/<uuid:pk>/source/delete/", legacy_import_retired(views.legacy_import_source_delete), name="legacy_import_source_delete"),
-    path("data/imports/<uuid:pk>/source/replace/", legacy_import_retired(views.legacy_import_source_replace), name="legacy_import_source_replace"),
-    path("data/imports/<uuid:pk>/restore/", legacy_import_retired(views.legacy_import_restore), name="legacy_import_restore"),
-    path(
-        "data/imports/<uuid:pk>/rows/<int:row_pk>/decide/",
-        legacy_import_retired(views.legacy_import_row_decide),
-        name="legacy_import_row_decide",
-    ),
-    path(
-        "data/imports/<uuid:pk>/rows/<int:row_pk>/order-review/",
-        legacy_import_retired(import_review_views.legacy_import_order_review),
-        name="legacy_import_order_review",
-    ),
-    path(
-        "data/imports/<uuid:pk>/master-data/<str:mapping_type>/resolve/",
-        legacy_import_retired(views.legacy_import_master_resolve),
-        name="legacy_import_master_resolve",
-    ),
-    path(
-        "data/imports/<uuid:pk>/master-data/<str:mapping_type>/restore/",
-        legacy_import_retired(views.legacy_import_master_restore),
-        name="legacy_import_master_restore",
-    ),
+    # T-243：舊 Excel 匯入停用；T-405 9-3 移除匯入程式。舊網址一律導回全部訂單並說明（網址名稱保留給權限設定與舊版本說明）。
+    path("data/imports/", retired_import, name="legacy_import_list"),
+    path("data/imports/<uuid:pk>/", retired_import, name="legacy_import_detail"),
+    path("data/imports/<uuid:pk>/rows/<int:row_pk>/replace/<int:order_pk>/", retired_import, name="historical_buyer_replacement"),
+    path("data/imports/<uuid:pk>/rows/<int:row_pk>/date/<int:order_pk>/", retired_import, name="historical_date_change"),
+    path("data/imports/<uuid:pk>/status/", retired_import, name="legacy_import_status"),
+    path("data/imports/<uuid:pk>/confirm/", retired_import, name="legacy_import_confirm"),
+    path("data/imports/<uuid:pk>/delete/", retired_import, name="legacy_import_delete"),
+    path("data/imports/<uuid:pk>/archive/", retired_import, name="legacy_import_archive"),
+    path("data/imports/<uuid:pk>/source/delete/", retired_import, name="legacy_import_source_delete"),
+    path("data/imports/<uuid:pk>/source/replace/", retired_import, name="legacy_import_source_replace"),
+    path("data/imports/<uuid:pk>/restore/", retired_import, name="legacy_import_restore"),
+    path("data/imports/<uuid:pk>/rows/<int:row_pk>/decide/", retired_import, name="legacy_import_row_decide"),
+    path("data/imports/<uuid:pk>/rows/<int:row_pk>/order-review/", retired_import, name="legacy_import_order_review"),
+    path("data/imports/<uuid:pk>/master-data/<str:mapping_type>/resolve/", retired_import, name="legacy_import_master_resolve"),
+    path("data/imports/<uuid:pk>/master-data/<str:mapping_type>/restore/", retired_import, name="legacy_import_master_restore"),
     path("data/channels/", views.sales_source_list, name="sales_source_list"),
     path(
         "data/staff/",

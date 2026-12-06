@@ -128,16 +128,3 @@ class LegacyImportRetiredTests(TestCase):
                 found = self.client.get(reverse("order_list"), {"q": query, "tab": "all"})
                 self.assertEqual(found.status_code, 200)
                 self.assertContains(found, order.number)
-
-
-@override_settings(LEGACY_IMPORT_UI_ENABLED=True)
-class LegacyImportCodeKeptTests(LegacyImportRetiredTests):
-    """匯入程式本身保留：測試開關打開時舊頁面仍能開（只給保留的舊測試用）。"""
-    for _name in [name for name in dir(LegacyImportRetiredTests) if name.startswith("test_")]:
-        locals()[_name] = None
-    del _name
-
-    def test_old_view_still_runs_behind_the_test_only_switch(self):
-        page = self.client.get(reverse("legacy_import_list"))
-        self.assertEqual(page.status_code, 200)
-        self.assertTemplateUsed(page, "sales/legacy_import_list.html")

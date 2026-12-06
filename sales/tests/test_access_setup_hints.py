@@ -1,18 +1,16 @@
 """UAT U-09、U-10 方案 B（使用者 2026-11-06）。
 
 U-09：沒有畫面權限紀錄的帳號在帳號管理標「尚未設定權限」並連到設定頁，完整性報告列出這些帳號。
-U-10：匯入需要搭配淨利；匯入頁上傳前就說明並停用上傳（保留的舊匯入程式，測試開關下）。
+U-10：匯入頁上傳前檢查淨利權限；T-405 9-3 移除匯入程式後，這項測試一併刪除。
 T-244：舊 Excel 匯入停用後，權限頁拿掉「舊資料匯入與歷史修正」，舊網址登入即可導回。
 """
 from django.contrib.auth import get_user_model
 from django.contrib.messages import get_messages
-from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from django.urls import reverse
 
 from sales.access.models import ScreenAccessGrant, UserAccessState
 from sales.legacy_import_retired import RETIRED_MESSAGE
-from sales.models import LegacyImportBatch
 
 
 class AccessSetupHintTests(TestCase):
@@ -72,21 +70,3 @@ class AccessSetupHintTests(TestCase):
                     response = method(reverse("legacy_import_list"))
                     self.assertRedirects(response, reverse("order_list"), fetch_redirect_response=False)
                     self.assertIn(RETIRED_MESSAGE, [str(m) for m in get_messages(response.wsgi_request)])
-
-    @override_settings(LEGACY_IMPORT_UI_ENABLED=True)  # T-243：舊匯入畫面已停用，這裡測保留下來的程式
-    def test_import_page_blocks_upload_before_creating_a_batch_without_profit(self):
-        self.client.force_login(self.stock)
-        page = self.client.get(reverse("legacy_import_list"))
-        self.assertTrue(page.context["upload_blocked"])
-        self.assertContains(page, "這個帳號還不能上傳")
-        self.assertContains(page, 'type="submit" disabled aria-describedby="import-upload-blocked-reason"', html=False)
-        upload = SimpleUploadedFile("fake.xlsx", b"PK\x03\x04", content_type="application/vnd.ms-excel")
-        response = self.client.post(reverse("legacy_import_list"), {"import_type": "operations", "source_file": upload},
-                                    follow=True)
-        self.assertContains(response, "未上傳：這個帳號缺「查看淨利」權限")
-        self.assertFalse(LegacyImportBatch.objects.exists())
-
-        ScreenAccessGrant.objects.create(user=self.stock, screen_key="profit", view=True)
-        page = self.client.get(reverse("legacy_import_list"))
-        self.assertFalse(page.context["upload_blocked"])
-        self.assertNotContains(page, "這個帳號還不能上傳")

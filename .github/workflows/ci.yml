@@ -195,6 +195,10 @@ jobs:
             exit "$status"
           fi
 
+      # T-405：URL 名稱／路徑／方法與 tools/refactor_guard/url_snapshot.json 相同、且都登記權限；另含防護工具自身測試（不連 DB）。
+      - name: Verify URL snapshot and refactor guard tools
+        run: python -m unittest discover -s tests/refactor_guard -v
+
       - name: Verify frontend behavior checks
         run: node --test tests/frontend/*.test.cjs
 

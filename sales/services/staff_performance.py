@@ -2,7 +2,7 @@
 
 口徑（BUSINESS_RULES「本店人員每月業績與傭金」）：
 - 承辦人＝訂單的來源人員（`source`），依實際領牌日歸月（`registration_confirmed_q`）。
-- 只算本店單；不含代交車、中獎車（`performance_orders`）、取消、取消待退款、例外結案（`CANCELLED_STATUSES`）。
+- 只算本店單；不含代交車、中獎車、中古車（`performance_orders`，中古車 T-443）、取消、取消待退款、例外結案（`CANCELLED_STATUSES`）。
 - 傭金合計直接加總各單收支的「傭金支出」（`operations.dealer_commission_expense`），不重算；人工改過的照改過的算。
 - 沒有指定人員（來源空白）的本店單另外寫一行。
 「看 N 張訂單」連到全部訂單同一批單（src＋本店＋業績＋排除取消＋領牌日起訖），張數相同。

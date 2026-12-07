@@ -1,7 +1,7 @@
 from calendar import monthrange
 from datetime import datetime, time, timedelta
 
-from django.db.models import Count, prefetch_related_objects
+from django.db.models import Count, Q, prefetch_related_objects
 from django.utils import timezone
 
 from sales.models import (
@@ -56,26 +56,42 @@ def _percent_change(current, previous):
     return round(((current - previous) / abs(previous)) * 100, 1)
 
 
-def _sales_snapshot(start, end, source=None):
-    """業績快照：代交車、中獎車不計業績（T-320），不在這裡；傳入的 source 由呼叫端先排除。"""
-    orders = list(
+def _sales_snapshot(start, end, source=None, used=None):
+    """業績快照：代交車、中獎車不計業績（T-320），不在這裡；傳入的 source 由呼叫端先排除。
+
+    中古車（T-443）：不算台數（source 不含），金額另外加總——成交額、淨利主數字＝新車＋中古車，
+    台數、可計入筆數、平均每台、平均車價只算新車（分子、分母同一批單）。"""
+    def registered(types):
         # 只算按過「確認完成」的領牌日；確認前填的是預計日（T-172 A′）。
-        SalesOrder.objects.filter(
-            registration_confirmed_q(),
-            registration_date__gte=start,
-            registration_date__lte=end,
+        return list(
+            SalesOrder.objects.filter(
+                registration_confirmed_q(),
+                registration_date__gte=start,
+                registration_date__lte=end,
+            )
+            .exclude(status__in=CANCELLED_STATUSES)
+            .filter(types)
+            .select_related("operations", "legacy_snapshot")
+            .prefetch_related("payment_records")
         )
-        .exclude(status__in=CANCELLED_STATUSES)
-        .exclude(transaction_type__in=SalesOrder.NON_PERFORMANCE_TRANSACTION_TYPES)
-        .select_related("operations", "legacy_snapshot")
-        .prefetch_related("payment_records")
-    ) if source is None else [order for order in source if start <= order.registration_date <= end]
+
+    orders = registered(~Q(transaction_type__in=SalesOrder.NON_UNIT_TRANSACTION_TYPES)) if source is None else [
+        order for order in source if start <= order.registration_date <= end]
+    used_orders = registered(Q(transaction_type=SalesOrder.TransactionType.USED)) if used is None else [
+        order for order in used if start <= order.registration_date <= end]
     summary = summarize_sales(orders)
+    used_summary = summarize_sales(used_orders)
     return {
         **summary,
         "orders": orders,
-        "sales_total": summary['vehicle_sales'],
-        "profit_total": summary['net_profit'],
+        "sales_total": summary['vehicle_sales'] + used_summary['vehicle_sales'],
+        "profit_total": summary['net_profit'] + used_summary['net_profit'],
+        "actual_received": summary['actual_received'] + used_summary['actual_received'],
+        "used_orders": used_orders,
+        "used_count": used_summary['count'],
+        "used_sales_total": used_summary['vehicle_sales'],
+        "used_profit_total": used_summary['net_profit'],
+        "used_profit_ready": used_summary['profit_ready'],
     }
 
 
@@ -100,24 +116,27 @@ def build_dashboard_metrics(today=None):
                   if order.confirmed_registration_date and last_year_starts[0] <= order.registration_date <= today]
     prefetch_related_objects(registered, 'operations', 'vehicle_model')
     # 代交車、中獎車不計業績（T-320）：成交彙總、走勢只算其他交易類型；這兩類另外交給營運總表寫在副標。
-    source = [order for order in registered if not order.is_non_performance]
+    # 中古車不計台數（T-443）：不在 source，另成 used，成交額與淨利再加回來（_sales_snapshot）。
+    source = [order for order in registered if order.counts_as_unit]
     non_performance = [order for order in registered if order.is_non_performance]
+    used = [order for order in registered if order.is_used_transaction]
     summaries = {order.pk: payment_summary(order) for order in open_orders}
-    current = _sales_snapshot(month_start, today, source)
-    previous = _sales_snapshot(previous_start, comparison_end, source)
+    current = _sales_snapshot(month_start, today, source, used)
+    previous = _sales_snapshot(previous_start, comparison_end, source, used)
     trend_last_year = []
     for start in last_year_starts:
         end = min(_month_bounds(start)[1], last_year_today)
         trend_last_year.append({'label': start.strftime('%Y/%m'), 'start': start.isoformat(), 'end': end.isoformat(),
-                                **_sales_snapshot(start, end, source)})
+                                **_sales_snapshot(start, end, source, used)})
     trend = []
     for start in starts:
         end = min(_month_bounds(start)[1], today)
         trend.append({'label': start.strftime('%Y/%m'), 'start': start.isoformat(), 'end': end.isoformat(),
-                      **_sales_snapshot(start, end, source)})
+                      **_sales_snapshot(start, end, source, used)})
     charts = []
     for key, label, unit in [('count', '領牌成交台數', '台'), ('sales_total', '車款成交額', '元'), ('profit_total', '可計入訂單淨利', '元')]:
-        values = [float(row[key]) if key != 'profit_total' or row['profit_ready'] else None for row in trend]
+        values = [float(row[key]) if key != 'profit_total' or row['profit_ready'] or row['used_profit_ready'] else None
+                  for row in trend]
         low, high = min([0] + [v for v in values if v is not None]), max([0] + [v for v in values if v is not None])
         scale = high - low or 1
         zero_y = 130 - (0 - low) / scale * 110
@@ -189,9 +208,11 @@ def build_dashboard_metrics(today=None):
         'platform_due': {order.pk: money[order.pk]['platform_due'] for order in outstanding
                          if money[order.pk]['platform_due'] is not None},
         'new_orders': (all_orders.filter(established_on__range=(month_start, today)).exclude(status__in=CANCELLED_STATUSES)
-                       .exclude(transaction_type__in=SalesOrder.NON_PERFORMANCE_TRANSACTION_TYPES).count()),
+                       .exclude(transaction_type__in=SalesOrder.NON_UNIT_TRANSACTION_TYPES).count()),
         # 24 個月內已領牌的代交車、中獎車（已預載收支與車型）；不在 trend／performance 裡。
         'non_performance_orders': non_performance,
+        # 24 個月內已領牌的中古車（T-443）：不在台數裡，成交額與淨利已加進 trend／performance。
+        'used_orders': used,
         "period": {
             "label": f"{month_start.year}年{month_start.month}月",
             "start": month_start,

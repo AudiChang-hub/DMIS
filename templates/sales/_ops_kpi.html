@@ -5,6 +5,8 @@
   {# T-320：代交車、中獎車不計業績，寫在副標（沒有就不顯示）；「怎麼算」說明含哪些、不含哪些，並連到同一批訂單。 #}
   {% if metric.how %}<div class="ops-aside" data-ops-aside="{{ key }}">
     {% if metric.aside %}<p class="ops-aside__text">{% include "sales/_ops_aside.html" with aside=metric.aside drawer_title=label %}</p>{% endif %}
+    {# T-443：中古車不計台數；台數卡寫「另有中古車 N 台」，成交額、淨利卡拆「新車＋中古車」。 #}
+    {% if metric.used_aside %}<p class="ops-aside__text" data-ops-used-aside="{{ key }}">{% include "sales/_ops_aside.html" with aside=metric.used_aside drawer_title=label %}</p>{% endif %}
     <details class="ops-how" data-ops-how>
       <summary aria-label="{{ label }}怎麼算">怎麼算</summary>
       <div class="ops-how__body">

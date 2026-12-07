@@ -10,18 +10,19 @@ const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]
 }));
 const declared = (selector) => rules.filter((rule) => rule.selectors.includes(selector)).map((rule) => rule.body).join(';');
 
+// 例外：官網比對卡片是 tabindex=-1 的程式落點、不在 Tab 順序裡；使用者決定落點一律不顯示外框（T-405 9-11）。
+const ALLOWED_PLAIN_FOCUS = ['.official-row:focus'];
+
 test('app.css 的 outline:none 只用在滑鼠或程式聚焦（:focus:not(:focus-visible)）', () => {
   const offenders = rules
     .filter((rule) => /(^|;)\s*outline\s*:\s*none\s*(;|$)/.test(rule.body))
-    .flatMap((rule) => rule.selectors.filter((s) => !s.endsWith(':focus:not(:focus-visible)')));
+    .flatMap((rule) => rule.selectors.filter((s) => !s.endsWith(':focus:not(:focus-visible)') && !ALLOWED_PLAIN_FOCUS.includes(s)));
   assert.deepEqual(offenders, []);
 });
 
-test('提示關閉鈕與官網比對卡片的鍵盤焦點用全站 --focus-ring 外框', () => {
-  for (const selector of ['.message-close:focus-visible', '.official-row:focus-visible']) {
-    assert.match(declared(selector), /outline\s*:\s*3px solid var\(--focus-ring\)/, selector);
-  }
-  assert.match(declared('.official-row:focus:not(:focus-visible)'), /outline\s*:\s*none/);
+test('提示關閉鈕的鍵盤焦點用全站 --focus-ring 外框；官網比對卡片落點沒有外框', () => {
+  assert.match(declared('.message-close:focus-visible'), /outline\s*:\s*3px solid var\(--focus-ring\)/);
+  assert.match(declared('.official-row:focus'), /outline\s*:\s*none/);
 });
 
 test('證件裁切角點保留自己的焦點圈，並留透明外框給 Windows 高對比模式', () => {

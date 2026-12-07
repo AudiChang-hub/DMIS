@@ -9,9 +9,10 @@
 {{ preview_boot|json_script:'preview-boot' }}
 <script src="{% static 'js/report-designer-frame.js' %}"></script>
 <main class="report-workspace">{% block report_content %}{% endblock %}</main>
+<script src="{% static 'js/report-range.js' %}" defer></script>
 <script src="{% static 'js/reporting.js' %}" defer></script>
 <script src="{% static 'js/report-overview.js' %}" defer></script>
 <script src="{% static 'js/report-tooltip.js' %}" defer></script>
-<script src="{% static 'js/report-analysis.js' %}" defer></script><script src="{% static 'js/report-pie.js' %}" defer></script><script src="{% static 'js/report-month-switch.js' %}" defer></script><script src="{% static 'js/report-range.js' %}" defer></script><script src="{% static 'js/report-heat.js' %}" defer></script><script src="{% static 'js/report-count.js' %}" defer></script><script src="{% static 'js/report-analysis-views.js' %}" defer></script>
+<script src="{% static 'js/report-analysis.js' %}" defer></script><script src="{% static 'js/report-pie.js' %}" defer></script><script src="{% static 'js/report-month-switch.js' %}" defer></script><script src="{% static 'js/report-heat.js' %}" defer></script><script src="{% static 'js/report-count.js' %}" defer></script><script src="{% static 'js/report-analysis-views.js' %}" defer></script>
 <script src="{% static 'js/report-interactions.js' %}" defer></script>
 </body></html>

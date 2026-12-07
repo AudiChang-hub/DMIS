@@ -10,6 +10,7 @@ from . import draft_cleanup_views
 from . import accessory_views
 from . import historical_delivery_views
 from . import transfer_signoff_views
+from . import inventory_views
 from . import inventory_restore_views
 from . import inventory_location_views
 from . import stock_count_views
@@ -616,7 +617,7 @@ urlpatterns = [
         views.subsidy_document_file,
         name="subsidy_document_file",
     ),
-    path("data/inventory/", views.inventory_list, name="inventory_list"),
+    path("data/inventory/", inventory_views.inventory_list, name="inventory_list"),
     path("data/inventory/shortage/", attention_views.inventory_shortage, name="inventory_shortage"),
     path("data/subsidy-programs/", subsidy_program_views.subsidy_program_list, name="subsidy_program_list"),
     path("data/inventory/transfer-signoffs/", transfer_signoff_views.transfer_signoff_list, name="transfer_signoff_list"),
@@ -771,20 +772,20 @@ urlpatterns = [
          name="dealer_reward_campaign_delete"),
     path("data/dealer-reward-catalog/quick-create/", campaign_views.dealer_reward_catalog_quick_create,
          name="dealer_reward_catalog_quick_create"),
-    path("data/inventory/new/", views.inventory_create, name="inventory_create"),
+    path("data/inventory/new/", inventory_views.inventory_create, name="inventory_create"),
     path(
         "data/inventory/quick-entry/",
-        views.inventory_quick_create,
+        inventory_views.inventory_quick_create,
         name="inventory_quick_create",
     ),
     path(
         "data/inventory/<int:pk>/edit/",
-        views.inventory_edit,
+        inventory_views.inventory_edit,
         name="inventory_edit",
     ),
     path(
         "data/inventory/<int:pk>/history/<int:history_pk>/photo/delete/",
-        views.inventory_history_photo_delete,
+        inventory_views.inventory_history_photo_delete,
         name="inventory_history_photo_delete",
     ),
     path(
@@ -794,7 +795,7 @@ urlpatterns = [
     ),
     path(
         "data/inventory/<int:pk>/allocation-priority/",
-        views.inventory_allocation_priority,
+        inventory_views.inventory_allocation_priority,
         name="inventory_allocation_priority",
     ),
     path("data/inventory/<int:pk>/restore-to-stock/", inventory_restore_views.inventory_restore, name="inventory_restore"),

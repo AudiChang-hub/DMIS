@@ -20,7 +20,8 @@ from sales.models import SalesSource, VehicleInventory, VehicleInventoryHistory
 from sales.services.inventory_location import (
     current_location_option_label, current_location_value, home_location_map, resolve_location,
 )
-from sales.views import INVENTORY_HISTORY_FIELDS, _create_inventory_history, _editing_name
+from sales.inventory_views import INVENTORY_HISTORY_FIELDS, _create_inventory_history
+from sales.views import _editing_name
 
 REASON = "改位置"
 UNDO_REASON = "改位置（復原）"

@@ -286,7 +286,7 @@
   <script src="{% static 'js/year-month-input.js' %}" defer></script>
   <script src="{% static 'js/ui-navigation.js' %}" defer></script>
   <script src="{% static 'js/page-dock.js' %}" defer></script>
-  <script src="{% static 'js/layout-audit.js' %}" defer></script>
+  {% if request.GET.ui_audit == "1" %}<script src="{% static 'js/layout-audit.js' %}" defer></script>{% endif %}
   <script src="{% static 'js/app-update.js' %}" defer></script>
   <script src="{% static 'js/connectivity-status.js' %}" defer></script>
   <script src="{% static 'js/theme-selector.js' %}" defer></script>

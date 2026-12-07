@@ -5051,11 +5051,21 @@ class OrderFlowTests(TestCase):
         self.assertContains(response, "檢查系統更新")
         self.assertContains(response, "檢查更新")
         self.assertContains(response, 'class="update-check-icon"')
-        self.assertContains(response, "js/layout-audit")
+        # T-405 9-2：版面稽核只在 ?ui_audit=1 時載入，一般頁面不載。
+        self.assertNotContains(response, "js/layout-audit")
         self.assertContains(response, "app-update-banner")
         self.assertContains(response, 'data-state="update"')
         self.assertContains(response, 'id="app-update-icon"')
         self.assertContains(response, "js/app-update")
+
+    def test_layout_audit_script_loads_only_with_ui_audit_query(self):
+        self.client.force_login(self.user)
+
+        audited = self.client.get(reverse("dashboard"), {"ui_audit": "1"})
+        other_value = self.client.get(reverse("dashboard"), {"ui_audit": "0"})
+
+        self.assertContains(audited, "js/layout-audit")
+        self.assertNotContains(other_value, "js/layout-audit")
 
     def test_update_banner_has_distinct_success_update_and_error_states(self):
         css = Path("static/css/app.css").read_text(encoding="utf-8")

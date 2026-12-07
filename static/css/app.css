@@ -444,7 +444,7 @@ html[data-theme="deep-blue"] {
   --blue-soft: #e3edf7;
   --gold: #c58f2e;
   --gold-soft: #f5e5bd;
-  --focus-ring: #d9a43a;
+  --focus-ring: #a97b21; /* T-440 A 案：原 #d9a43a 對淺底不到 3:1，同色相加深到 ≥3.3:1（對 navy 也 ≥3.4:1） */
   --shadow: 0 12px 34px rgba(22, 44, 74, .1);
 }
 
@@ -467,7 +467,7 @@ html[data-theme="graphite-gold"] {
   --blue-soft: #e8edf3;
   --gold: #a87612;
   --gold-soft: #f1dfb3;
-  --focus-ring: #c28b1c;
+  --focus-ring: #a77818; /* T-440 A 案：原 #c28b1c 對淺底不到 3:1，同色相加深到 ≥3.3:1（對 navy 也 ≥3.4:1） */
   --shadow: 0 12px 34px rgba(43, 46, 51, .1);
 }
 
@@ -490,7 +490,7 @@ html[data-theme="bright-indigo"] {
   --blue-soft: #e6eafb;
   --gold: #bc8426;
   --gold-soft: #f3e2bc;
-  --focus-ring: #d09a35;
+  --focus-ring: #a87b27; /* T-440 A 案：原 #d09a35 對淺底不到 3:1，同色相加深到 ≥3.3:1（對 navy 也 ≥3.4:1） */
   --shadow: 0 12px 34px rgba(37, 42, 87, .11);
 }
 
@@ -517,7 +517,7 @@ html[data-theme="high-contrast"] {
   --red-soft: #f9dfdf;
   --gold: #f0bd35;
   --gold-soft: #ffe8a3;
-  --focus-ring: #ffb300;
+  --focus-ring: #ab7800; /* T-440 A 案：原 #ffb300 對淺底不到 3:1，同色相加深到 ≥3.3:1（對 navy 也 ≥3.4:1） */
   --shadow: 0 8px 22px rgba(11, 31, 42, .16);
   --header-surface: #ffffff;
   --header-border: #7b8a91;

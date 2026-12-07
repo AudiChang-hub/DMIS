@@ -146,3 +146,25 @@ class TabletWidthOverflowTests(SimpleTestCase):
 
     def test_deletion_review_stats_do_not_shrink(self):
         self.assertIn(".deletion-review-stats { display: flex; flex-shrink: 0;", read("static/css/order-deletion-queue.css"))
+
+
+class FocusRingContrastTests(SimpleTestCase):
+    """第 4 批：鍵盤焦點外框對相鄰底色至少 3:1（WCAG 非文字對比）。"""
+
+    SURFACES = ("--surface", "--paper", "--surface-soft", "--surface-tint")
+
+    def test_gold_themes_focus_ring_is_visible_on_light_and_navy_surfaces(self):
+        for theme in ("deep-blue", "graphite-gold", "bright-indigo", "high-contrast"):
+            tokens = theme_tokens(theme)
+            ring = resolve("var(--focus-ring)", tokens)
+            for surface in (*self.SURFACES, "--navy"):
+                with self.subTest(theme=theme, surface=surface):
+                    self.assertGreaterEqual(contrast(ring, resolve(f"var({surface})", tokens)), 3)
+
+    def test_other_themes_focus_ring_stays_visible_on_their_surfaces(self):
+        for theme in ("professional", "night-blue", "system"):
+            tokens = theme_tokens(theme)
+            ring = resolve("var(--focus-ring)", tokens)
+            for surface in self.SURFACES:
+                with self.subTest(theme=theme, surface=surface):
+                    self.assertGreaterEqual(contrast(ring, resolve(f"var({surface})", tokens)), 3)

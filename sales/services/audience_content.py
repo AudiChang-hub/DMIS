@@ -6,6 +6,7 @@ from config.release_notes import RELEASES, LEGACY_UPDATES
 RELEASE_RULES = {
     ("2.54.0", "新增"): [("report_center", "internal")],
     ("2.54.0", "改善"): [("report_center", "internal"), ("internal",)],
+    ("2.54.1", "改善"): [("internal",)],
     ("2.53.5", "改善"): [("internal",)],
     ("2.53.4", "改善"): [("internal",), ("internal",)],
     ("2.53.3", "改善"): [("internal",)],

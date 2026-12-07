@@ -12,8 +12,8 @@ const REPORT_SERIES_COLORS = Array.from({length:8}, (_, index) => `var(--chart-s
 const REPORT_OTHER_COLOR = 'var(--chart-other)';
 const REPORT_FIXED_SLOTS = {'車行':0,'馭盛':1,'網路平台':2,'店內員工':3,'展場':4,'代交車':6,
   '白牌電車':0,'速克達':1,'綠牌電車':2,'擋車':3,'微型電車':4};
-/* 不在 8 色調色盤內的固定色（T-320，與 engine.py FIXED_COLOR_VARS 一致）：中獎車。 */
-const REPORT_FIXED_COLORS = {'中獎車':'var(--chart-prize)'};
+/* 不在 8 色調色盤內的固定色（T-320，與 engine.py FIXED_COLOR_VARS 一致）：中獎車；中古車（T-443）。 */
+const REPORT_FIXED_COLORS = {'中獎車':'var(--chart-prize)','中古車':'var(--chart-used)'};
 const REPORT_NEUTRAL_LABELS = new Set(['公司或其他','其他','其他系列（合併）','生日未填','生日異常','未填寫或格式錯誤']);
 function reportSlotColor(index) { return REPORT_SERIES_COLORS[((index % 8) + 8) % 8]; }
 function reportOverviewColor(label, fallback) {

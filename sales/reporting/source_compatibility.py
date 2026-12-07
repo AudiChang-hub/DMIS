@@ -55,7 +55,7 @@ def motor_type_expression():
 
 
 # 代交車、中獎車（T-320）排最後：新增的類別不改既有五類在篩選與圖例的順序；歸類時則最優先（sales_source_expression）。
-SOURCE_CLASSIFICATIONS = ("馭盛", "網路平台", "店內員工", "展場", "車行", "代交車", "中獎車")
+SOURCE_CLASSIFICATIONS = ("馭盛", "網路平台", "店內員工", "展場", "車行", "代交車", "中獎車", "中古車")
 SOURCE_ENERGIES = ("電車", "油車")
 ELECTRIC_MODELS = ("BOBE", "VIVAMIX", "VIVABASIC", "TSV57", "SHINE", "S2ABS", "Pulse",
                    "JEGO", "EZ1", "EZZY", "VIVAXLSF", "Ur2", "M01", "M02")
@@ -111,6 +111,8 @@ def sales_source_expression():
     return Case(
         When(transaction_type="proxy_delivery", then=Value("代交車")),
         When(transaction_type="prize", then=Value("中獎車")),
+        # 中古車（T-443）：依交易類型另成一類（含匯入的舊中古車單）；不計營運總表台數。
+        When(transaction_type="used", then=Value("中古車")),
         When(source_type="platform", then=Value("網路平台")),
         When(source_type="dealer", then=Value("車行")),
         When(report_source_name__in=STORE_STAFF_NAMES, then=Value("店內員工")),

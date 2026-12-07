@@ -15,12 +15,13 @@ ROUTES = {
         "patterns": ("color", "year"),
     },
     "importer": {
-        "section": "Excel 匯入與識別",
-        "source": "sales/services/legacy_import.py",
-        "symbols": ("_sales_transaction_key",),
-        "related": ("sales/services/legacy_finance.py",),
-        "tests": "sales/tests/test_legacy_import.py",
-        "patterns": ("duplicate", "deleted_import", "resale"),
+        "section": "匯入單（舊 Excel 匯入的訂單）",
+        "source": "sales/services/legacy_finance.py",
+        "symbols": ("reconcile_source",),
+        "related": ("sales/services/imported_balance.py", "sales/services/historical_delivery.py",
+                    "sales/services/legacy_vehicle_number.py"),
+        "tests": "sales/tests/test_legacy_finance.py",
+        "patterns": ("repair", "zero", "formula"),
     },
 }
 

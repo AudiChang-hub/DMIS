@@ -1,19 +1,15 @@
 """Excel 匯入、尚未完成的訂單尾款（方案 C）：總應付＝收款價＋強制險收入；車行收款打 V＝已收清。"""
 from decimal import Decimal
-from io import BytesIO
 from tempfile import TemporaryDirectory
 
 from django.contrib.auth import get_user_model
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
-from openpyxl import load_workbook
 
-from sales.models import LegacyImportBatch, PaymentRecord, SalesOrder, Store, payment_ledger_maintenance
+from sales.models import PaymentRecord, SalesOrder, Store, payment_ledger_maintenance
 from sales.services.imported_balance import imported_due
-from sales.services.legacy_import import build_import_preview, confirm_import, file_sha256
 from sales.services.payment_summary import payment_summary
-from sales.tests.test_legacy_import import workbook_bytes
+from sales.tests.imported_fixtures import create_imported_order
 
 
 class ImportedBalanceTests(TestCase):
@@ -27,17 +23,8 @@ class ImportedBalanceTests(TestCase):
         self.addCleanup(tempdir.cleanup)
 
     def imported_order(self, *, plate=None, **raw):
-        workbook = load_workbook(BytesIO(workbook_bytes()))
-        workbook["銷貨"]["AS4"] = plate  # 沒有車牌＝待交車
-        stream = BytesIO()
-        workbook.save(stream)
-        upload = SimpleUploadedFile("sales.xlsx", stream.getvalue())
-        batch = LegacyImportBatch.objects.create(
-            import_type="operations", source_file=upload, original_filename=upload.name,
-            file_sha256=file_sha256(upload), file_size=len(stream.getvalue()), uploaded_by="tester",
-        )
-        build_import_preview(batch, sheets=["銷貨"])
-        confirm_import(batch, "tester")
+        # 沒有車牌＝待交車
+        create_imported_order(mapped={"plate_number": plate or ""}, raw={"車牌號碼": plate})
         order = SalesOrder.objects.get()
         snapshot = order.legacy_snapshot
         snapshot.raw_financials = {**snapshot.raw_financials, "強制險收入": 1500, **raw}

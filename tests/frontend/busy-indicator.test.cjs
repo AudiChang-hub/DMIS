@@ -66,7 +66,6 @@ test('定時輪詢、上線狀態與自動儲存不顯示操作中提示', () =>
     assert.match(order.slice(at, at + 120), /busy: false/, endpoint);
   }
   assert.match(fs.readFileSync('static/js/app-update.js', 'utf8'), /busy: false/);
-  assert.match(fs.readFileSync('static/js/legacy-import-master-workspace.js', 'utf8'), /busy: false/);
 });
 test('上傳顯示百分比與 MB；有進度就不出現請勿關閉，傳完改成處理中', () => {
   assert.equal(messageFor('upload', false, {loaded: 0, total: 0}), '正在上傳檔案…');

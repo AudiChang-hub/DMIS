@@ -9,7 +9,6 @@ from django.contrib.auth import get_user_model, password_validation
 from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.validators import UnicodeUsernameValidator
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
-from django.core.validators import validate_email
 from django.db import transaction
 from django.db.models import Q
 from django.forms import BaseFormSet, formset_factory, inlineformset_factory
@@ -46,8 +45,6 @@ from .models import (
     InstallmentCompany,
     InstallmentPlanOption,
     InstallmentPlanVersion,
-    LegacyImportBatch,
-    LegacyImportRow,
     OtherFeeLine,
     OrderOperationsProfile,
     PaymentRecord,
@@ -56,7 +53,6 @@ from .models import (
     RegistrationDocument,
     SalesOrder,
     SalesSource,
-    SalesSourceCategory,
     SalesSourceBrandPolicy,
     SalesSourceCooperationProfile,
     SalesSourcePlatformContact,
@@ -92,7 +88,7 @@ from .services.registration_fee import (
     registration_period_for,
 )
 from .services.installment_plan import resolve_installment_plan_option
-from .services.audit_note import NOTE_HELP, NOTE_LABEL, note_or_summary
+from .services.audit_note import NOTE_HELP, NOTE_LABEL
 from .services.inventory_location import (
     current_location_value,
     home_location_map,
@@ -109,7 +105,6 @@ from .services.positioned_template_pdf import PRINT_FIELD_CHOICES
 from .services.vehicle_brands import brand_tree_sort_key
 from .services.upload_validation import (
     validate_document_upload,
-    validate_excel_upload,
     validate_image_upload,
     validate_subsidy_upload,
     validate_template_background,
@@ -1788,225 +1783,6 @@ DealerVolumeBonusTierFormSet = inlineformset_factory(
 )
 
 
-class LegacyImportUploadForm(forms.ModelForm):
-    sheets = forms.MultipleChoiceField(
-        label="要匯入的頁籤（營運 Excel）",
-        choices=(("銷貨", "銷貨"), ("進貨", "進貨")),
-        initial=["銷貨", "進貨"],
-        required=False,
-        widget=forms.CheckboxSelectMultiple,
-        help_text="不勾的頁籤完全不讀取。進貨會建立車輛庫存，銷貨訂單才能連到實體車輛；只勾銷貨時，訂單不連車輛。通路名冊匯入不適用。",
-    )
-
-    class Meta:
-        model = LegacyImportBatch
-        fields = ["import_type", "source_file"]
-        widgets = {
-            "source_file": forms.ClearableFileInput(
-                attrs={"accept": ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
-            )
-        }
-
-    def clean_source_file(self):
-        return validate_excel_upload(self.cleaned_data.get("source_file"))
-
-    def clean(self):
-        cleaned = super().clean()
-        if cleaned.get("import_type") == LegacyImportBatch.ImportType.OPERATIONS and not cleaned.get("sheets"):
-            self.add_error("sheets", "請至少選一個要匯入的頁籤。")
-        return cleaned
-
-
-class LegacyImportRowCorrectionForm(forms.Form):
-    DECISION_CHOICES = (
-        ("correct", "修正後匯入"),
-        ("exclude", "不匯入此列"),
-    )
-
-    INVENTORY_FIELDS = (
-        ("received_on", "進貨日期", "date", False),
-        ("model_number", "車種型號", "text", True),
-        ("identifier_raw", "引擎／車身號碼", "text", True),
-        ("color", "顏色", "text", False),
-        ("quantity", "數量（1 為可售、0 為歷史已售）", "integer", True),
-        ("manufactured_year_month", "出廠年月", "year_month", False),
-    )
-    SALES_FIELDS = (
-        ("transaction_type", "交易類型", "transaction_type", True),
-        ("model_number", "車種型號", "text", True),
-        ("identifier_raw", "引擎／車身號碼", "text", False),
-        ("owner_name", "車主姓名", "text", True),
-        ("color", "顏色", "text", False),
-        ("registration_date", "實際領牌日期", "date", False),
-        ("order_date", "訂單日期", "date", False),
-        ("plate_number", "車牌號碼", "text", False),
-        ("historical_received_price", "歷史收款價", "decimal", False),
-        ("cash_received", "現金收款", "decimal", False),
-        ("card_received", "刷卡收款", "decimal", False),
-        ("payment_confirmed", "已確認收款", "boolean", False),
-        ("dealer_name", "來源名稱", "text", False),
-        ("installment_company", "分期公司", "text", False),
-        ("installment_periods", "分期期數", "integer", False),
-        ("owner_birth_date", "西元生日", "date", False),
-        ("owner_id_number", "身分證字號", "text", False),
-        ("owner_address", "戶籍地址", "textarea", False),
-        ("owner_phone", "手機", "text", False),
-        ("owner_email", "Email", "email", False),
-        ("invoice_date", "發票日期", "date", False),
-        ("balance_invoice_number", "尾款發票號碼", "text", False),
-        ("bank_name", "銀行名稱／分行", "text", False),
-        ("remittance_account", "匯款帳戶", "text", False),
-        ("trade_in_plate", "舊車牌照號碼", "text", False),
-        ("old_owner_same_as_owner", "新舊車主為同一人", "boolean", False),
-        ("old_owner_name", "舊車車主", "text", False),
-        ("old_owner_id_number", "舊車主身分證", "text", False),
-        ("old_vehicle_engine_number", "舊車引擎號碼", "text", False),
-        ("old_vehicle_brand", "舊車廠牌", "text", False),
-        ("old_vehicle_displacement_cc", "舊車排氣量", "integer", False),
-        ("old_vehicle_manufactured_year_month", "舊車出廠年月", "year_month", False),
-        ("scrapped_on", "舊車報廢日期", "date", False),
-        ("recycled_on", "舊車回收日期", "date", False),
-        ("vehicle_control_account", "車控帳號", "text", False),
-        ("battery_plan", "電池合約方案", "text", False),
-        ("battery_activated_on", "電池合約啟用日期", "date", False),
-        ("battery_account", "電池合約帳號", "text", False),
-        ("standard_gift", "標配贈品", "textarea", False),
-        ("company_voucher", "公司禮券、匯款", "text", False),
-        ("company_gift", "公司贈品（併入「其他」）", "textarea", False),
-        ("other_fulfillment", "其他", "textarea", False),
-        ("platform_gift", "平台贈品", "text", False),
-        ("customer_service_phone", "客服電話", "text", False),
-        ("installment_info", "分期資訊", "textarea", False),
-        ("sales_category", "銷售方案分類", "text", False),
-    )
-    CHANNEL_FIELDS = (
-        ("name", "車行／平台名稱", "text", True),
-        ("contact_name", "其他聯絡姓名（併入備註）", "text", False),
-        ("phone", "電話", "text", False),
-        ("phone_2", "電話二", "text", False),
-        ("extension", "分機", "text", False),
-        ("mobile", "手機", "text", False),
-        ("email", "Email", "text", False),
-        ("fax", "傳真", "text", False),
-        ("address", "地址", "textarea", False),
-        ("sym_vehicle_capacity", "三陽排車容量", "integer", False),
-        ("suzuki_vehicle_capacity", "台鈴油電共用排車容量", "integer", False),
-        ("note", "備註", "textarea", False),
-    )
-
-    decision = forms.ChoiceField(
-        label="這一列要怎麼處理？",
-        choices=DECISION_CHOICES,
-        widget=forms.RadioSelect,
-    )
-    reason = forms.CharField(
-        label=NOTE_LABEL, required=False,
-        widget=forms.Textarea(attrs={"class": "form-control", "rows": 2, "placeholder": "例如：Excel 重複列，保留較完整的一筆"}),
-        help_text="可留白，系統會記下處理方式、處理人員與時間。",
-    )
-
-    def __init__(self, *args, row: LegacyImportRow, **kwargs):
-        self.row = row
-        super().__init__(*args, **kwargs)
-        if row.sheet_name == "進貨":
-            schema = self.INVENTORY_FIELDS
-        elif row.sheet_name == "銷貨":
-            schema = self.SALES_FIELDS
-        else:
-            schema = self.CHANNEL_FIELDS
-        self.editable_keys = [key for key, *_ in schema]
-        self.year_month_keys = []
-        self.required_when_correcting = [key for key, _, _, required in schema if required]
-        for key, label, kind, required in schema:
-            display_label = f"{label}（修正時必填）" if required else label
-            initial = row.mapped_data.get(key)
-            if kind == "date":
-                field = forms.DateField(
-                    label=display_label,
-                    required=False,
-                    input_formats=["%Y-%m-%d"],
-                    widget=forms.DateInput(attrs={"type": "date"}),
-                )
-            elif kind == "integer":
-                field = forms.IntegerField(label=display_label, required=False, min_value=0)
-            elif kind == "decimal":
-                field = forms.DecimalField(label=display_label, required=False, max_digits=14, decimal_places=0)
-            elif kind == "boolean":
-                field = forms.BooleanField(label=display_label, required=False)
-            elif kind == "transaction_type":
-                field = forms.ChoiceField(
-                    label=display_label,
-                    required=False,
-                    choices=SalesOrder.TransactionType.choices,
-                )
-            elif kind == "year_month":
-                # 也接受 6 碼 YYYYMM（T-93，跟訂單頁舊車出廠年月一樣），存檔前補回 YYYY/MM。
-                field = forms.RegexField(
-                    label=display_label,
-                    required=False,
-                    regex=r"^\d{4}/?(0[1-9]|1[0-2])$",
-                    error_messages={"invalid": "請使用 YYYY/MM 或 6 碼 YYYYMM，例如 2026/08、202608。"},
-                )
-                self.year_month_keys.append(key)
-            elif kind == "textarea":
-                field = forms.CharField(label=display_label, required=False, widget=forms.Textarea(attrs={"class": "form-control", "rows": 2}))
-            elif kind == "email":
-                field = forms.CharField(
-                    label=display_label,
-                    required=False,
-                )
-            else:
-                field = forms.CharField(label=display_label, required=False)
-            if required:
-                field.widget.attrs["data-required-when-correcting"] = "true"
-            field.initial = initial
-            self.fields[key] = field
-        self.fields["decision"].initial = "exclude" if row.excluded else "correct"
-        latest_correction = row.corrections.order_by("-created_at", "-pk").first()
-        if latest_correction:
-            self.fields["reason"].initial = latest_correction.reason
-        self.order_fields(["decision", *self.editable_keys, "reason"])
-        for field in self.fields.values():
-            if not isinstance(field.widget, (forms.CheckboxInput, forms.RadioSelect)):
-                field.widget.attrs["class"] = "form-control"
-        from sales.services.import_row_review import build_import_row_review
-
-        self.review = build_import_row_review(row, {key: label for key, label, *_ in schema})
-        for key, note in self.review["notes"].items():
-            if key in self.fields:
-                self.fields[key].review_note = note
-                self.fields[key].widget.attrs["data-import-review-field"] = "true"
-                self.fields[key].widget.attrs["aria-describedby"] = f"{self[key].id_for_label}_review"
-        review_keys = [key for key in self.review["notes"] if key in self.fields]
-        if review_keys:
-            primary = next((key for key in review_keys if key != "identifier_raw"), review_keys[0])
-            self.fields[primary].widget.attrs["data-import-review-primary"] = "true"
-
-    def clean(self):
-        cleaned = super().clean()
-        if cleaned.get("decision") == "correct":
-            for key in self.required_when_correcting:
-                if cleaned.get(key) in (None, ""):
-                    self.add_error(key, "選擇修正後匯入時，此欄位必須填寫。")
-            owner_email = cleaned.get("owner_email")
-            if owner_email:
-                try:
-                    validate_email(owner_email)
-                except ValidationError:
-                    self.add_error("owner_email", "請輸入有效的 Email，或將錯放的電話／地址清空。")
-        action = dict(self.DECISION_CHOICES).get(cleaned.get("decision"), "人工處理")
-        cleaned["reason"] = note_or_summary(cleaned.get("reason"), f"{action}（{self.row.sheet_name}第 {self.row.source_row} 列）")
-        return cleaned
-
-    def cleaned_mapping(self):
-        mapping = {key: self.cleaned_data.get(key) for key in self.editable_keys}
-        for key in self.year_month_keys:
-            value = mapping.get(key) or ""
-            if len(value) == 6:
-                mapping[key] = f"{value[:4]}/{value[4:]}"
-        return mapping
-
-
 class OrderEditForm(SalesOrderForm):
     class Meta(SalesOrderForm.Meta):
         fields = [*SalesOrderForm.Meta.fields, "trade_in_intent"]
@@ -3031,157 +2807,6 @@ class VehicleModelYearCorrectionForm(forms.Form):
         if model_year == self.vehicle_model.model_year:
             raise ValidationError("目前已是這個年份，不需要修正。")
         return model_year
-
-
-class LegacyVehicleModelLinkForm(forms.Form):
-    vehicle_model = forms.ModelChoiceField(
-        label="對應至既有車型",
-        queryset=VehicleModel.objects.none(),
-        empty_label="請選擇車型",
-    )
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["vehicle_model"].queryset = VehicleModel.objects.order_by(
-            "brand", "name", "model_year", "model_number"
-        )
-        self.fields["vehicle_model"].widget.attrs.update(
-            {
-                "class": "form-control",
-                "data-searchable-select": "1",
-                "data-search-placeholder": "輸入品牌、車型、型號或年份",
-            }
-        )
-
-
-class LegacySalesSourceLinkForm(forms.Form):
-    sales_source = forms.ModelChoiceField(
-        label="對應至既有通路",
-        queryset=SalesSource.objects.none(),
-        empty_label="請選擇車行或平台",
-    )
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["sales_source"].queryset = SalesSource.objects.order_by(
-            "source_type", "name"
-        )
-        self.fields["sales_source"].widget.attrs.update(
-            {
-                "class": "form-control",
-                "data-searchable-select": "1",
-                "data-search-placeholder": "輸入車行或平台名稱",
-            }
-        )
-
-
-class LegacyVehicleModelQuickCreateForm(forms.ModelForm):
-    brand = forms.ChoiceField(label="品牌")
-    colors = forms.CharField(
-        label="已知顏色",
-        required=False,
-        help_text="可用逗號、頓號或換行分隔；系統會自動去除重複顏色。",
-        widget=forms.Textarea(attrs={"rows": 2, "placeholder": "例如：白、灰、黑"}),
-    )
-
-    class Meta:
-        model = VehicleModel
-        fields = [
-            "brand",
-            "energy_type",
-            "name",
-            "model_number",
-            "model_year",
-            "model_code",
-            "displacement_cc",
-            "motor_power_kw",
-            "horsepower_hp",
-            "electric_registration_class",
-        ]
-        labels = {
-            "brand": "品牌",
-            "energy_type": "能源別",
-            "name": "機種",
-            "model_number": "型號",
-            "model_year": "年份",
-            "model_code": "型式",
-        }
-        widgets = {
-            "model_year": forms.NumberInput(
-                attrs={"min": "1900", "max": "2200", "inputmode": "numeric"}
-            ),
-            "displacement_cc": forms.NumberInput(attrs={"inputmode": "numeric"}),
-            "motor_power_kw": forms.NumberInput(
-                attrs={"min": "0", "step": "0.01", "inputmode": "decimal"}
-            ),
-            "horsepower_hp": forms.NumberInput(
-                attrs={"min": "0", "step": "0.01", "inputmode": "decimal"}
-            ),
-        }
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        _apply_brand_choice(self)
-        for field_name in ("brand", "energy_type", "name", "model_number", "model_year", "model_code"):
-            self.fields[field_name].required = True
-        for field in self.fields.values():
-            field.widget.attrs.setdefault("class", "form-control")
-        apply_mobile_keyboard_attrs(self)
-
-    def cleaned_colors(self):
-        raw = self.cleaned_data.get("colors", "")
-        values = re.split(r"[、,，\n\r]+", raw)
-        unique = []
-        seen = set()
-        for value in values:
-            name = value.strip()
-            key = name.casefold()
-            if name and key not in seen:
-                seen.add(key)
-                unique.append(name)
-        return unique
-
-    def save(self, commit=True):
-        vehicle_model = super().save(commit=commit)
-        if commit:
-            for color_name in self.cleaned_colors():
-                VehicleColor.objects.get_or_create(
-                    vehicle_model=vehicle_model,
-                    name=color_name,
-                    defaults={"active": True},
-                )
-        return vehicle_model
-
-
-class LegacySalesSourceQuickCreateForm(forms.ModelForm):
-    source_type = forms.ChoiceField(
-        label="來源類型",
-        choices=SalesSource.SourceType.choices,
-        help_text="車行與網路平台會進入各自對帳流程；本店來源不套車行傭金。通路類別由系統自動帶入。",
-    )
-
-    class Meta:
-        model = SalesSource
-        fields = ["name", "address"]
-        labels = {
-            "name": "來源名稱",
-            "address": "地址（選填）",
-        }
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        for field in self.fields.values():
-            field.widget.attrs.setdefault("class", "form-control")
-        apply_mobile_keyboard_attrs(self)
-
-    @transaction.atomic
-    def save(self, commit=True):
-        source = super().save(commit=False)
-        source.source_type = self.cleaned_data["source_type"]
-        source.category = SalesSourceCategory.default_for(source.source_type)
-        if commit:
-            source.save()
-        return source
 
 
 class VehiclePriceVersionForm(forms.ModelForm):

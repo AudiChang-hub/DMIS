@@ -93,11 +93,6 @@ BATCHES = {
          "prefixes": ("reconciliation-guide", "reconciliation-shell", "reconciliation-pick", "reconciliation-channel",
                       "reconciliation-expected", "reconciliation-order"),
          "pages": ("sales/reconciliation_list.html",)},
-        {"css": "legacy-import.css", "title": "Excel 匯入（T-242 自 app.css 搬出）",
-         "prefixes": ("import-steps", "import-upload", "import-batch", "import-list", "import-sheet", "import-page"),
-         "pages": ("sales/legacy_import_list.html", "sales/legacy_import_detail.html"),
-         # .import-list-heading 原本被後面同特異度的 .import-preview-heading（min-height 96px）蓋過，搬出去會反過來贏。
-         "keep": (".import-upload-form > .button", ".import-list-heading")},
         {"css": "home-favorites.css", "title": "首頁常用功能設定（T-242 自 app.css 搬出）",
          "prefixes": ("favorites-", "favorite-"), "pages": ("sales/home_favorites.html",)},
         {"css": "user-management.css", "title": "帳號管理（T-242 自 app.css 搬出）",

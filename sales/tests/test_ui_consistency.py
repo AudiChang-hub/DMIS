@@ -304,7 +304,7 @@ class UiConsistencyTests(SimpleTestCase):
         """獨立確認頁共用 confirm-panel 結構，提示用 callout，勾選確認用 check-row。"""
         confirm_pages = [
             "order_deletion_confirm", "dealer_volume_bonus_confirm_delete", "sales_source_confirm_delete",
-            "announcement_action", "historical_date_change", "historical_buyer_replacement",
+            "announcement_action",
             "print_company_missing", "inventory_restore", "order_return",
         ]
         offenders = []
@@ -743,7 +743,6 @@ class PageStylesheetSplitTests(SimpleTestCase):
         "order-list.css": ("sales/order_list.html",),
         "inventory-list.css": ("sales/inventory_list.html",),
         "reconciliation-page.css": ("sales/reconciliation_list.html",),
-        "legacy-import.css": ("sales/legacy_import_list.html", "sales/legacy_import_detail.html"),
         "home-favorites.css": ("sales/home_favorites.html",),
         "user-management.css": ("sales/user_management.html",),
         "sales-source-pages.css": ("sales/sales_source_list.html", "sales/sales_source_form.html"),

@@ -7,7 +7,6 @@ from django.urls import reverse
 
 from sales.forms import QuickInventoryEntryForm, VehicleInventoryForm
 from sales.models import Store, VehicleColor, VehicleInventory, VehicleModel
-from sales.services.legacy_import import _color_for_model
 
 
 class InventoryColorCodeTests(TestCase):
@@ -88,10 +87,3 @@ class InventoryColorCodeTests(TestCase):
         vehicle = self.vehicle(self.coded, "E1")
         response = self.client.get(reverse("inventory_edit", args=[vehicle.pk]))
         self.assertContains(response, f'<option value="{self.coded.pk}" selected>帕瑪森白 W17</option>', html=True)
-
-    def test_excel_intake_reuses_existing_color_code_and_new_color_has_none(self):
-        self.assertEqual(_color_for_model(self.model, "帕瑪森白"), self.coded)
-        new_color = _color_for_model(self.model, "極光綠")
-        self.assertEqual(new_color.code, "")
-        self.assertEqual(new_color.label, "極光綠")
-        self.assertFalse(new_color.active)

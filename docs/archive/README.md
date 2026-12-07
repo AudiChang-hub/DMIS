@@ -15,4 +15,8 @@
 
 - [2026-10-17 HANDOFF](2026-12-06/HANDOFF-2026-10-17.md)：清成空白範本前的原文。SSH 範本與各版退版注意已移到 [OPERATIONS](../reference/OPERATIONS.md)，發布前核對移到 [RELEASE_POLICY](../RELEASE_POLICY.md)，教學錄影提醒移到 `tools/tutorials/scenarios/open_order.py`。
 
+## 2026-12-06 舊 Excel 匯入程式移除（T-405 9-3）
+
+- [匯入流程規則](2026-12-06/BUSINESS_RULES-excel-import.md)：原 BUSINESS_RULES「Excel 匯入與識別」中描述上傳、預覽、主檔對應、重複判斷、重新匯入比對的條文；匯入單仍有效的規則留在 BUSINESS_RULES「匯入單（舊 Excel 匯入的訂單）」。
+
 封存不是刪除；不得掃描 backups／logs／實際客戶輸出来補全文件。

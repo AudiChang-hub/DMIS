@@ -1,60 +1,14 @@
 """舊車主資料（1.59.0）：Excel「舊車車主」的有／無是汰舊標記；舊車主電話與戶籍匯入、顯示；資料遷移可反向。"""
-from io import BytesIO
 from tempfile import TemporaryDirectory
 
 from django.contrib.auth import get_user_model
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase, TransactionTestCase, override_settings, tag
 from django.urls import reverse
-from openpyxl import load_workbook
 
-from sales.models import LegacyImportBatch, OrderOperationsProfile, SalesOrder, Store
-from sales.services.legacy_import import build_import_preview, confirm_import, file_sha256
-from sales.tests.test_legacy_import import workbook_bytes
-
-
-class OldOwnerImportTests(TestCase):
-    def setUp(self):
-        Store.objects.create(name="總店", code="MAIN")
-        self.tempdir = TemporaryDirectory()
-        override = override_settings(MEDIA_ROOT=self.tempdir.name)
-        override.enable()
-        self.addCleanup(override.disable)
-        self.addCleanup(self.tempdir.cleanup)
-
-    def import_row(self, **cells):
-        workbook = load_workbook(BytesIO(workbook_bytes()))
-        for cell, value in cells.items():
-            workbook["銷貨"][cell] = value
-        stream = BytesIO()
-        workbook.save(stream)
-        upload = SimpleUploadedFile("sales.xlsx", stream.getvalue())
-        batch = LegacyImportBatch.objects.create(
-            import_type="operations", source_file=upload, original_filename="sales.xlsx",
-            file_sha256=file_sha256(upload), file_size=len(stream.getvalue()), uploaded_by="tester",
-        )
-        build_import_preview(batch, sheets=["銷貨"])
-        confirm_import(batch, "tester")
-        return SalesOrder.objects.get()
-
-    def test_you_marker_means_trade_in_without_storing_a_name(self):
-        order = self.import_row(BL4="有", BN4=None)
-        self.assertTrue(order.is_trade_in_subsidy)
-        self.assertEqual(order.old_owner_name, "")
-
-    def test_wu_marker_means_no_trade_in(self):
-        order = self.import_row(BL4="無", BM4="無", BN4=None)
-        self.assertFalse(order.is_trade_in_subsidy)
-        self.assertEqual((order.old_owner_name, order.old_owner_id_number), ("", ""))
-
-    def test_old_owner_phone_and_household_are_imported(self):
-        order = self.import_row(BL4="舊車主甲", BN4="OLD-123", BV4=912000111, BU4="臺北市中正區")
-        self.assertTrue(order.is_trade_in_subsidy)
-        self.assertEqual(order.old_owner_name, "舊車主甲")
-        self.assertEqual(order.old_owner_phone, "912000111")
-        self.assertEqual(order.old_owner_household_address, "臺北市中正區")
+from sales.models import OrderOperationsProfile, SalesOrder, Store
+from sales.tests.imported_fixtures import create_imported_order
 
 
 class OldOwnerDisplayTests(TestCase):
@@ -69,19 +23,13 @@ class OldOwnerDisplayTests(TestCase):
         override.enable()
         self.addCleanup(override.disable)
         self.addCleanup(tempdir.cleanup)
-        workbook = load_workbook(BytesIO(workbook_bytes()))
-        workbook["銷貨"]["BL4"], workbook["銷貨"]["BN4"] = "舊車主乙", "OLD-456"
-        workbook["銷貨"]["BV4"], workbook["銷貨"]["BU4"] = "0922333444", "新北市板橋區"
-        workbook["銷貨"]["BO4"], workbook["銷貨"]["BP4"] = "ENG-789", "三陽"
-        stream = BytesIO()
-        workbook.save(stream)
-        upload = SimpleUploadedFile("sales.xlsx", stream.getvalue())
-        batch = LegacyImportBatch.objects.create(
-            import_type="operations", source_file=upload, original_filename="sales.xlsx",
-            file_sha256=file_sha256(upload), file_size=len(stream.getvalue()), uploaded_by="tester",
+        # Excel 舊車主（BL）、舊車牌照（BN）、舊車主電話（BV）、舊車戶籍（BU）、舊車引擎號碼（BO）、舊車廠牌（BP）。
+        create_imported_order(
+            mapped={"old_owner_name": "舊車主乙", "trade_in_plate": "OLD-456", "old_owner_phone": "0922333444",
+                    "old_owner_household": "新北市板橋區", "old_vehicle_engine_number": "ENG-789", "old_vehicle_brand": "三陽"},
+            raw={"舊車車主": "舊車主乙", "舊車牌照號碼": "OLD-456", "舊車車主電話": "0922333444", "舊車戶籍": "新北市板橋區",
+                 "舊車引擎號碼": "ENG-789", "舊車廠牌": "三陽"},
         )
-        build_import_preview(batch, sheets=["銷貨"])
-        confirm_import(batch, "tester")
         self.order = SalesOrder.objects.get()
 
     def test_subsidy_section_shows_contact_and_old_vehicle_data(self):

@@ -18,7 +18,7 @@ class ContextPolicyTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("context_lookup", ROOT / "tools/context_lookup.py")
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        for topic, expected in [("catalog", "listed_models"), ("importer", "_sales_transaction_key")]:
+        for topic, expected in [("catalog", "listed_models"), ("importer", "reconcile_source")]:
             with self.subTest(topic=topic):
                 result = module.lookup(topic)
                 self.assertIn(expected, result)
@@ -42,15 +42,14 @@ class ContextPolicyTests(unittest.TestCase):
 
     def test_routing_and_current_context(self):
         agent = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
-        for expected in ["CURRENT_STATE.md", "legacy_import.py", "catalog_views.py", "HANDOFF.md"]:
+        for expected in ["CURRENT_STATE.md", "legacy_finance.py", "catalog_views.py", "HANDOFF.md"]:
             self.assertIn(expected, agent)
         rules = (ROOT / "docs/context/BUSINESS_RULES.md").read_text(encoding="utf-8")
         self.assertIn("不是已實作的唯一約束", rules)
         for path in ["sales/catalog_views.py", "sales/services/catalog_selection.py",
-                     "sales/services/legacy_import.py", "sales/services/legacy_finance.py",
+                     "sales/services/legacy_finance.py",
                      "sales/tests/test_catalog_color_list.py", "sales/tests/test_catalog_management.py",
-                     "sales/tests/test_catalog_selection.py", "sales/tests/test_legacy_import.py",
-                     "sales/tests/test_legacy_finance.py"]:
+                     "sales/tests/test_catalog_selection.py", "sales/tests/test_legacy_finance.py"]:
             self.assertTrue((ROOT / path).is_file(), path)
 
     def test_live_document_links(self):

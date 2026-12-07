@@ -83,28 +83,32 @@ function reportEmptyState(chart) {
   }
   return box;
 }
-/* T-311 月份切換圖的圖例與註記：圖例每個細分加上合計（T-418 起只寫張數，占比看浮動提示與圓餅）；圖下一行說明進行中的月份與未填日期。只做顯示用加總。 */
-function reportMonthSwitchNotes(chart, plotNode, groups, monthRows, currentPeriod) {
+/* T-311 月份切換圖的圖例與註記：圖例每個細分加上合計（T-418 起只寫張數，占比看浮動提示與圓餅）；圖下一行說明進行中的月份與未填日期。只做顯示用加總。
+   T-442 range（期間切換重畫時才給）：{groups: 期間內的月份列} 圖例只加這幾個月，註記改寫成目前顯示的期間（標題的「共 N 台」也跟著期間，
+   所以不再寫「未領牌／未填日期仍算在合計」）；{groups: null}（全部）回到整個篩選範圍的合計與原本的註記。 */
+function reportMonthSwitchNotes(chart, plotNode, groups, monthRows, currentPeriod, range) {
   const doc = chart.ownerDocument;
   const unit = chart.dataset.metricLabel === '訂單台數' ? ' 台' : '';
   const sums = new Map();
-  chart.querySelectorAll('[data-stack-segment]').forEach(segment => {
+  (range?.groups ? range.groups.flatMap(group => [...group.querySelectorAll('[data-stack-segment]')]) : chart.querySelectorAll('[data-stack-segment]')).forEach(segment => {
     const label = segment.dataset.seriesLabel;
     sums.set(label, (sums.get(label) || 0) + (Number(segment.dataset.pointValue) || 0));
   });
   chart.querySelectorAll('.report-series-legend > span').forEach(entry => {
-    if (entry.querySelector('.report-series-legend__count')) return;
-    const label = entry.textContent.trim(), value = sums.get(label);
+    let count = entry.querySelector('.report-series-legend__count');
+    if (count && !range) return;
+    const label = (count ? entry.textContent.slice(0, -count.textContent.length || undefined) : entry.textContent).trim(); // 台數接在名稱後面
+    const value = sums.get(label) ?? (range ? 0 : undefined);
     if (value === undefined) return;
-    const count = doc.createElement('small'); count.className = 'report-series-legend__count';
+    if (!count) { count = doc.createElement('small'); count.className = 'report-series-legend__count'; entry.append(count); }
     count.textContent = `${Number(value).toLocaleString('zh-TW')}${unit}`;
-    entry.append(count);
   });
   const notes = [];
   const labels = groups.map(group => group.querySelector('.report-stack-caption strong').textContent.trim());
   const current = currentPeriod && labels.includes(currentPeriod) ? reportDateParts(currentPeriod) : null;
   if (current?.month) notes.push(`${Number(current.month)}月統計到今天，斜線表示尚未滿月`);
   monthRows.forEach((row, index) => {
+    if (range?.groups) return; // 選了期間：沒有日期的不在期間內，也不在標題台數裡
     if (reportDateParts(labels[index] || '') || !(Number(row.dataset.pointValue) > 0)) return;
     // T-432 C-22：依領牌日的報表，沒有日期的那組由伺服器標成「未領牌」，說清楚是還沒領牌、合計有算進去。
     if (row.dataset.pointLabel === '未領牌') {
@@ -114,6 +118,7 @@ function reportMonthSwitchNotes(chart, plotNode, groups, monthRows, currentPerio
     }
     notes.push(`另有 ${row.dataset.pointDisplay}${unit}${row.dataset.pointLabel}，不畫在月份圖，仍算在合計`);
   });
+  if (range?.groups && typeof reportRangeCaption === 'function') notes.push(reportRangeCaption(range.groups.map(group => group.querySelector('.report-stack-caption strong').textContent.trim())));
   if (!notes.length) return;
   const note = doc.createElement('p'); note.className = 'report-month-note'; note.textContent = `${notes.join('；')}。`;
   plotNode.after(note);
@@ -677,46 +682,99 @@ function initReportVisuals(root) {
         // T-311：#4 #5 #7 的月份切換圖——本月加斜線、日期未填寫改成圖下註記、圖例寫出合計與占比；其他版型照舊。
         const monthSwitch = Boolean(chart.closest('[data-chart-switch]')) && ['month', 'year', 'day'].includes(chart.dataset.dimension);
         const currentPeriod = monthSwitch && chart.dataset.dimension === 'month' ? (overview.dataset.currentMonth || '') : '';
-        const plot = reportStackPlot(chart, groups, monthRows, {interactiveSegments: layout === 'dealer_overview', colorOf: overviewColor, attach, currentPeriod, skipUndated: monthSwitch});
-        const svg = plot.svg, columns = plot.columns;
-        let brushStart = null, brushing = false, suppressClick = false;
-        const points = [...svg.querySelectorAll('.report-month-target')];
-        const clearBrush = () => points.forEach(point => point.classList.remove('report-brush-candidate'));
-        const range = (a,b) => points.filter(point => { const r=point.getBoundingClientRect(); return columns ? r.right >= Math.min(a,b) && r.left <= Math.max(a,b) : r.bottom >= Math.min(a,b) && r.top <= Math.max(a,b); });
-        const along = event => columns ? event.clientX : event.clientY;
-        svg.addEventListener('pointerdown', event => {
-          if (event.button !== 0 || event.pointerType === 'touch' || !event.target.closest('.report-month-target')) return;
-          brushStart = along(event); brushing = false;
-        });
-        svg.addEventListener('pointermove', event => {
-          if (brushStart === null || !event.buttons) return;
-          if (Math.abs(along(event)-brushStart) > 5) {
-            brushing = true; svg.setPointerCapture(event.pointerId); hideTip(); clearBrush();
-            range(brushStart,along(event)).forEach(point => point.classList.add('report-brush-candidate'));
+        // T-442：月份堆疊圖也有期間切換（report-range.js，與 T-441 熱度格同一套）。月份超過最短的期間時出現切換鈕，
+        // 電腦預設近 24 個月、手機近 6 個月；只畫這段期間的月份，標題台數與圖例跟著重算，同一分頁記住選擇，打開與切換後停在最新一期。
+        // 月份切換圖（型號／來源）兩個細分共用一組切換鈕，放在細分切換鈕同一列。沒有載入 report-range.js 或不是按月時照舊畫全部。
+        const draw = (shownGroups, shownRows) => {
+          const plot = reportStackPlot(chart, shownGroups, shownRows, {interactiveSegments: layout === 'dealer_overview', colorOf: overviewColor, attach, currentPeriod, skipUndated: monthSwitch});
+          const svg = plot.svg, columns = plot.columns;
+          let brushStart = null, brushing = false, suppressClick = false;
+          const points = [...svg.querySelectorAll('.report-month-target')];
+          const clearBrush = () => points.forEach(point => point.classList.remove('report-brush-candidate'));
+          const range = (a,b) => points.filter(point => { const r=point.getBoundingClientRect(); return columns ? r.right >= Math.min(a,b) && r.left <= Math.max(a,b) : r.bottom >= Math.min(a,b) && r.top <= Math.max(a,b); });
+          const along = event => columns ? event.clientX : event.clientY;
+          svg.addEventListener('pointerdown', event => {
+            if (event.button !== 0 || event.pointerType === 'touch' || !event.target.closest('.report-month-target')) return;
+            brushStart = along(event); brushing = false;
+          });
+          svg.addEventListener('pointermove', event => {
+            if (brushStart === null || !event.buttons) return;
+            if (Math.abs(along(event)-brushStart) > 5) {
+              brushing = true; svg.setPointerCapture(event.pointerId); hideTip(); clearBrush();
+              range(brushStart,along(event)).forEach(point => point.classList.add('report-brush-candidate'));
+            }
+          });
+          svg.addEventListener('pointerup', event => {
+            if (brushing) {
+              suppressClick = true;
+              chart.dispatchEvent(new CustomEvent('report-view-change',{bubbles:true,detail:{card:Number(chart.dataset.chartIndex),groups:range(brushStart,along(event)).map(point=>point.dataset.selectionGroup),additive:event.ctrlKey || event.metaKey}}));
+              setTimeout(()=>{ suppressClick=false; },0);
+            }
+            brushStart = null; brushing = false; clearBrush();
+            if (svg.hasPointerCapture(event.pointerId)) svg.releasePointerCapture(event.pointerId);
+          });
+          svg.addEventListener('pointercancel',()=>{ brushStart=null; brushing=false; clearBrush(); });
+          svg.addEventListener('click',event=>{ if (suppressClick) { event.preventDefault(); event.stopImmediatePropagation(); } },true);
+          return plot;
+        };
+        const pairs = groups.map((group, index) => ({group, row: monthRows[index]}));
+        const labelOf = pair => pair.group.querySelector('.report-stack-caption strong').textContent.trim();
+        let plot = null;
+        const show = (value, redraw) => {
+          const shown = typeof reportRangePick === 'function' ? reportRangePick(pairs, value, labelOf) : pairs;
+          const next = draw(shown.map(pair => pair.group), shown.map(pair => pair.row));
+          if (plot) plot.node.replaceWith(next.node); else stacks.before(next.node);
+          plot = next;
+          if (monthSwitch) {
+            chart.querySelector('.report-month-note')?.remove();
+            const windowed = shown.length !== pairs.length ? shown.map(pair => pair.group) : null;
+            reportMonthSwitchNotes(chart, plot.node, groups, monthRows, currentPeriod, redraw || windowed ? {groups: windowed} : undefined);
           }
-        });
-        svg.addEventListener('pointerup', event => {
-          if (brushing) {
-            suppressClick = true;
-            chart.dispatchEvent(new CustomEvent('report-view-change',{bubbles:true,detail:{card:Number(chart.dataset.chartIndex),groups:range(brushStart,along(event)).map(point=>point.dataset.selectionGroup),additive:event.ctrlKey || event.metaKey}}));
-            setTimeout(()=>{ suppressClick=false; },0);
+          if (plot.node !== plot.svg) plot.node.scrollLeft = plot.node.scrollWidth; // 直條時間由左到右，先看最新一期
+          // T-442 題 2：標題「共 N 台」跟著期間（加總期間內各月的訂單數）；全部時還原。
+          if (redraw || shown.length !== pairs.length) reportRangeCardCount(chart, shown.length !== pairs.length ? shown.reduce((sum, pair) => sum + (Number(pair.row?.dataset.pointCount) || 0), 0) : null);
+          if (redraw) chart.dispatchEvent(new CustomEvent('report-range-redraw', {bubbles: true}));
+        };
+        const box = chart.closest('[data-chart-switch]');
+        const months = chart.dataset.dimension === 'month' && typeof reportRangePlan === 'function' ? reportRangeMonths(pairs.map(labelOf)).length : 0;
+        if (!months) show('all');
+        else if (box) {
+          // 兩個細分共用：第一張圖建立切換鈕與期間，之後的圖登記重畫。
+          if (!box.reportRange) {
+            const key = reportRangeKey(chart, `month-switch:${[...box.querySelectorAll('[data-switch-tab]')].map(tab => tab.dataset.switchTab).join(',')}`);
+            const shared = box.reportRange = {plan: reportRangePlan(window, months, key, '24'), redraws: []}; // T-442 題 1：電腦預設近 24 個月
+            if (shared.plan.options.length) {
+              const bar = createReportRangeSwitch(document, {options: shared.plan.options, value: shared.plan.initial, key, onChange: value => shared.redraws.forEach(redraw => redraw(value))}).element;
+              const host = box.querySelector('.report-chart-switch__bar');
+              host.classList.add('report-chart-switch__bar--range'); host.append(bar);
+            }
           }
-          brushStart = null; brushing = false; clearBrush();
-          if (svg.hasPointerCapture(event.pointerId)) svg.releasePointerCapture(event.pointerId);
-        });
-        svg.addEventListener('pointercancel',()=>{ brushStart=null; brushing=false; clearBrush(); });
-        svg.addEventListener('click',event=>{ if (suppressClick) { event.preventDefault(); event.stopImmediatePropagation(); } },true);
-        stacks.before(plot.node);
-        if (monthSwitch) reportMonthSwitchNotes(chart, plot.node, groups, monthRows, currentPeriod);
-        if (plot.node !== svg) plot.node.scrollLeft = plot.node.scrollWidth; // 直條時間由左到右，先看最新一期
+          const shared = box.reportRange;
+          if (shared.plan.options.length) shared.redraws.push(value => show(value, true));
+          show(shared.plan.options.length ? shared.plan.initial : 'all');
+        } else {
+          const key = reportRangeKey(chart);
+          const plan = reportRangePlan(window, months, key, '24');
+          if (plan.options.length) {
+            const bar = createReportRangeSwitch(document, {options: plan.options, value: plan.initial, key, onChange: value => show(value, true)}).element;
+            bar.classList.add('report-range--plot'); stacks.before(bar);
+          }
+          show(plan.options.length ? plan.initial : 'all');
+        }
       }
       // 已有可聚焦的圖形及提示；保留原 DOM 作為連結來源，不重複呈現展開操作。
       stacks.hidden = true;
     }
     if (chart.dataset.chart === "line") {
       const validRows = rows.filter(row => row.dataset.pointValue !== "" && Number.isFinite(Number(row.dataset.pointValue)));
-      chart.querySelectorAll("svg circle").forEach((dot, index) => { dot.setAttribute("r", "7"); attach(dot, validRows[index]); });
-      chart.querySelectorAll("svg polyline").forEach(line => { line.style.pointerEvents = "none"; });
+      // T-442：期間切換後只畫這段期間的點，點上的 data-point-index 指回第幾列；切換重畫（reporting.js）時再接一次。
+      const wire = scope => {
+        scope.querySelectorAll("svg circle").forEach((dot, index) => { dot.setAttribute("r", "7"); attach(dot, dot.hasAttribute("data-point-index") ? rows[Number(dot.getAttribute("data-point-index"))] : validRows[index]); });
+        scope.querySelectorAll("svg polyline").forEach(line => { line.style.pointerEvents = "none"; });
+      };
+      if (chart.reportLineShown) reportRangeShare(rows, chart.reportLineShown); // 閱讀版型上面會把範圍改回完整篩選範圍，這裡依期間再套一次
+      wire(chart);
+      chart.reportLineWire = wire;
     }
     // T-311：閱讀版型（非 standard）的圓餅改用 report-pie.js（圖例一列一項、扇區百分比、前 5 名＋其他）；一般報表照舊。
     if (chart.dataset.chart === "donut" && overview && typeof renderReportPie === "function") renderReportPie(chart, rows, attach);
@@ -817,6 +875,7 @@ if (typeof document !== "undefined") initReportVisuals(document);
   }
   const updateStatus = reader.querySelector("[data-report-update-status]");
   const retry = reader.querySelector("[data-report-retry]");
+  reader.addEventListener('report-range-redraw', () => paintSelection()); // T-442：期間切換重畫的圖，補上目前選取的標示
   function queueOverviewUpdate(url, message, wait) {
     ++updateSequence; updateController?.abort(); selectionQueue.cancel();
     desiredUrl = new URL(url, (window.reportPreviewLocation || location.href)); paintSelection();

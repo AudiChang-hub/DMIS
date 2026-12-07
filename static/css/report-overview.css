@@ -168,6 +168,10 @@
   .report-range__group { display:flex; width:100%; }
   .report-range__group button { flex:1 1 0; padding-inline:var(--space-2); }
 }
+/* T-442 月份堆疊圖、折線的期間切換：一般放在圖的正上方；月份切換圖（型號／來源）放在細分切換鈕同一列靠右，窄時換到下一列撐滿。 */
+.report-range--plot { margin:var(--space-2) 0 var(--space-1); }
+.report-chart-switch__bar--range { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--space-2) var(--space-3); }
+@media (max-width: 640px) { .report-chart-switch__bar--range > .report-range { flex:1 1 100%; } }
 .report-heat-scroll { min-width:0; overflow-x:auto; scroll-padding-left:calc(20 * var(--text-sm) + 2 * var(--space-3)); } /* T-418：方向鍵移動時讓出凍結的兩欄 */
 .report-heat { display:grid; width:max-content; min-width:100%; font-size:var(--text-sm); font-variant-numeric:tabular-nums; }
 .report-heat__row { display:grid; grid-template-columns:minmax(6.5em, 10em) minmax(7.5em, 10em) minmax(0, 1fr); align-items:center; column-gap:var(--space-3); padding:2px 0; }

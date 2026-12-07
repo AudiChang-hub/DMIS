@@ -287,7 +287,8 @@ jobs:
     name: 瀏覽器版面與無障礙檢查
     needs: basics
     if: needs.basics.outputs.ui == 'true'
-    runs-on: ubuntu-latest
+    # Playwright 1.58 不支援 ubuntu 26.04（ubuntu-latest）；基準檔在 24.04 產生，固定版本避免字型與版面差異。
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       PLAYWRIGHT_VERSION: "1.58.0"

@@ -122,6 +122,8 @@
   --chart-s8: #a0612f;
   /* 中獎車的固定色（T-320）：8 色裡剩下的紫、棕和車行藍、馭盛橘太接近，另給一色。 */
   --chart-prize: #4f5a12;
+  /* 中古車的固定色（T-443）：酒紅，和其他類別 CIEDE2000 最小色差 26（展場粉）。 */
+  --chart-used: #7a1f2b;
   --chart-other: #8a8f98;
   --chart-other-2: #6c717a;
   --chart-other-3: #4b4f56;
@@ -230,6 +232,7 @@ html[data-theme="night-blue"] {
   --chart-s7: #2793b8;
   --chart-s8: #b0703a;
   --chart-prize: #c8d94a;
+  --chart-used: #ffd6e0;
   --chart-other: #6b7380;
   --chart-other-2: #8d95a2;
   --chart-other-3: #b4bac4;
@@ -351,6 +354,7 @@ html[data-theme="night-blue"] {
     --chart-s7: #2793b8;
     --chart-s8: #b0703a;
     --chart-prize: #c8d94a;
+    --chart-used: #ffd6e0;
     --chart-other: #6b7380;
     --chart-other-2: #8d95a2;
     --chart-other-3: #b4bac4;
@@ -1229,6 +1233,9 @@ h2 { margin-bottom: 0; font-size: var(--text-md); font-weight: 750; letter-spaci
 .form-section summary small { color: var(--muted); font-size: var(--text-xs); }
 .step-number { display: grid; width: 34px; height: 34px; place-items: center; flex: 0 0 auto; color: var(--on-accent); background: var(--forest); border-radius: var(--radius-md); font-weight: 900; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--stack-gap-sm); padding: var(--card-pad); }
+/* 切換顯示的一組欄位（T-443 中古車）：外框不佔格，裡面的欄位照常排進 form-grid。 */
+.form-grid__contents { display: contents; }
+.form-grid__contents[hidden] { display: none; }
 .field { min-width: 0; }
 .field label:not(.checkbox-label) { display: flex; margin-bottom: var(--space-2); justify-content: flex-start; align-items: baseline; gap: var(--space-2); color: var(--field-label); font-size: var(--text-sm); font-weight: 800; letter-spacing: .01em; }
 .field label em { color: var(--red); font-size: var(--text-2xs); font-style: normal; }
@@ -1992,6 +1999,14 @@ input[type="file"].form-control { padding: var(--space-3); }
 .allocation-overview__location strong { overflow-wrap: anywhere; font-size: var(--text-md); }
 .allocation-summary > .reallocation-panel,
 .allocation-summary > .allocation-lock-note { margin: var(--stack-gap-sm) var(--stack-gap) var(--stack-gap); }
+/* 中古車「確認車輛資料」（T-443）：號碼欄與按鈕同一列，窄螢幕改直排；間距比照更換配車面板。 */
+.used-vehicle-confirm {
+  display: grid; margin: var(--stack-gap-sm) var(--stack-gap) var(--stack-gap); padding: var(--space-4);
+  grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--space-3);
+  background: var(--surface-soft); border: 1px solid var(--line); border-radius: var(--radius-lg);
+}
+.used-vehicle-confirm__field { display: grid; min-width: 0; gap: var(--space-2); }
+.used-vehicle-confirm__hint { grid-column: 1 / -1; margin: 0; font-size: var(--text-sm); }
 @keyframes order-tab-in {
   from { opacity: .35; transform: translateY(3px); }
   to { opacity: 1; transform: translateY(0); }
@@ -4006,6 +4021,8 @@ input.acquisition-choice { position: absolute; width: 1px; height: 1px; margin: 
   .allocation-overview__location { min-height: 78px; }
   .allocation-summary > .reallocation-panel,
   .allocation-summary > .allocation-lock-note { margin: var(--stack-gap-sm); }
+  .used-vehicle-confirm { margin: var(--stack-gap-sm); grid-template-columns: 1fr; }
+  .used-vehicle-confirm .button { width: 100%; }
   .conditional-panel .form-grid { padding-inline: 0; }
   .mobile-submit span { display: none; }
   .mobile-submit .button { flex: 1; padding-inline: var(--space-4); }

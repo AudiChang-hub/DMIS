@@ -73,8 +73,9 @@ def save_registration_invoice(order, form, *, actor_name):
 
 
 def finish_registration(order, actor_name):
-    """完成領牌並固定成本、獎勵與傭金；回傳 (成功, 訊息)。"""
-    if not resolve_settlement_cost(order.vehicle_model_id, order.registration_date):
+    """完成領牌並固定成本、獎勵與傭金；回傳 (成功, 訊息)。中古車叫「過戶」，不套新車結算成本、不檢查成本規則（T-443）。"""
+    step = order.registration_step_name
+    if not order.is_used_transaction and not resolve_settlement_cost(order.vehicle_model_id, order.registration_date):
         return False, "找不到符合機種及領牌日期的車輛結算成本規則，請先至車型資料補建後再完成領牌。"
     try:
         order.complete_registration(actor_name)
@@ -87,11 +88,11 @@ def finish_registration(order, actor_name):
     OrderEvent.objects.create(
         order=order,
         event_type="registration_completed",
-        description=f"確認領牌完成：實際領牌日 {order.registration_date}／{order.final_plate_number}",
+        description=f"確認{step}完成：實際{step}日 {order.registration_date}／{order.final_plate_number}",
         actor_name=actor_name,
     )
     # T-401 A-27：用詞同狀態名稱「待交車」；全站其他「待交付」留給 T-400 C-09。
-    return True, "已確認領牌完成，實際領牌日已鎖定，訂單進入待交車。"
+    return True, f"已確認{step}完成，實際{step}日已鎖定，訂單進入待交車。"
 
 
 def _resync_registration_tax(order):

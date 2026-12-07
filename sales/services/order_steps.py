@@ -100,6 +100,8 @@ def build_order_steps(order, *, next_actions=None, requested=None, summary=None)
     summary = summary or payment_summary(order)
     record, expected, received = _deposit(order)
     accessories = list(order.accessories.all())
+    # 中古車沒有庫存車時，「確認車輛資料」等同配車完成（T-443）；其他訂單照舊看有沒有配車。
+    assigned, used = order.has_vehicle_assignment, order.skips_inventory_allocation
     steps = {
         "order": dict(
             number=1, title="訂車與配件", state="done",
@@ -124,17 +126,20 @@ def build_order_steps(order, *, next_actions=None, requested=None, summary=None)
         ),
         "allocation": dict(
             number=4, title="配車",
-            state="done" if order.allocated_vehicle_id or order.is_delivered else "todo",
+            state="done" if assigned or order.is_delivered else "todo",
             summary=(str(order.allocated_vehicle.identifier) if order.allocated_vehicle_id
-                     else "已交付" if order.is_delivered else "有車配車，沒車先進車"),
+                     # 中古車不占新車庫存（T-443）：按「確認車輛資料」就完成這一步。
+                     else f"中古車・{order.used_vehicle_identifier or '不占庫存'}" if used and assigned
+                     else "已交付" if order.is_delivered
+                     else "中古車不占庫存，確認車輛資料" if used else "有車配車，沒車先進車"),
         ),
         "registration": dict(
-            number=5, title="領牌",
-            state="done" if order.is_registration_complete else ("todo" if order.allocated_vehicle_id else "locked"),
+            number=5, title=order.registration_step_name,
+            state="done" if order.is_registration_complete else ("todo" if assigned else "locked"),
             summary=(f"{order.final_plate_number}・{order.registration_date:%Y/%m/%d}"
                      if order.is_registration_complete and order.registration_date else
-                     "配車後開放" if not order.allocated_vehicle_id else
-                     "填寫領牌資料與文件"),
+                     ("確認車輛資料後開放" if used else "配車後開放") if not assigned else
+                     f"填寫{order.registration_step_name}資料與文件"),
         ),
         "finance": dict(
             number=6, title="收入與支出", state="optional",
@@ -145,7 +150,7 @@ def build_order_steps(order, *, next_actions=None, requested=None, summary=None)
         ),
         "delivery": dict(
             number=7, title="交車與收尾款",
-            state="done" if order.is_delivered else ("todo" if order.allocated_vehicle_id else "locked"),
+            state="done" if order.is_delivered else ("todo" if assigned else "locked"),
             summary=(f"{order.delivered_at:%Y/%m/%d} 已交付" if order.is_delivered and order.delivered_at else
                      "已交付" if order.is_delivered else "收尾款並完成交車"),
         ),

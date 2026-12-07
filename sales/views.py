@@ -4095,6 +4095,9 @@ def _save_registration_form(request, form, invoice_form=None):
     )
     if result["notes"]:
         return result["notes"], result["completed"]
+    if order.is_used_transaction:
+        # 中古車不套新車結算成本（T-443 Q8），不提示成本規則。
+        return [("success", "過戶資料已保存；收購價請在收支的車輛成本填寫。")], False
     cost_profile = OrderOperationsProfile.objects.filter(order=order).first()
     if cost_profile and cost_profile.vehicle_cost_rule_id and not cost_profile.vehicle_cost_manual:
         return [("success", f"領牌資料已保存，車輛結算成本 ${cost_profile.vehicle_cost:,.0f}。")], False
@@ -4113,7 +4116,8 @@ def registration_save(request, pk):
         return redirect("order_detail", pk=pk)
     workspace = order_workspace.is_workspace_save(request)
     # 領牌完成後仍可修改日期與車牌，任何訂單狀態都可以（使用者 2026-11-11 T-147）；第一次領牌才需要先配車。
-    if not order.allocated_vehicle_id and not order.is_registration_complete:
+    # 中古車確認車輛資料後就能填過戶資料（T-443）。
+    if not order.has_vehicle_assignment and not order.is_registration_complete:
         if workspace:
             return order_workspace.save_error("請先完成配車，再填寫領牌資料。", status=409)
         messages.error(request, "請先完成配車，再填寫領牌資料。")

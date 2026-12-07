@@ -9,6 +9,7 @@ from . import catalog_photo_views
 from . import draft_cleanup_views
 from . import accessory_views
 from . import historical_delivery_views
+from . import used_vehicle_views
 from . import transfer_signoff_views
 from . import inventory_views
 from . import inventory_restore_views
@@ -471,6 +472,7 @@ urlpatterns = [
         name="reallocate_vehicle",
     ),
     path("orders/<int:pk>/unallocate/", views.unallocate_vehicle, name="unallocate_vehicle"),
+    path("orders/<int:pk>/used-vehicle/confirm/", used_vehicle_views.confirm, name="used_vehicle_confirm"),
     path(
         "orders/<int:pk>/registration/save/",
         views.registration_save,

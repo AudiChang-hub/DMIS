@@ -25,9 +25,9 @@
       {% if order.owner_phone and order.owner_phone != "未提供" %}<li><span>電話</span><strong class="order-hero-facts__mono">{{ order.owner_phone }}</strong></li>{% endif %}
       {% if order.vehicle_model_id %}<li><span>車型</span><strong>{{ order.vehicle_model }}</strong></li>{% endif %}
       {% if order.color_id %}<li><span>車色</span><strong>{{ order.color.label }}</strong></li>{% endif %}
-      {% if vehicle or legacy_identifier or order.final_plate_number %}
+      {% if vehicle or legacy_identifier or order.used_vehicle_identifier or order.final_plate_number %}
       <li><span>車牌號碼</span>{% if order.final_plate_number %}<strong class="order-hero-facts__mono">{{ order.final_plate_number }}</strong>{% else %}<strong class="order-hero-facts__pending">尚未領牌</strong>{% endif %}</li>
-      <li><span>引擎號碼／車身號碼</span>{% if vehicle %}<strong class="order-hero-facts__mono">{% if vehicle.engine_number and vehicle.frame_number %}{{ vehicle.engine_number }}／{{ vehicle.frame_number }}{% else %}{{ vehicle.engine_number|default:vehicle.frame_number|default:"—" }}{% endif %}</strong>{% elif legacy_identifier %}<strong class="order-hero-facts__mono">{{ legacy_identifier }}</strong>{% else %}<strong class="order-hero-facts__pending">配車後顯示</strong>{% endif %}</li>
+      <li><span>引擎號碼／車身號碼</span>{% if vehicle %}<strong class="order-hero-facts__mono">{% if vehicle.engine_number and vehicle.frame_number %}{{ vehicle.engine_number }}／{{ vehicle.frame_number }}{% else %}{{ vehicle.engine_number|default:vehicle.frame_number|default:"—" }}{% endif %}</strong>{% elif legacy_identifier %}<strong class="order-hero-facts__mono">{{ legacy_identifier }}</strong>{% elif order.used_vehicle_identifier %}<strong class="order-hero-facts__mono">{{ order.used_vehicle_identifier }}</strong>{% else %}<strong class="order-hero-facts__pending">配車後顯示</strong>{% endif %}</li>
       {% else %}
       <li><span>車牌號碼・引擎號碼／車身號碼</span><strong class="order-hero-facts__pending">配車後顯示</strong></li>
       {% endif %}
@@ -290,6 +290,40 @@
     </div>
   </div>
 </section>
+{% elif order.skips_inventory_allocation %}
+{# 中古車（T-443）：不占新車庫存；按「確認車輛資料」進下一步，引擎／車身號碼選填。 #}
+<section class="section-block allocation-summary used-vehicle-card">
+  <div class="section-title allocation-summary__title">
+    <div class="allocation-summary__heading">
+      {% if order.has_vehicle_assignment %}<span class="allocation-summary__check" aria-hidden="true">✓</span>{% endif %}
+      <div><p class="eyebrow">中古車交易</p><h2>中古車不需占用新車庫存</h2></div>
+    </div>
+    <span class="archive-status{% if order.has_vehicle_assignment %} done{% endif %}">{% if order.has_vehicle_assignment %}已確認{% else %}待確認{% endif %}</span>
+  </div>
+  <div class="allocation-overview">
+    <div class="allocation-overview__identity">
+      <span class="allocation-overview__label">引擎／車身號碼</span>
+      <strong>{{ order.used_vehicle_identifier|default:'未填' }}</strong>
+      <small>不綁庫存車，庫存數量不受影響</small>
+    </div>
+    <div class="allocation-overview__vehicle">
+      <span class="allocation-overview__label">車款規格</span>
+      <strong>{{ order.vehicle_model.name }}</strong>
+      <div class="allocation-overview__specs"><span>中古車交易</span><span>車色 {{ order.color.label }}</span>{% if order.final_plate_number %}<span>車牌 {{ order.final_plate_number }}</span>{% endif %}</div>
+    </div>
+  </div>
+  {% if not order.has_vehicle_assignment and order.is_editable %}
+  <form method="post" action="{% url 'used_vehicle_confirm' order.pk %}" class="used-vehicle-confirm">
+    {% csrf_token %}
+    <div class="used-vehicle-confirm__field">
+      <label for="used-vehicle-identifier">引擎／車身號碼 <span class="muted">選填</span></label>
+      <input class="form-control" type="text" id="used-vehicle-identifier" name="used_vehicle_identifier" maxlength="60" value="{{ order.used_vehicle_identifier }}" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="例如 FA6E-123456">
+    </div>
+    <button class="button primary" type="submit">確認車輛資料</button>
+    <p class="muted used-vehicle-confirm__hint">確認後進入過戶；號碼之後也能在「訂車與配件」修改。</p>
+  </form>
+  {% endif %}
+</section>
 {% elif not order.allocated_vehicle and order.is_editable %}
 <section class="action-card info-card">
   <div><p class="eyebrow">下一步</p><h2>選擇實體車輛</h2><p>只顯示符合 {{ order.vehicle_model }}／{{ order.color.label }} 的可售庫存。★ 優先配車排最上面，同級再依出廠年月由舊到新排列。{% if allocation_form.queue_position %}同車型車色待配車 {{ allocation_form.queue_size }} 張，本單排第 {{ allocation_form.queue_position }} 位。{% endif %}</p><p class="allocation-priority-rule"><strong>優先配車</strong>出廠超過 {{ allocation_form.priority_age_months }} 個月（{{ allocation_form.priority_cutoff }} 以前出廠）自動開啟，人員也可在車輛庫存頁手動開關。{% if allocation_form.priority_vehicle_count %}目前有 {{ allocation_form.priority_vehicle_count }} 台優先配車。{% endif %}</p></div>
@@ -393,33 +427,33 @@
 <section class="section-block registration-stage">
   <div class="section-title registration-stage__title">
     <div>
-      <p class="eyebrow">領牌作業</p>
-      <h2>領牌資料與文件</h2>
+      <p class="eyebrow">{{ order.registration_step_name }}作業</p>
+      <h2>{{ order.registration_step_name }}資料與文件</h2>
     </div>
     {% if order.is_registration_complete %}
       <span class="archive-status done">✓ 已完成</span>
-    {% elif order.allocated_vehicle %}
+    {% elif order.has_vehicle_assignment %}
       <span class="archive-status">進行中</span>
     {% else %}
-      <span class="archive-status">配車後開放</span>
+      <span class="archive-status">{% if order.skips_inventory_allocation %}確認車輛資料後開放{% else %}配車後開放{% endif %}</span>
     {% endif %}
   </div>
 
-  {# 已領牌的單（含例外結案、退車後已釋回車輛）仍可修改領牌日與車牌（T-147）。 #}
-  {% if not order.allocated_vehicle and not order.is_registration_complete %}
+  {# 已領牌的單（含例外結案、退車後已釋回車輛）仍可修改領牌日與車牌（T-147）。中古車確認車輛資料後開放過戶（T-443）。 #}
+  {% if not order.has_vehicle_assignment and not order.is_registration_complete %}
     <div class="stage-empty">
-      <strong>尚未開放領牌作業</strong>
-      <p>{% site_text 'order_detail.dac67b8f5494' %}</p>
+      <strong>尚未開放{{ order.registration_step_name }}作業</strong>
+      <p>{% if order.skips_inventory_allocation %}請先在配車步驟按「確認車輛資料」。{% else %}{% site_text 'order_detail.dac67b8f5494' %}{% endif %}</p>
     </div>
   {% else %}
     <form class="registration-data-form" method="post" action="{% url 'registration_save' order.pk %}" data-workspace-save="registration">
       {% csrf_token %}
       <div class="registration-data-form__date">
         {# 只有一個日期欄位：按「確認完成」前是預計日、之後才是實際領牌日（使用者 2026-11-14 T-172 A′）。 #}
-        <label for="{{ registration_form.registration_date.id_for_label }}">{% if order.is_registration_complete %}實際領牌日期 <span class="ledger-tag ledger-tag--locked">已確認</span>{% else %}領牌日期 <span class="ledger-tag ledger-tag--estimate">預計</span>{% endif %}</label>
+        <label for="{{ registration_form.registration_date.id_for_label }}">{% if order.is_registration_complete %}實際{{ order.registration_step_name }}日期 <span class="ledger-tag ledger-tag--locked">已確認</span>{% else %}{{ order.registration_step_name }}日期 <span class="ledger-tag ledger-tag--estimate">預計</span>{% endif %}</label>
         {{ registration_form.registration_date }}
       </div>
-      <small class="field-help registration-data-form__help">{% if order.is_registration_complete %}{% site_text 'order_detail.b03ace01bdda' %}{% else %}可先填預計日；實際領牌後按下方「確認完成」才算實際領牌日，報表與獎勵資格依確認後的日期。{% endif %}</small>
+      <small class="field-help registration-data-form__help">{% if order.is_registration_complete %}{% site_text 'order_detail.b03ace01bdda' %}{% else %}可先填預計日；實際{{ order.registration_step_name }}後按下方「確認完成」才算實際{{ order.registration_step_name }}日，報表與獎勵資格依確認後的日期。{% endif %}</small>
       <div class="registration-data-form__plate">
         <label for="{{ registration_form.final_plate_number.id_for_label }}">車牌號碼{% if order.is_registration_complete %} <span class="required-inline">必填</span>{% endif %}</label>
         {{ registration_form.final_plate_number }}

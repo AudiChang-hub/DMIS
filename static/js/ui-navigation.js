@@ -29,13 +29,23 @@
     const query = params.toString();
     return query ? `?${query}` : "";
   };
+  // T-449：草稿不是列表篩選，不記住。drafts（展開未完成草稿）與 status=draft（舊狀態，訂單一律 0 張）
+  // 記住的話，從訂單按返回列回全部訂單會停在 0 張的畫面；其他條件照記。back_to（從哪來回哪去）不受影響。
+  const rememberedQuery = url => {
+    const kept = [...new URLSearchParams(listQuery(url))]
+      .filter(([name, value]) => name !== "drafts" && !(name === "status" && value === "draft"));
+    const query = new URLSearchParams(kept).toString();
+    return query ? `?${query}` : "";
+  };
   const rememberListState = () => {
-    const query = listQuery(window.location);
+    const query = rememberedQuery(window.location);
     const key = RETURN_KEY + window.location.pathname;
     const previous = storage.get(key);
     storage.set(key, {query, y: previous && previous.query === query ? previous.y : 0});
   };
   const rememberScroll = () => {
+    // 草稿畫面的捲動位置不屬於記住的列表，不蓋掉原本的位置（T-449）。
+    if (rememberedQuery(window.location) !== listQuery(window.location)) { rememberListState(); return; }
     const key = RETURN_KEY + window.location.pathname;
     storage.set(key, {query: listQuery(window.location), y: Math.round(window.scrollY)});
   };

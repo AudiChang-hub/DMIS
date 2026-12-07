@@ -299,3 +299,5 @@
 :is(.order-sort-table, .order-row--detailed) mark { padding: 0 1px; color: inherit; background: var(--amber-soft); border-radius: var(--radius-xs); }
 .search-hit-note { display: block; margin-top: 2px; color: var(--action-text); font-size: var(--text-2xs); font-weight: 700; letter-spacing: 0; white-space: nowrap; }
 .order-owner-line .search-hit-note, .order-number-stack .search-hit-note { display: block; }
+/* T-449：有篩選卻 0 張時的說明（_order_list_filter_empty.html）。表格裡和卡片空狀態一樣，說明與「清除所有篩選」之間留 --stack-gap-sm。 */
+.order-sort-table .order-filter-empty { margin: var(--space-1) 0 var(--stack-gap-sm); }

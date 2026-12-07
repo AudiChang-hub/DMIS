@@ -1385,7 +1385,7 @@ def order_list(request):
     if query:
         orders = orders.filter(build_order_search_query(query, profit_unlocked=profit_visible)).distinct()
     from sales.services.order_filters import (LEGACY_STATUSES, analysis_filter_context, filter_order_analysis,
-                                              status_select)
+                                              status_filter_label, status_select)
     # 淨利待補（T-363）只給看得到淨利的人用；看不到淨利時忽略這個條件。
     orders = filter_order_analysis(orders, request.GET if profit_visible else _without_profit_filter(request.GET))
     from sales.services.order_source_filter import has_source_filter, source_filter_context
@@ -1459,6 +1459,10 @@ def order_list(request):
     if query:
         draft_rows = draft_rows.filter(Q(data__owner_name__icontains=query) | Q(data__owner_phone__icontains=query) | Q(created_by__icontains=query))
     show_drafts = request.GET.get("drafts") == "1" or request.GET.get("status") == "draft"
+    # T-449：狀態不放進 FILTER_KEYS（每頁筆數表單另帶 status，放進去會重複），這裡自己判斷；有狀態篩選也顯示「已套用篩選條件」，
+    # 0 張時空狀態說明是篩選造成的（例如舊狀態 status=draft 一律 0 張）。
+    filter_context = analysis_filter_context(request.GET)
+    status_filter = status_filter_label(request.GET["status"]) if request.GET.get("status") else ""
     return render(
         request,
         "sales/order_list.html",
@@ -1473,7 +1477,8 @@ def order_list(request):
                 .values_list("status", flat=True).distinct())),
             "per_page": per_page,
             "per_page_options": ORDER_LIST_PAGE_SIZE_OPTIONS,
-            **analysis_filter_context(request.GET),
+            **filter_context,
+            "status_filter": status_filter, "list_filtered": filter_context["has_analysis_filters"] or bool(status_filter),
             # 品牌（T-384）：多選，選項沿用車型主檔的品牌清單（_brand_choices，T-347 同一份）；網址帶的品牌不在清單時照樣列出。
             "brand_filter": brand_filter_context(request.GET.get("brand")),
             "source_filter": source_filter_context(request.GET.get("src")),

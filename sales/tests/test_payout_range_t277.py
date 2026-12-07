@@ -63,7 +63,8 @@ class PaidTotalTests(LegacyPayoutBase):
     def test_page_shows_sum_with_prior_settled_note(self):
         self.client.force_login(self.admin)
         page = self.client.get(reverse("dealer_payout_list")).content.decode()
-        self.assertIn("<dt>已給付金額</dt><dd>$8,500</dd><small>含匯入前已結清 1 項 · $6,200</small>", page)
+        # T-440：補充說明從 <small> 改成第二個 <dd>（dl 的 div 內只能放 dt／dd），文字與數字照舊。
+        self.assertIn('<dt>已給付金額</dt><dd>$8,500</dd><dd class="payout-summary__note">含匯入前已結清 1 項 · $6,200</dd>', page)
         self.assertNotIn("另有匯入前已結清", page)
         page = self.client.get(reverse("dealer_payout_list") + "?status=paid").content.decode()
         self.assertIn("<dt>已給付金額</dt><dd>$2,300</dd></div>", page)  # 篩選後沒有匯入前已結清就不顯示小字

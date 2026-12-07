@@ -71,6 +71,8 @@ main.model-workspace-page { animation: none; }
   overflow-x: auto; list-style: none; scroll-snap-type: x proximity; scrollbar-width: none; overscroll-behavior-x: contain;
 }
 .model-workspace-tabs__list::-webkit-scrollbar { display: none; }
+/* T-440：新增機種時清單本身可聚焦捲動（vehicle-model-workspace.js 依是否放不下加 tabindex），焦點框畫在內側，不被兩側淡出遮罩切掉。 */
+.model-workspace-tabs__list[tabindex]:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: -3px; border-radius: var(--radius-sm); -webkit-mask-image: none; mask-image: none; }
 .model-workspace-tabs__list > li { display: flex; flex: 0 0 auto; scroll-snap-align: start; }
 .model-workspace-tab {
   position: relative; display: inline-flex; min-height: 50px; padding: 0 var(--space-3); align-items: center; gap: var(--space-2);

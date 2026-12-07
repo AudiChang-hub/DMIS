@@ -2557,7 +2557,8 @@ input[type="file"].form-control { padding: var(--space-3); }
   display: flex; padding-bottom: var(--space-3); align-items: start; justify-content: space-between;
   gap: var(--stack-gap); border-bottom: 1px solid var(--line-mid);
 }
-.registration-breakdown__header dt { color: var(--action-text); font-size: var(--text-sm-plus); font-weight: 900; }
+/* T-440：標題原本是包在兩層 div 裡的 dt（不合 dl 結構），改成 h3；外觀照舊。 */
+.registration-breakdown__title { margin: 0; color: var(--action-text); font-family: inherit; font-size: var(--text-sm-plus); font-weight: 900; line-height: inherit; letter-spacing: normal; }
 .registration-breakdown__header p { margin: var(--space-1) 0 0; color: var(--muted); font-size: var(--text-sm); font-weight: 700; }
 .registration-breakdown__total { display: grid; flex: 0 0 auto; justify-items: end; }
 .registration-breakdown__total span { color: var(--muted); font-size: var(--text-2xs); font-weight: 700; }

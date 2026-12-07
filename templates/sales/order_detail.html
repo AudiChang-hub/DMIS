@@ -217,7 +217,7 @@
         {% if order.signed_contract %}{% if_access 'protected_media' 'order' order.pk 'signed_contract' %}<a class="button ghost" href="{% url 'protected_media' 'order' order.pk 'signed_contract' %}" data-preview-name="{{ order.signed_contract.name }}" target="_blank">查看目前附件</a>{% endif_access %}{% endif %}{% if order.signed_contract %}{% if_access 'order_file_delete' order.pk 'signed_contract' %}<form class="inline-delete-form" method="post" action="{% url 'order_file_delete' order.pk 'signed_contract' %}" data-inplace-form data-confirm="確定刪除訂購合約簽署檔嗎？刪除後訂單回到未簽署，無法復原。">{% csrf_token %}<button class="button danger-outline" type="submit">刪除簽署檔</button></form>{% endif_access %}{% endif %}
       </div>
       <form class="document-upload-form" data-document-upload data-auto-upload method="post" enctype="multipart/form-data" action="{% url 'contract_upload' order.pk %}">
-        {% csrf_token %}{{ contract_form.signed_contract }}
+        {% csrf_token %}<label class="visually-hidden" for="{{ contract_form.signed_contract.id_for_label }}">訂購合約附件</label>{{ contract_form.signed_contract }}
         <button class="button secondary block" type="submit">{% if order.has_signed_contract %}更換訂購合約附件{% else %}上傳訂購合約附件{% endif %}</button>
       </form>
     </article>
@@ -232,7 +232,7 @@
         {% if order.privacy_consent %}{% if_access 'protected_media' 'order' order.pk 'privacy_consent' %}<a class="button ghost" href="{% url 'protected_media' 'order' order.pk 'privacy_consent' %}" data-preview-name="{{ order.privacy_consent.name }}" target="_blank">查看目前附件</a>{% endif_access %}{% endif %}{% if order.privacy_consent %}{% if_access 'order_file_delete' order.pk 'privacy_consent' %}<form class="inline-delete-form" method="post" action="{% url 'order_file_delete' order.pk 'privacy_consent' %}" data-inplace-form data-confirm="確定刪除個資同意書簽署檔嗎？刪除後訂單回到未簽署，無法復原。">{% csrf_token %}<button class="button danger-outline" type="submit">刪除簽署檔</button></form>{% endif_access %}{% endif %}
       </div>
       <form class="document-upload-form" data-document-upload data-auto-upload method="post" enctype="multipart/form-data" action="{% url 'privacy_consent_upload' order.pk %}">
-        {% csrf_token %}{{ privacy_consent_form.privacy_consent }}
+        {% csrf_token %}<label class="visually-hidden" for="{{ privacy_consent_form.privacy_consent.id_for_label }}">個資同意書附件</label>{{ privacy_consent_form.privacy_consent }}
         <button class="button secondary block" type="submit">{% if order.has_privacy_consent %}更換個資同意書附件{% else %}上傳個資同意書附件{% endif %}</button>
       </form>
     </article>
@@ -247,7 +247,7 @@
         {% if order.tax_consent %}{% if_access 'protected_media' 'order' order.pk 'tax_consent' %}<a class="button ghost" href="{% url 'protected_media' 'order' order.pk 'tax_consent' %}" data-preview-name="{{ order.tax_consent.name }}" target="_blank">查看目前附件</a>{% endif_access %}{% if_access 'order_file_delete' order.pk 'tax_consent' %}<form class="inline-delete-form" method="post" action="{% url 'order_file_delete' order.pk 'tax_consent' %}" data-inplace-form data-confirm="確定刪除退稅同意書簽署檔嗎？刪除後回到未簽署，無法復原。">{% csrf_token %}<button class="button danger-outline" type="submit">刪除簽署檔</button></form>{% endif_access %}{% endif %}
       </div>
       {% if_access 'tax_consent_upload' order.pk %}<form class="document-upload-form" data-document-upload data-auto-upload method="post" enctype="multipart/form-data" action="{% url 'tax_consent_upload' order.pk %}">
-        {% csrf_token %}{{ tax_consent_form.tax_consent }}
+        {% csrf_token %}<label class="visually-hidden" for="{{ tax_consent_form.tax_consent.id_for_label }}">欣鈴退稅同意書附件</label>{{ tax_consent_form.tax_consent }}
         <button class="button secondary block" type="submit">{% if order.has_tax_consent %}更換退稅同意書附件{% else %}上傳退稅同意書附件{% endif %}</button>
       </form>{% endif_access %}
     </article>{% endif %}
@@ -294,7 +294,7 @@
 <section class="action-card info-card">
   <div><p class="eyebrow">下一步</p><h2>選擇實體車輛</h2><p>只顯示符合 {{ order.vehicle_model }}／{{ order.color.label }} 的可售庫存。★ 優先配車排最上面，同級再依出廠年月由舊到新排列。{% if allocation_form.queue_position %}同車型車色待配車 {{ allocation_form.queue_size }} 張，本單排第 {{ allocation_form.queue_position }} 位。{% endif %}</p><p class="allocation-priority-rule"><strong>優先配車</strong>出廠超過 {{ allocation_form.priority_age_months }} 個月（{{ allocation_form.priority_cutoff }} 以前出廠）自動開啟，人員也可在車輛庫存頁手動開關。{% if allocation_form.priority_vehicle_count %}目前有 {{ allocation_form.priority_vehicle_count }} 台優先配車。{% endif %}</p></div>
   <form method="post" action="{% url 'allocate_vehicle' order.pk %}" data-allocation-priority-form data-priority-count="{{ allocation_form.priority_vehicle_count }}">
-    {% csrf_token %}{{ allocation_form.vehicle }}
+    {% csrf_token %}<label class="visually-hidden" for="{{ allocation_form.vehicle.id_for_label }}">要配的實體車輛</label>{{ allocation_form.vehicle }}
     {% if allocation_form.suggested_vehicle %}<p class="muted allocation-suggested">已預選建議車輛 {{ allocation_form.suggested_vehicle.identifier }}；確認無誤直接按「確認配車並鎖定」，要換車再從清單另選。</p>{% endif %}
     {% if allocation_form.priority_vehicle_count %}<p class="allocation-priority-hint" data-allocation-priority-hint role="status" hidden>這台不是優先配車；仍有 {{ allocation_form.priority_vehicle_count }} 台優先配車可選。仍可直接配車，系統會記下這次的選擇。</p>{% endif %}
     {% if allocation_form.vehicle.field.queryset %}

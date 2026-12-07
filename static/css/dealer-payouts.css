@@ -24,6 +24,8 @@
 .payout-summary__facts dd { margin: 0; font-family: var(--font-display); font-size: var(--text-xl); font-weight: 750; font-variant-numeric: tabular-nums; }
 .payout-summary__facts small { font-size: var(--text-xs); opacity: .72; }
 .payout-summary__facts .is-attention dd { color: var(--gold); }
+/* T-440：補充說明改成第二個 dd（dl 的 div 內只能放 dt／dd），外觀維持原本的小字。 */
+.payout-summary__facts dd.payout-summary__note { color: inherit; font-family: inherit; font-size: var(--text-xs); font-weight: 400; font-variant-numeric: normal; opacity: .72; }
 .payout-summary__range { font-size: var(--text-md) !important; }
 
 /* 來源已不存在 */

@@ -64,7 +64,6 @@ from .forms import (
     AccessoryCategoryForm,
     AccessoryProductForm,
     AccessoryProductMergeForm,
-    AdminUserEditForm,
     AccessoryFormSet,
     AllocationForm,
     BusinessHolidayForm,
@@ -150,7 +149,6 @@ from .models import (
     VehicleModelFamily,
     VehiclePriceVersion,
     VehicleSettlementCostRule,
-    UserAccountAuditLog,
     UserAppearancePreference,
 )
 from .services.order_commission_attribution import change_order_commission_recipient
@@ -343,21 +341,6 @@ def superuser_required(view_func):
         return view_func(request, *args, **kwargs)
 
     return wrapped
-
-
-def _account_audit(*, actor, target, action, description, metadata=None):
-    return UserAccountAuditLog.objects.create(
-        actor=actor,
-        target=target,
-        target_username=target.get_username(),
-        action=action,
-        description=description,
-        metadata=metadata or {},
-    )
-
-
-def _active_superuser_count():
-    return get_user_model().objects.filter(is_active=True, is_superuser=True).count()
 
 
 @login_required
@@ -597,72 +580,6 @@ def data_maintenance(request):
         request,
         "sales/data_maintenance.html",
         context,
-    )
-
-
-@superuser_required
-@require_http_methods(["GET", "POST"])
-def user_account_edit(request, pk):
-    from sales.permission_workspace import workspace_redirect
-    from sales.access.services import is_root
-    if is_root(request.user):
-        destination = workspace_redirect(request, pk, "account")
-        if destination:
-            return destination
-    account = get_object_or_404(get_user_model(), pk=pk)
-    form = AdminUserEditForm(request.POST or None, instance=account)
-    from .access.services import policy_for
-    if policy_for(request).configured and not policy_for(request).root:
-        form.fields["is_superuser"].disabled = True
-    if request.method == "POST" and form.is_valid():
-        new_active = form.cleaned_data["is_active"]
-        new_superuser = form.cleaned_data["is_superuser"]
-        if account.pk == request.user.pk and not new_active:
-            form.add_error("is_active", "不能停用自己目前正在使用的帳號。")
-        if account.pk == request.user.pk and request.user.is_superuser and not new_superuser:
-            form.add_error("is_superuser", "不能移除自己目前的管理者權限。")
-        if (
-            account.is_active
-            and account.is_superuser
-            and (not new_active or not new_superuser)
-            and _active_superuser_count() <= 1
-        ):
-            form.add_error(None, "系統至少要保留一個啟用中的管理者帳號。")
-
-        if not form.errors:
-            before = {
-                "username": account.username,
-                "display_name": account.get_full_name(),
-                "is_active": account.is_active,
-                "is_superuser": account.is_superuser,
-            }
-            with transaction.atomic():
-                account.username = form.cleaned_data["username"]
-                account.first_name = form.cleaned_data["display_name"].strip()
-                account.last_name = ""
-                account.is_active = new_active
-                account.is_superuser = new_superuser
-                account.is_staff = new_superuser
-                account.save(update_fields=["username", "first_name", "last_name", "is_active", "is_superuser", "is_staff"])
-                after = {
-                    "username": account.username,
-                    "display_name": account.get_full_name(),
-                    "is_active": account.is_active,
-                    "is_superuser": account.is_superuser,
-                }
-                _account_audit(
-                    actor=request.user,
-                    target=account,
-                    action=UserAccountAuditLog.Action.UPDATE,
-                    description=f"修改帳號 {account.get_username()} 的基本資料或權限。",
-                    metadata={"before": before, "after": after},
-                )
-            messages.success(request, f"已儲存 {account.get_username()} 的帳號設定。")
-            return redirect("user_management")
-    return render(
-        request,
-        "sales/user_account_form.html",
-        {"form": form, "mode": "edit", "account": account},
     )
 
 

@@ -1,6 +1,6 @@
-"""帳號管理：帳號列表、新增、啟用／停用、重設密碼，以及登入後的必要密碼變更（T-405 9-9 從 sales/views.py 原樣搬出）。
+"""帳號管理：帳號列表、新增、編輯、啟用／停用、重設密碼，以及登入後的必要密碼變更（T-405 9-9、9-10 從 sales/views.py 原樣搬出）。
 
-權限 decorator superuser_required 其他 view 也在用；帳號編輯 user_account_edit 被 sales/permission_workspace.py 的函式內 import 直接取用，連同它也在用的 _account_audit、_active_superuser_count 暫留在 sales/views.py。
+權限 decorator superuser_required 其他 view 也在用，留在 sales/views.py。
 """
 from django.contrib import messages
 from django.contrib.auth import get_user_model, update_session_auth_hash
@@ -17,11 +17,23 @@ from django.views.decorators.http import require_http_methods
 from .forms import (
     AdminPasswordResetForm,
     AdminUserCreateForm,
+    AdminUserEditForm,
     RequiredPasswordChangeForm,
 )
 from .models import UserAccountAuditLog, UserSecurityProfile
 from .status_tabs import requested_status, status_tabs
-from .views import _account_audit, _active_superuser_count, superuser_required
+from .views import superuser_required
+
+
+def _account_audit(*, actor, target, action, description, metadata=None):
+    return UserAccountAuditLog.objects.create(
+        actor=actor,
+        target=target,
+        target_username=target.get_username(),
+        action=action,
+        description=description,
+        metadata=metadata or {},
+    )
 
 
 def _invalidate_user_sessions(user):
@@ -36,6 +48,10 @@ def _invalidate_user_sessions(user):
             continue
     if session_keys:
         Session.objects.filter(session_key__in=session_keys).delete()
+
+
+def _active_superuser_count():
+    return get_user_model().objects.filter(is_active=True, is_superuser=True).count()
 
 
 USER_ROLE_FILTERS = {"admins": "系統管理者", "never_login": "尚未登入"}
@@ -141,6 +157,72 @@ def user_account_create(request):
         request,
         "sales/user_account_form.html",
         {"form": form, "mode": "create", "account": None},
+    )
+
+
+@superuser_required
+@require_http_methods(["GET", "POST"])
+def user_account_edit(request, pk):
+    from sales.permission_workspace import workspace_redirect
+    from sales.access.services import is_root
+    if is_root(request.user):
+        destination = workspace_redirect(request, pk, "account")
+        if destination:
+            return destination
+    account = get_object_or_404(get_user_model(), pk=pk)
+    form = AdminUserEditForm(request.POST or None, instance=account)
+    from .access.services import policy_for
+    if policy_for(request).configured and not policy_for(request).root:
+        form.fields["is_superuser"].disabled = True
+    if request.method == "POST" and form.is_valid():
+        new_active = form.cleaned_data["is_active"]
+        new_superuser = form.cleaned_data["is_superuser"]
+        if account.pk == request.user.pk and not new_active:
+            form.add_error("is_active", "不能停用自己目前正在使用的帳號。")
+        if account.pk == request.user.pk and request.user.is_superuser and not new_superuser:
+            form.add_error("is_superuser", "不能移除自己目前的管理者權限。")
+        if (
+            account.is_active
+            and account.is_superuser
+            and (not new_active or not new_superuser)
+            and _active_superuser_count() <= 1
+        ):
+            form.add_error(None, "系統至少要保留一個啟用中的管理者帳號。")
+
+        if not form.errors:
+            before = {
+                "username": account.username,
+                "display_name": account.get_full_name(),
+                "is_active": account.is_active,
+                "is_superuser": account.is_superuser,
+            }
+            with transaction.atomic():
+                account.username = form.cleaned_data["username"]
+                account.first_name = form.cleaned_data["display_name"].strip()
+                account.last_name = ""
+                account.is_active = new_active
+                account.is_superuser = new_superuser
+                account.is_staff = new_superuser
+                account.save(update_fields=["username", "first_name", "last_name", "is_active", "is_superuser", "is_staff"])
+                after = {
+                    "username": account.username,
+                    "display_name": account.get_full_name(),
+                    "is_active": account.is_active,
+                    "is_superuser": account.is_superuser,
+                }
+                _account_audit(
+                    actor=request.user,
+                    target=account,
+                    action=UserAccountAuditLog.Action.UPDATE,
+                    description=f"修改帳號 {account.get_username()} 的基本資料或權限。",
+                    metadata={"before": before, "after": after},
+                )
+            messages.success(request, f"已儲存 {account.get_username()} 的帳號設定。")
+            return redirect("user_management")
+    return render(
+        request,
+        "sales/user_account_form.html",
+        {"form": form, "mode": "edit", "account": account},
     )
 
 

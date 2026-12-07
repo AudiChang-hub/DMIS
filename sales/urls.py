@@ -200,7 +200,7 @@ urlpatterns = [
     ),
     path("system/users/", account_views.user_management, name="user_management"),
     path("system/users/new/", account_views.user_account_create, name="user_account_create"),
-    path("system/users/<int:pk>/edit/", views.user_account_edit, name="user_account_edit"),
+    path("system/users/<int:pk>/edit/", account_views.user_account_edit, name="user_account_edit"),
     path("system/users/<int:pk>/status/", account_views.user_account_status, name="user_account_status"),
     path("system/users/<int:pk>/reset-password/", account_views.user_account_reset_password, name="user_account_reset_password"),
     path("account/password/", account_views.password_change_required, name="password_change_required"),

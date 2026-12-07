@@ -19,6 +19,7 @@ from . import subsidy_program_views
 from . import vehicle_model_tool_views
 from . import vehicle_model_views
 from . import price_list_views
+from . import sales_source_views
 from . import campaign_views
 from . import gift_views
 from . import attention_views
@@ -244,15 +245,15 @@ urlpatterns = [
     path("data/imports/<uuid:pk>/rows/<int:row_pk>/order-review/", retired_import, name="legacy_import_order_review"),
     path("data/imports/<uuid:pk>/master-data/<str:mapping_type>/resolve/", retired_import, name="legacy_import_master_resolve"),
     path("data/imports/<uuid:pk>/master-data/<str:mapping_type>/restore/", retired_import, name="legacy_import_master_restore"),
-    path("data/channels/", views.sales_source_list, name="sales_source_list"),
+    path("data/channels/", sales_source_views.sales_source_list, name="sales_source_list"),
     path(
         "data/staff/",
-        views.sales_source_staff_list,
+        sales_source_views.sales_source_staff_list,
         name="sales_source_staff_list",
     ),
     path(
         "data/platforms/",
-        views.sales_source_platform_list,
+        sales_source_views.sales_source_platform_list,
         name="sales_source_platform_list",
     ),
     # 通路類別改由系統依來源類型自動帶入，舊書籤轉回資料維護區。
@@ -262,30 +263,30 @@ urlpatterns = [
     ),
     path(
         "data/channels/holiday-gifts/",
-        views.sales_source_holiday_gift_manage,
+        sales_source_views.sales_source_holiday_gift_manage,
         name="sales_source_holiday_gift_manage",
     ),
     path(
-        "data/channels/new/", views.sales_source_form, name="sales_source_create"
+        "data/channels/new/", sales_source_views.sales_source_form, name="sales_source_create"
     ),
     path(
         "data/channels/<int:pk>/edit/",
-        views.sales_source_form,
+        sales_source_views.sales_source_form,
         name="sales_source_edit",
     ),
     path(
         "data/channels/<int:pk>/delete/",
-        views.sales_source_delete,
+        sales_source_views.sales_source_delete,
         name="sales_source_delete",
     ),
     path(
         "data/channels/<int:pk>/status/",
-        views.sales_source_set_active,
+        sales_source_views.sales_source_set_active,
         name="sales_source_set_active",
     ),
     path(
         "data/channels/<int:pk>/holiday-gift/",
-        views.sales_source_set_holiday_gift,
+        sales_source_views.sales_source_set_holiday_gift,
         name="sales_source_set_holiday_gift",
     ),
     path(

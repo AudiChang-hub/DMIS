@@ -6,12 +6,14 @@ json_script 交給 JS；這裡鎖住四種頁面（新建單、接待、訂單�
 import json
 import re
 
+from django.contrib.auth import get_user_model
 from django.template import Context, RequestContext, Template
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
 from django.utils.html import conditional_escape
 
 from sales.models import SiteTextOverride
+from sales.tests import test_order_flow as flow
 
 HINT_KEY = "order_form.72f1c1f87770"
 DEFAULT_URLS = {
@@ -84,3 +86,54 @@ class OrderFormConfigTagTests(TestCase):
         self.assertEqual(config["saved_photo_hint"], "點卡片可調整裁切／旋轉")
         self.assertEqual(config["saved_photo_hint"], hint)
 
+
+class OrderFormPageConfigTests(TestCase):
+    """四種情況的頁面都載入 config 與 order-form.js，config 在 JS 前面，值與原本樣板相同。"""
+
+    setUp = flow.OrderFlowTests.setUp
+    make_order = flow.OrderFlowTests.make_order
+
+    def login(self):
+        admin = get_user_model().objects.filter(username="admin").first() or get_user_model().objects.create_superuser(
+            "admin", password="test-only")
+        self.client.force_login(admin)
+
+    def check(self, html, expected_urls, reception):
+        config = config_of(html)
+        self.assertEqual(config["urls"], urls(expected_urls))
+        self.assertIs(config["reception_mode"], reception)
+        self.assertEqual(config["saved_photo_hint"], "點卡片可調整裁切／旋轉")
+        script = re.search(r'<script src="[^"]*js/order-form(\.[0-9a-f]+)?\.js"></script>', html)
+        self.assertIsNotNone(script)
+        self.assertLess(html.index('id="order-form-config"'), script.start())
+        self.assertNotIn("{% url", html)
+        self.assertNotIn("orderFormConfig", html)  # JS 本體不再內嵌
+
+    def test_new_order(self):
+        self.login()
+        response = self.client.get(reverse("order_create"))
+        self.assertEqual(response.status_code, 200)
+        self.check(response.content.decode(), DEFAULT_URLS, reception=False)
+
+    def test_reception(self):
+        self.login()
+        response = self.client.get(reverse("order_start"))
+        self.assertEqual(response.status_code, 200)
+        self.check(response.content.decode(), RECEPTION_URLS, reception=True)
+
+    def test_order_page_inline(self):
+        self.login()
+        order = self.make_order()
+        response = self.client.get(reverse("order_detail", args=[order.pk]) + "?tab=order")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["inline_order_form"])
+        self.check(response.content.decode(), DEFAULT_URLS, reception=False)
+
+    def test_order_page_editing(self):
+        # 不經自動儲存的送出沒過驗證時，訂單頁以 editing_order 重畫（另一個 include 分支）。
+        self.login()
+        order = self.make_order()
+        response = self.client.post(reverse("order_edit", args=[order.pk]), {"_order_revision": str(order.revision)})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["editing_order"], order)
+        self.check(response.content.decode(), DEFAULT_URLS, reception=False)

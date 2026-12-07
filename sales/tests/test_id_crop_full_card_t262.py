@@ -104,7 +104,7 @@ class PhotoBlockFalseHitTests(SimpleTestCase):
         from pathlib import Path
         from django.conf import settings
 
-        script = (Path(settings.BASE_DIR) / "templates" / "sales" / "_order_form_scripts.html").read_text(encoding="utf-8")
+        script = (Path(settings.BASE_DIR) / "static" / "js" / "order-form.js").read_text(encoding="utf-8")
         self.assertIn("const {whole, params: drawParams} = window.dmisIdCrop.previewShape(params);", script)
         self.assertNotIn('const whole = params.mode === "full";', script)
 

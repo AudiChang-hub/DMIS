@@ -66,7 +66,7 @@ class OrderPageLearnedAccessoryTests(TestCase):
 
 class LearnedAccessoryScriptTests(SimpleTestCase):
     def test_script_adds_learned_names_to_rows_template_and_prices(self):
-        script = (Path(settings.BASE_DIR) / "templates/sales/_order_form_scripts.html").read_text(encoding="utf-8")
+        script = (Path(settings.BASE_DIR) / "static/js/order-form.js").read_text(encoding="utf-8")
         handler = script.split("function addLearnedAccessories(", 1)[1].split("\n  }\n", 1)[0]
         for needle in ('byId("empty-accessory")', "accessoryProductData[", "row.accessoryGroups", "filterAccessoryProducts(row)"):
             self.assertIn(needle, handler)

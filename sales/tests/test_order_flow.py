@@ -2765,7 +2765,7 @@ class OrderFlowTests(TestCase):
 
     def test_payment_type_change_warns_before_clearing_installment_fields(self):
         template = (
-            __import__("pathlib").Path("templates/sales/_order_form_scripts.html").read_text(
+            __import__("pathlib").Path("static/js/order-form.js").read_text(
                 encoding="utf-8"
             )
         )

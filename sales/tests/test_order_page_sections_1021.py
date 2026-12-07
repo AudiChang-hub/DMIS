@@ -309,6 +309,6 @@ class OrderPageLinesAndFeesTests(TestCase):
         script = open("static/js/order-workspace.js", encoding="utf-8").read()
         # 存檔後重編明細列：表單外、以 form 屬性併入的費用列也要算進去，否則 TOTAL_FORMS 會被歸零。
         self.assertIn("filter(row => idOf(row)?.form === form)", script)
-        form_scripts = open("templates/sales/_order_form_scripts.html", encoding="utf-8").read()
+        form_scripts = open("static/js/order-form.js", encoding="utf-8").read()
         self.assertIn('deleteInput?.dispatchEvent(new Event("change", {bubbles: true}))', form_scripts)
         self.assertIn("...orderForm.elements]", form_scripts)

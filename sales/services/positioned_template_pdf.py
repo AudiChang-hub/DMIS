@@ -91,7 +91,8 @@ def order_print_values(order, today=None):
         "vehicle_model_number": model.model_number,
         "vehicle_year": str(model.model_year or ""),
         "vehicle_color": order.color.label,
-        "vehicle_identifier": vehicle.identifier if vehicle else "",
+        # 中古車沒有庫存車（T-443）：用訂單上記的引擎／車身號碼。
+        "vehicle_identifier": vehicle.identifier if vehicle else order.used_vehicle_identifier,
         "manufactured_year_month": vehicle.manufactured_year_month if vehicle else "",
         "plate_number": order.final_plate_number,
         # 「實際領牌日期」只印按過「確認完成」的日期；確認前是預計日，留白（T-172 A′）。

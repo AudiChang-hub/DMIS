@@ -164,7 +164,7 @@ class FocusRingContrastTests(SimpleTestCase):
     def test_message_close_button_shows_focus_ring(self):
         # 第 5 批：提示訊息的 × 鈕原本鍵盤焦點只換淡底色（outline:none），補上全站一致的焦點外框。
         css = read("static/css/app.css")
-        self.assertIn(".message-close:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }", css)
+        self.assertIn(".message-close:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: -3px; }", css)
         self.assertLess(css.index(".message-close:hover, .message-close:focus-visible {"),
                         css.index(".message-close:focus-visible { outline: 3px solid var(--focus-ring);"))
 

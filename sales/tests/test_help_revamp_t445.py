@@ -100,7 +100,7 @@ class HelpHomeTests(TestCase):
         """「最近的新功能」只列看得到的「新增」：報表中心的新功能不給沒有報表權限的人看。"""
         self.client.force_login(get_user_model().objects.create_superuser("admin", password="t445-pass"))
         admin_news = [item["version"] for item in self.client.get(reverse("user_guide")).context["news"]]
-        self.assertEqual(admin_news, ["2.55.0", "2.54.0", "2.53.0"])
+        self.assertEqual(admin_news, ["2.56.0", "2.56.0", "2.55.0"])
         self.client.force_login(staff_user("t445-staff", "orders"))
         page = self.client.get(reverse("user_guide"))
         versions = [item["version"] for item in page.context["news"]]

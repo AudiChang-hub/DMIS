@@ -12,6 +12,7 @@ from PIL import Image
 from sales.models import OrderAttachment, OrderEvent, RegistrationDocument
 from sales.services.order_steps import order_step_url
 from sales.tests import test_order_lifecycle as lifecycle
+from sales.tests.order_form_page import order_form_text
 
 
 def png_bytes():
@@ -184,7 +185,7 @@ class OrderAttachmentTests(TestCase):
 
         self.assertRedirects(response, order_step_url(self.order.pk, "attachments"), fetch_redirect_response=False)
         page = self.client.get(reverse("order_detail", args=[self.order.pk])).content.decode()
-        self.assertNotIn(reverse("order_attachments_zip", args=[self.order.pk]), page)
+        self.assertNotIn(reverse("order_attachments_zip", args=[self.order.pk]), order_form_text(page))
 
 
 class RequiredDocumentSlotTests(TestCase):
@@ -231,7 +232,7 @@ class RequiredDocumentSlotTests(TestCase):
         self.assertIn("未上傳", required)
         registration = page.split('id="registration-documents"', 1)[1].split("</section>", 1)[0]
         self.assertNotIn("必填", registration)
-        self.assertNotIn('class="required-badge"', page)
+        self.assertNotIn('class="required-badge"', order_form_text(page))
 
     def test_upload_from_checklist_returns_to_attachments_tab(self):
         response = self.client.post(

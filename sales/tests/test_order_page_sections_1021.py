@@ -8,6 +8,7 @@ from django.urls import reverse
 
 from sales.models import SalesOrder
 from sales.tests import test_order_flow as flow
+from sales.tests.order_form_page import order_form_text
 
 
 def hero(page):
@@ -86,7 +87,7 @@ class OrderPageSectionTests(TestCase):
         self.assertNotIn("車主與證件", panel)
         self.assertNotIn("intake-attachments", owner[:owner.index("</summary>") + 400])
         for removed in ("證件與下訂附件", "列印／下載浮水印證件", "order-identity-tools"):
-            self.assertNotIn(removed, page)
+            self.assertNotIn(removed, order_form_text(page))
 
     def test_order_sections_are_renumbered_in_order(self):
         page = self.page(self.make_order())
@@ -120,7 +121,7 @@ class OrderPageSectionTests(TestCase):
         self.client.force_login(admin)
         page = self.client.get(reverse("order_create")).content.decode()
         self.assertIn("車主與證件", page)
-        self.assertNotIn("新車主資料", page)
+        self.assertNotIn("新車主資料", order_form_text(page))
 
     # T-37：送達地點緊接交車方式，備註在左欄往上移。
     def test_delivery_section_is_compact_and_ordered(self):
@@ -257,7 +258,7 @@ class OrderPageLinesAndFeesTests(TestCase):
         page = self.page(self.order_with_lines())
         panel = page[page.index('id="panel-order"'):page.index('id="panel-deposit"')]
         self.assertNotIn('id="deposit"', panel)
-        self.assertNotIn('name="deposit_amount"', page)
+        self.assertNotIn('name="deposit_amount"', order_form_text(page))
         self.assertNotIn('id="other-fee-forms"', panel)
         step = page[page.index('id="panel-deposit"'):]
         step = step[:step.index("</section>")]
@@ -309,6 +310,6 @@ class OrderPageLinesAndFeesTests(TestCase):
         script = open("static/js/order-workspace.js", encoding="utf-8").read()
         # 存檔後重編明細列：表單外、以 form 屬性併入的費用列也要算進去，否則 TOTAL_FORMS 會被歸零。
         self.assertIn("filter(row => idOf(row)?.form === form)", script)
-        form_scripts = open("templates/sales/_order_form_scripts.html", encoding="utf-8").read()
+        form_scripts = open("static/js/order-form.js", encoding="utf-8").read()
         self.assertIn('deleteInput?.dispatchEvent(new Event("change", {bubbles: true}))', form_scripts)
         self.assertIn("...orderForm.elements]", form_scripts)

@@ -15,6 +15,7 @@ from sales.services.order_contract_pdf import build_order_contract_pdf
 from sales.tests import test_completed_order_corrections as correction_tests
 from sales.tests import test_order_wizard
 from sales.tests.test_order_fixes_1622 import pdf_text
+from sales.tests.order_form_page import order_form_text
 
 MEDIA = tempfile.mkdtemp()
 
@@ -118,9 +119,9 @@ class OrderWizardSlides1020Tests(TestCase):
         field = visible.split('name="plate_insurance_fee"', 1)[1].split(">", 1)[0]
         self.assertNotIn("placeholder", field)
         self.assertNotIn("help-text", visible.split("non-gas-registration-message", 1)[0])
-        self.assertNotIn("<summary>牌險費</summary>", page)
+        self.assertNotIn("<summary>牌險費</summary>", order_form_text(page))
         for leaked in ("系統預估", "油車＝規費＋強制險", "牌險手續費收入", "留空依系統計算", "registration-fee-subsection"):
-            self.assertNotIn(leaked, page)
+            self.assertNotIn(leaked, order_form_text(page))
         self.assertNotIn("不含選號", block)
 
     def test_installment_custom_checkbox_is_driven_by_button(self):
@@ -128,7 +129,7 @@ class OrderWizardSlides1020Tests(TestCase):
         self.login_admin()
         page = self.client.get(reverse("order_create")).content.decode()
         self.assertIn('<div hidden><input type="checkbox" name="installment_custom"', page)
-        self.assertNotIn('<label class="checkbox-label"><input type="checkbox" name="installment_custom"', page)
+        self.assertNotIn('<label class="checkbox-label"><input type="checkbox" name="installment_custom"', order_form_text(page))
         self.assertIn('id="installment-manual-toggle"', page)
 
     def test_confirm_step_lists_system_plate_fee_without_amount(self):
@@ -151,8 +152,8 @@ class OrderWizardSlides1020Tests(TestCase):
         self.assertEqual(draft.data.get("delivery_method"), "direct_delivery")
         page = self.client.get(reverse("order_create"), {"draft": draft.pk, "step": "delivery"}).content.decode()
         self.assertIn('id="delivery-destination-field" data-conditional="delivery-destination">', page)
-        self.assertNotIn("conditional-required", page)
-        self.assertNotIn('byId("id_delivery_destination").required', page)
+        self.assertNotIn("conditional-required", order_form_text(page))
+        self.assertNotIn('byId("id_delivery_destination").required', order_form_text(page))
         self.assertIn("客人還沒決定可先留空，交車前再補上。", page)
 
 
@@ -183,7 +184,7 @@ class DeliveryDestinationReminderTests(TestCase):
         for order in (filled, pickup):
             self.assertFalse(order.delivery_destination_missing)
             page = self.client.get(reverse("order_detail", args=[order.pk]), {"tab": "delivery"}).content.decode()
-            self.assertNotIn('id="delivery-destination-reminder"', page)
+            self.assertNotIn('id="delivery-destination-reminder"', order_form_text(page))
 
     def test_existing_custom_installment_order_still_shows_and_saves(self):
         # T-23：原本勾選自訂分期的訂單，訂單頁照常帶出自訂資料，勾選狀態隨表單保留。

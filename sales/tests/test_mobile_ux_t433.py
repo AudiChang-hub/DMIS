@@ -14,6 +14,7 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from sales.tests import test_order_wizard as wizard_tests
+from sales.tests.order_form_page import order_form_text
 
 STATIC = Path(settings.BASE_DIR) / "static"
 TEMPLATES = Path(settings.BASE_DIR) / "templates"
@@ -89,7 +90,7 @@ class WizardMobileTidyPageTests(TestCase):
         self.assertIn(">刪除草稿</button>", nav)
 
     def test_scripts_handle_both_delete_buttons(self):
-        page = self.step_page("owner")
+        page = order_form_text(self.step_page("owner"))
         self.assertIn('const draftDeleteButtons = [...document.querySelectorAll(".draft-delete-button")];', page)
         enable = page.split("function enableDraftDelete(draftPk) {", 1)[1].split("\n  }\n", 1)[0]
         self.assertIn("draftDeleteButtons.forEach(button => { button.hidden = false; });", enable)

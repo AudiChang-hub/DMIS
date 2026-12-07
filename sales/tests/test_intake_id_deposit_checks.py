@@ -10,6 +10,7 @@ from sales.models import PaymentRecord, SalesOrder
 from sales.services.identity_number import owner_id_number_problem, validate_taiwan_id
 from sales.tests import test_drafts
 from sales.tests import test_order_wizard as wizard_tests
+from sales.tests.order_form_page import order_form_text
 
 
 class OwnerIdNumberRuleTests(SimpleTestCase):
@@ -47,7 +48,7 @@ class IntakeIdDepositTests(TestCase):
             self.assertEqual(response.status_code, 200)
             page = response.content.decode()
             self.assertIn('data-wizard-panel="owner"', page)
-            self.assertNotIn('data-wizard-panel="owner" hidden', page)
+            self.assertNotIn('data-wizard-panel="owner" hidden', order_form_text(page))
             field = page.split('id="id_owner_id_number"', 1)[1].split("</div>", 1)[0]
             self.assertIn(words, field)
         self.assertEqual(self.post("owner", draft=self.draft(), owner_id_number="A123456789").status_code, 302)
@@ -77,7 +78,7 @@ class IntakeIdDepositTests(TestCase):
         response = self.post("deposit", draft=draft, deposit_amount="800000", deposit_method="cash")
         self.assertEqual(response.status_code, 200)
         page = response.content.decode()
-        self.assertNotIn('data-wizard-panel="deposit" hidden', page)
+        self.assertNotIn('data-wizard-panel="deposit" hidden', order_form_text(page))
         field = page.split('id="id_deposit_amount"', 1)[1].split("</div>", 1)[0]
         match = re.search(r"訂金 800,000 元比這張單的總價 ([\d,]+) 元還多", field)
         self.assertIsNotNone(match, field)
@@ -100,7 +101,7 @@ class IntakeIdDepositTests(TestCase):
         self.assertNotIn("元比這張單的總價", field)
 
     def test_page_has_live_hints(self):
-        page = self.client.get(reverse("order_create")).content.decode()
+        page = order_form_text(self.client.get(reverse("order_create")))
         self.assertIn("function ownerIdProblem", page)
         self.assertIn("ownerIdNumber.setCustomValidity(problem)", page)
         self.assertIn("data-deposit-over-hint", page)

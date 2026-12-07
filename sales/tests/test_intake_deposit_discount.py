@@ -12,6 +12,7 @@ from sales.models import (
 )
 from sales.services.document_signing import contract_terms
 from sales.tests import test_order_intake as fixtures
+from sales.tests.order_form_page import order_form_text
 
 
 class IntakeFixtures(TestCase):
@@ -50,9 +51,9 @@ class IntakeDepositDiscountTests(IntakeFixtures):
         page = self.client.get(reverse("order_start"), {"classic": "1"}).content.decode()
         # 1.86.26：牌險費只有一層一格，不再包卡片；試算欄位在隱藏區。
         self.assertIn('<div class="conditional-panel plate-fee-only">', page)
-        self.assertNotIn("<summary>牌險費</summary>", page)
+        self.assertNotIn("<summary>牌險費</summary>", order_form_text(page))
         self.assertIn('name="plate_insurance_fee"', page)
-        self.assertNotIn('name="plate_insurance_fee" disabled', page)
+        self.assertNotIn('name="plate_insurance_fee" disabled', order_form_text(page))
         hidden = page.split('<div class="conditional-panel plate-fee-only">', 1)[1].split('id="gas-registration-calculator"', 1)[0]
         self.assertIn('name="registration_plate_fee"', hidden)
 
@@ -61,7 +62,7 @@ class IntakeDepositDiscountTests(IntakeFixtures):
         page = self.client.get(reverse("order_start"), {"classic": "1"}).content.decode()
         self.assertIn('<div class="subsection deposit-subsection" id="deposit-subsection">', page)
         self.assertIn('name="deposit_amount"', page)
-        self.assertNotIn('name="deposit_amount" disabled', page)
+        self.assertNotIn('name="deposit_amount" disabled', order_form_text(page))
         # 其他財務段落仍隱藏。
         self.assertIn('<details class="card registration-fee-card" open hidden><summary>領牌規費與強制險', page)
         today = timezone.localdate()
@@ -84,7 +85,7 @@ class IntakeDepositDiscountTests(IntakeFixtures):
         self.assertFalse(page.context["intake_finance_editable"])
         body = page.content.decode()
         self.assertIn('id="deposit-subsection">', body)
-        self.assertNotIn('id="deposit-subsection" hidden', body)
+        self.assertNotIn('id="deposit-subsection" hidden', order_form_text(body))
         self.assertTrue(page.context["form"].fields["commission_recipient"].disabled)
         order = self.assert_created(self.submit_to(
             "order_start", deposit_amount="3000", deposit_date="2026-11-07", deposit_method="cash", vehicle_price="1",
@@ -99,7 +100,7 @@ class IntakeDepositDiscountTests(IntakeFixtures):
         # 使用者 2026-10-20 T-29 方案 A：建單填了訂金就算已收妥，沒有「已收到這筆訂金」勾選。
         self.client.force_login(self.root)
         page = self.client.get(reverse("order_create"), {"classic": "1"}).content.decode()
-        self.assertNotIn('name="deposit_received"', page)
+        self.assertNotIn('name="deposit_received"', order_form_text(page))
         self.assertIn("填了就視為已收到，建立訂單時直接入帳。", page)
         # 有填訂金就必須選付款方式。
         response = self.submit_to("order_create", deposit_amount="3000", deposit_method="")

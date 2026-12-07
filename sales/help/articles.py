@@ -323,7 +323,7 @@ ARTICLES = (
         ),
         rules=("系統無法判斷證件真偽，也不比對正反面是否同一人，一定要人工核對。", "居留證只會轉成橫式，上下方向要自己確認。"),
         related=("create-order",), replaces=("ocr", "order-attachments"), access=("order_start",),
-        depends=("sales/_order_owner_section.html", "sales/_order_form_scripts.html"), verified="2.45.1",
+        depends=("sales/_order_owner_section.html", "static/js/order-form.js"), verified="2.45.1",
     ),
     Article(
         slug="find-order", title="找一張訂單", group="daily",
@@ -520,7 +520,7 @@ ARTICLES = (
         rules=("計價基準：有分期用分期總價；全部刷卡用刷卡價；其他用現金價。",
                "尾款＝分期外應收－訂金；分期外應收＝自付車款＋選號費＋配件＋開辦費＋其他費用－已核准優惠。"),
         related=("create-order",), replaces=("multi-payment",), access=("order_start",),
-        depends=("sales/_order_form_content.html", "sales/_order_form_scripts.html"), verified="2.45.1",
+        depends=("sales/_order_form_content.html", "static/js/order-form.js"), verified="2.45.1",
     ),
     Article(
         slug="drafts", title="接續或刪除草稿", group="sometimes",

@@ -11,6 +11,7 @@ from pypdf import PdfReader
 from sales.models import AccessoryLine, SalesOrder, SignatureMethod
 from sales.services.document_signing import decode_signature
 from sales.tests import test_order_flow as flow
+from sales.tests.order_form_page import order_form_text
 
 
 def signature_data_url(blank=False, mode="RGBA", color=(20, 20, 20, 255)):
@@ -119,7 +120,7 @@ class DocumentSigningTests(TestCase):
         self.assertTrue(order.has_signed_contract)
         self.assertTrue(order.has_privacy_consent)
         detail = self.client.get(reverse("order_detail", args=[order.pk]), {"tab": "documents"})
-        self.assertNotContains(detail, "需重簽")
+        self.assertNotIn("需重簽", order_form_text(detail))
         # 個資同意書仍有效電子簽署，訂單頁照樣可以印含簽名的副本。
         self.assertContains(detail, "選擇副本聯別")
 
@@ -352,7 +353,7 @@ class TaxConsentSigningTests(TestCase):
         upload = self.client.post(reverse("tax_consent_upload", args=[order.pk]), {})
         self.assertEqual(upload.status_code, 404)
         detail = self.client.get(reverse("order_detail", args=[order.pk]), {"tab": "documents"})
-        self.assertNotContains(detail, reverse("tax_consent_upload", args=[order.pk]))
+        self.assertNotIn(reverse("tax_consent_upload", args=[order.pk]), order_form_text(detail))
         self.assertContains(detail, "尚未簽署")
         self.assertEqual(order.signed_document_status, "尚未簽署")
         self.sign(order, ("privacy",))

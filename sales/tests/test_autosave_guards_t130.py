@@ -39,6 +39,7 @@ from sales.models import (
 from sales.services.deposit_step import save_deposit_step
 from sales.services.order_steps import order_step_url
 from sales.tests.test_inplace_uploads import png
+from sales.tests.order_form_page import order_form_text
 
 Doc = RegistrationDocument.DocumentType
 STATIC = Path(settings.BASE_DIR) / "static"
@@ -99,7 +100,7 @@ class LockConfirmRegistrationTests(TestCase):
         # 文件選填、上傳不跳卡（T-145）；按「確認完成」才跳確認卡並完成（T-172 A′，不自動跳出）。
         self.assertNotIn("confirm=", response["Location"])
         page = self.client.get(order_step_url(self.order.pk, "registration")).content.decode()
-        self.assertNotIn("data-lock-auto", page)
+        self.assertNotIn("data-lock-auto", order_form_text(page))
         self.assertIn('data-lock-confirm="確認領牌完成"', page)
         self.assertIn(">確認完成</button>", page)
         self.client.post(reverse("registration_complete", args=[self.order.pk]))
@@ -138,7 +139,7 @@ class LockConfirmRegistrationTests(TestCase):
         # T-338：同一個提示多了自動儲存換新用的 data-vehicle-cost-warning，文字與顯示條件不變。
         warning = '<div class="message warning" data-vehicle-cost-warning>目前找不到符合此車型與領牌日期的成本規則，補建前無法完成領牌。</div>'
         page = self.client.get(order_step_url(self.order.pk, "registration")).content.decode()
-        self.assertNotIn(warning, page, "成本規則適用（2026/10/29）時不警告")
+        self.assertNotIn(warning, order_form_text(page), "成本規則適用（2026/10/29）時不警告")
         self.client.post(reverse("registration_save", args=[self.order.pk]),
                          {"registration_date": "2025-12-31", "final_plate_number": "ABC-1234"}, HTTP_X_ORDER_WORKSPACE="1")
         self.order.refresh_from_db()
@@ -147,7 +148,7 @@ class LockConfirmRegistrationTests(TestCase):
         self.assertIn(warning, page, "規則 2026/01/01 才生效，領牌日 2025/12/31 找不到規則就要警告（沒有縣市也一樣）")
         SalesOrder.objects.filter(pk=self.order.pk).update(registration_date=None)
         page = self.client.get(order_step_url(self.order.pk, "registration")).content.decode()
-        self.assertNotIn(warning, page, "還沒填領牌日不檢查")
+        self.assertNotIn(warning, order_form_text(page), "還沒填領牌日不檢查")
 
     def test_order_page_has_save_state_and_lock_confirm_assets(self):
         page = self.client.get(reverse("order_detail", args=[self.order.pk])).content.decode()

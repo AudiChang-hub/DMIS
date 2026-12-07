@@ -12,6 +12,7 @@ from sales.services.customer_receivable import default_customer_balance
 from sales.services.operations_sync import sync_order_operations
 from sales.services.settlement_cost import apply_order_settlement_cost
 from sales.tests import test_completed_order_corrections as correction_tests
+from sales.tests.order_form_page import order_form_text
 
 
 class CostEstimateAndPlateSelectionTests(TestCase):
@@ -90,8 +91,8 @@ class CostEstimateAndPlateSelectionTests(TestCase):
                 pdf = PdfReader(BytesIO(build_order_contract_pdf(order)))
                 pdf_text = "".join(item.extract_text() for item in pdf.pages)
                 # 訂單頁「成交金額與尾款試算」與「尾款計算」已拿掉（使用者 2026-11-09 T-137 p7），選號費改看訂購單與收支的選號收入。
-                self.assertNotIn("<dt>選號</dt>", page)
-                self.assertNotIn("＋ 選號", page)
+                self.assertNotIn("<dt>選號</dt>", order_form_text(page))
+                self.assertNotIn("＋ 選號", order_form_text(page))
                 self.assertEqual("選號費" in pdf_text, shown)
 
     def test_plate_selection_fee_counts_before_registration_date(self):

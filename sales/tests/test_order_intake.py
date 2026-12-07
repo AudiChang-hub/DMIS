@@ -9,6 +9,7 @@ from sales.access.models import ScreenAccessGrant, UserAccessState
 from sales.models import SalesOrder, SalesSource, OrderAccountProfile, OrderDraft, OrderEvent, VehiclePriceVersion, OrderIntakeAttachment
 from sales.services.order_next_actions import build_order_next_actions
 from . import test_drafts as fixtures
+from sales.tests.order_form_page import order_form_text
 
 
 class OrderIntakeTests(TestCase):
@@ -50,7 +51,7 @@ class OrderIntakeTests(TestCase):
         self.assertNotEqual(build_order_next_actions(order).primary.key, "receive-order")
         self.assertIn("接單", OrderEvent.objects.get(order=order, event_type="created").description)
         self.assertNotContains(self.client.get(reverse("dashboard")), "?status=intake_pending")
-        self.assertNotContains(self.client.get(reverse("order_detail", args=[order.pk])), "由我接單")
+        self.assertNotIn("由我接單", order_form_text(self.client.get(reverse("order_detail", args=[order.pk]))))
         with self.assertRaises(NoReverseMatch):
             reverse("order_receive", args=[order.pk])
         self.assertNotIn("intake_pending", SalesOrder.Status.values)
@@ -68,9 +69,9 @@ class OrderIntakeTests(TestCase):
 
     def test_source_choices_are_store_dealer_platform(self):
         page = self.client.get(reverse("order_create"), {"classic": "1"}).content.decode()
-        self.assertNotIn("代合作車行開單", page)
-        self.assertNotIn("由我接單", page)
-        self.assertNotIn("assisted", page)
+        self.assertNotIn("代合作車行開單", order_form_text(page))
+        self.assertNotIn("由我接單", order_form_text(page))
+        self.assertNotIn("assisted", order_form_text(page))
         self.assertEqual([label for _value, label in SalesOrder.SourceType.choices], ["本店", "車行", "網路平台"])
 
     def test_gift_grant_without_pricing_creates_zero_gift(self):

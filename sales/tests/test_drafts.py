@@ -18,6 +18,7 @@ from sales.models import (
     VehicleColor,
     VehicleModel,
 )
+from sales.tests.order_form_page import order_form_text
 
 
 class OrderDraftTests(TestCase):
@@ -102,14 +103,12 @@ class OrderDraftTests(TestCase):
 
     def test_autosave_creates_and_updates_draft_with_conflict_protection(self):
         create_page = self.client.get(reverse("order_create"))
-        self.assertContains(create_page, 'id="draft-delete-button"')
-        self.assertContains(create_page, 'id="draft-delete-form"')
-        self.assertContains(create_page, "enableDraftDelete(data.id)")
-        self.assertContains(
-            create_page,
-            'id="draft-delete-button"',
-        )
-        self.assertContains(create_page, "hidden")
+        create_text = order_form_text(create_page)
+        self.assertIn('id="draft-delete-button"', create_text)
+        self.assertIn('id="draft-delete-form"', create_text)
+        self.assertIn("enableDraftDelete(data.id)", create_text)
+        self.assertIn('id="draft-delete-button"', create_text)
+        self.assertIn("hidden", create_text)
 
         response = self.client.post(
             reverse("draft_save"),

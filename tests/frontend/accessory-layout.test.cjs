@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const css = fs.readFileSync('static/css/app.css', 'utf8');
 const row = fs.readFileSync('templates/sales/_order_accessory_row.html', 'utf8');
 const form = fs.readFileSync('templates/sales/_order_form_content.html', 'utf8');
-const scripts = fs.readFileSync('templates/sales/_order_form_scripts.html', 'utf8');
+const scripts = fs.readFileSync('static/js/order-form.js', 'utf8');
 
 // 配件精簡列（使用者 2026-10-21 T-50）：依配件區寬度排版，寬版一個配件一列、欄名在表頭。
 test('寬版一個配件一列，數量、類型、金額依內容給固定欄寬，表頭與列同一組欄寬', () => {

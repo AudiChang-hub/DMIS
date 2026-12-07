@@ -15,6 +15,7 @@ from sales.services.dealer_commission import apply_order_dealer_commission
 from sales.services.dealer_settlement import dealer_settlement
 from sales.services.finance_ledger import finance_totals, ledger_fields
 from sales.services.operations_sync import sync_order_operations
+from sales.tests.order_form_page import order_form_text
 
 
 class FinanceLedgerTestBase(TestCase):
@@ -473,7 +474,7 @@ class FinanceStepPageTests(FinanceLedgerTestBase):
         self.assertIn('data-settlement-term="vehicle_price">79,800<', finance)
         self.assertEqual(page.count("data-dealer-settlement"), 1)
         delivery = page.split('id="panel-delivery"', 1)[1]
-        self.assertNotIn("data-dealer-settlement", delivery)
+        self.assertNotIn("data-dealer-settlement", order_form_text(delivery))
 
     def test_plate_variance_confirm_lives_in_strip_once(self):
         order = self.make_order()
@@ -494,7 +495,7 @@ class FinanceStepPageTests(FinanceLedgerTestBase):
 
     def test_non_dealer_order_has_no_settlement(self):
         page, _finance = self.finance_panel(self.make_order(source_type="store", source=self.staff))
-        self.assertNotIn("data-dealer-settlement", page)
+        self.assertNotIn("data-dealer-settlement", order_form_text(page))
 
     def test_store_order_hides_dealer_receipt_fields(self):
         _page, finance = self.finance_panel(self.make_order(source_type="store", source=self.staff))

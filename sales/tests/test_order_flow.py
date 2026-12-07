@@ -60,6 +60,7 @@ from sales.forms import RegistrationStageForm
 from sales.services.secret_fields import decrypt_secret
 from sales.services.vehicle_model_family import correct_vehicle_model_year
 from sales.tests.campaign_helpers import legacy_incentive_rule
+from sales.tests.order_form_page import order_form_text
 
 
 def uploaded_test_pdf(filename="document.pdf"):
@@ -173,13 +174,14 @@ class OrderFlowTests(TestCase):
 
         response = self.client.get(reverse("order_detail", args=[order.pk]), {"tab": "order"})
         self.assertEqual(response.status_code, 200)
+        content = order_form_text(response)
         # 1.82.0：訂單頁直接編輯並自動儲存，沒有「編輯訂單」按鈕與取消／儲存鈕；領牌日由領牌步驟維護。
-        self.assertContains(response, 'id="order-form"')
-        self.assertContains(response, "data-inline-order")
-        self.assertNotContains(response, "取消修改")
-        self.assertNotContains(response, ">編輯訂單</a>")
-        self.assertContains(response, "beforeunload")
-        self.assertContains(response, '<input type="hidden" name="registration_date"')
+        self.assertIn('id="order-form"', content)
+        self.assertIn("data-inline-order", content)
+        self.assertNotIn("取消修改", content)
+        self.assertNotIn(">編輯訂單</a>", content)
+        self.assertIn("beforeunload", content)
+        self.assertIn('<input type="hidden" name="registration_date"', content)
 
         order.status = SalesOrder.Status.DELIVERED_DOCS_PENDING
         order.save(update_fields=["status", "updated_at"])
@@ -2723,11 +2725,12 @@ class OrderFlowTests(TestCase):
         self.client.force_login(self.user)
 
         response = self.client.get(reverse("order_create"))
+        content = order_form_text(response)
 
-        self.assertContains(response, "searchable-select.js")
+        self.assertIn("searchable-select.js", content)
         self.assertContains(response, 'data-searchable-select="1"', count=4)
-        self.assertContains(response, "loadVehicleColors")
-        self.assertContains(response, "請先選擇車型")
+        self.assertIn("loadVehicleColors", content)
+        self.assertIn("請先選擇車型", content)
 
     def test_cash_order_clears_installment_details_and_excludes_opening_fee(self):
         order = self.make_order()
@@ -2765,7 +2768,7 @@ class OrderFlowTests(TestCase):
 
     def test_payment_type_change_warns_before_clearing_installment_fields(self):
         template = (
-            __import__("pathlib").Path("templates/sales/_order_form_scripts.html").read_text(
+            __import__("pathlib").Path("static/js/order-form.js").read_text(
                 encoding="utf-8"
             )
         )
@@ -3090,7 +3093,7 @@ class OrderFlowTests(TestCase):
         self.assertContains(response, "data-document-upload")
         self.assertContains(response, "data-auto-upload")
         # 補助文件一律可上傳（T-128），沒有汰舊也不藏上傳鈕。
-        self.assertNotContains(response, "data-subsidy-upload-control hidden")
+        self.assertNotIn("data-subsidy-upload-control hidden", order_form_text(response))
         self.assertContains(response, reverse("contract_upload", args=[order.pk]))
         self.assertContains(
             response, reverse("privacy_consent_upload", args=[order.pk])
@@ -3098,7 +3101,7 @@ class OrderFlowTests(TestCase):
         self.assertContains(response, "領牌資料與文件")
         self.assertContains(response, "車輛交付")
         self.assertContains(response, "配車後開放")
-        self.assertNotContains(response, "workflow-strip")
+        self.assertNotIn("workflow-strip", order_form_text(response))
 
         script = Path("static/js/order-workspace.js").read_text(encoding="utf-8")
         self.assertIn("searchParams.set('tab', key)", script)
@@ -3158,9 +3161,9 @@ class OrderFlowTests(TestCase):
 
         detail = self.client.get(reverse("order_detail", args=[order.pk]))
         self.assertContains(detail, 'data-subsidy-form')
-        self.assertNotContains(detail, 'data-subsidy-save-dock')
+        self.assertNotIn('data-subsidy-save-dock', order_form_text(detail))
         self.assertContains(detail, "修改後會自動儲存")
-        self.assertNotContains(detail, "修改補助基本資料")
+        self.assertNotIn("修改補助基本資料", order_form_text(detail))
 
         response = self.client.post(
             reverse("subsidy_data_update", args=[order.pk]),
@@ -3212,7 +3215,7 @@ class OrderFlowTests(TestCase):
         detail = self.client.get(reverse("order_detail", args=[order.pk]))
         self.assertContains(detail, 'data-subsidy-form')
         # 2026-10-22 T-81 方案 A：不再手動勾「申請汰舊／政府補助」，加入汰舊類補助項目就啟用。
-        self.assertNotContains(detail, "申請汰舊／政府補助")
+        self.assertNotIn("申請汰舊／政府補助", order_form_text(detail))
         SubsidyProgram.objects.update_or_create(name="汰舊換新", defaults={"category": "other", "requires_old_vehicle": True, "active": True})[0]
 
         response = self.client.post(
@@ -3265,8 +3268,8 @@ class OrderFlowTests(TestCase):
 
         inactive_detail = self.client.get(reverse("order_detail", args=[order.pk]))
         # 2026-10-22 T-81：畫面不再有開關（改由補助項目推導），端點保留。
-        self.assertNotContains(inactive_detail, "data-subsidy-toggle-url")
-        self.assertNotContains(inactive_detail, "data-subsidy-upload-control hidden")
+        self.assertNotIn("data-subsidy-toggle-url", order_form_text(inactive_detail))
+        self.assertNotIn("data-subsidy-upload-control hidden", order_form_text(inactive_detail))
 
         response = self.client.post(
             reverse("subsidy_toggle", args=[order.pk]),
@@ -3291,7 +3294,7 @@ class OrderFlowTests(TestCase):
 
         active_detail = self.client.get(reverse("order_detail", args=[order.pk]))
         self.assertContains(active_detail, "data-subsidy-upload-control")
-        self.assertNotContains(active_detail, "data-subsidy-upload-control hidden")
+        self.assertNotIn("data-subsidy-upload-control hidden", order_form_text(active_detail))
 
     def test_subsidy_toggle_rejects_stale_revision_and_cancelled_order(self):
         order = self.make_order()
@@ -3773,12 +3776,12 @@ class OrderFlowTests(TestCase):
         self.client.force_login(self.user)
 
         detail = self.client.get(reverse("order_detail", args=[order.pk]))
-        self.assertNotContains(detail, "監理站單據")
+        self.assertNotIn("監理站單據", order_form_text(detail))
         self.assertContains(detail, "強制險單")
         self.assertContains(detail, "data-document-upload")
         self.assertContains(detail, "data-auto-upload")
         self.assertContains(detail, "document-upload-progress.js")
-        self.assertNotContains(detail, "this.form.submit()")
+        self.assertNotIn("this.form.submit()", order_form_text(detail))
         progress_script = Path("static/js/document-upload-progress.js").read_text(
             encoding="utf-8"
         )
@@ -3902,8 +3905,8 @@ class OrderFlowTests(TestCase):
             {"registration_date": "2026-07-29", "final_plate_number": "abc-1234"},
             follow=True,
         )
-        self.assertNotContains(response, missing)
-        self.assertNotContains(response, "找不到適用的車輛結算成本規則")
+        self.assertNotIn(missing, order_form_text(response))
+        self.assertNotIn("找不到適用的車輛結算成本規則", order_form_text(response))
         # 領牌步驟的金額摘要（T-99）：車輛結算成本卡標「人工輸入」，金額靠右。
         self.assertContains(response, '<span class="ledger-tag ledger-tag--manual">人工輸入</span>')
         self.assertContains(response, "<dt>結算成本</dt><dd>$60,000</dd>")
@@ -3954,7 +3957,7 @@ class OrderFlowTests(TestCase):
         self.assertEqual(order.status, SalesOrder.Status.DELIVERY_PENDING)
         self.assertTrue(OrderEvent.objects.filter(order=order, event_type="registration_completed").exists())
         page = self.client.get(order_step_url(order.pk, "registration")).content.decode()
-        self.assertNotIn("data-lock-confirm=\"確認領牌完成\"", page)
+        self.assertNotIn("data-lock-confirm=\"確認領牌完成\"", order_form_text(page))
 
     def test_registration_can_be_completed_after_required_uploads(self):
         order = self.make_order()
@@ -4664,7 +4667,7 @@ class OrderFlowTests(TestCase):
 
         # 使用者 2026-10-21：訂單頁不再顯示浮水印證件入口；列印服務本身照舊可用。
         detail = self.client.get(reverse("order_detail", args=[order.pk]))
-        self.assertNotContains(detail, "列印／下載浮水印證件")
+        self.assertNotIn("列印／下載浮水印證件", order_form_text(detail))
 
     def test_privacy_consent_can_be_uploaded_separately(self):
         order = self.make_order()
@@ -4779,31 +4782,23 @@ class OrderFlowTests(TestCase):
         inventory_response = self.client.get(reverse("inventory_create"))
 
         self.assertEqual(order_response.status_code, 200)
-        self.assertContains(order_response, "訂單精靈")
-        self.assertContains(order_response, "車款與車價")
-        self.assertNotContains(order_response, "手機下單")
-        self.assertContains(order_response, "editing-presence")
-        self.assertContains(order_response, "refreshDraftPresence")
-        self.assertContains(order_response, "自動辨識姓名")
-        self.assertContains(order_response, "移除正面照片")
-        self.assertContains(order_response, "移除反面照片")
-        self.assertContains(order_response, "ocrRequestVersion")
-        self.assertContains(order_response, "identity-compare")
-        self.assertContains(order_response, "form-validation-summary")
-        self.assertContains(order_response, "requestPhotoVersion")
-        self.assertContains(
-            order_response,
-            # 油車沒有領牌日時依訂單日預估牌險（使用者 2026-10-19）。
-            "依訂單日預估，領牌時重算",
-        )
-        self.assertContains(
-            order_response,
-            'name="registration_date"',
-        )
-        self.assertNotContains(
-            order_response,
-            '<input type="date" name="registration_date"',
-        )
+        order_text = order_form_text(order_response)
+        self.assertIn("訂單精靈", order_text)
+        self.assertIn("車款與車價", order_text)
+        self.assertNotIn("手機下單", order_text)
+        self.assertIn("editing-presence", order_text)
+        self.assertIn("refreshDraftPresence", order_text)
+        self.assertIn("自動辨識姓名", order_text)
+        self.assertIn("移除正面照片", order_text)
+        self.assertIn("移除反面照片", order_text)
+        self.assertIn("ocrRequestVersion", order_text)
+        self.assertIn("identity-compare", order_text)
+        self.assertIn("form-validation-summary", order_text)
+        self.assertIn("requestPhotoVersion", order_text)
+        # 油車沒有領牌日時依訂單日預估牌險（使用者 2026-10-19）。
+        self.assertIn("依訂單日預估，領牌時重算", order_text)
+        self.assertIn('name="registration_date"', order_text)
+        self.assertNotIn('<input type="date" name="registration_date"', order_text)
         order_form_template = (
             # 1.86.26：牌險試算欄位拆到 _registration_fee_details.html，建單與訂單頁共用。
             __import__("pathlib").Path("templates/sales/_registration_fee_details.html").read_text(
@@ -4814,30 +4809,24 @@ class OrderFlowTests(TestCase):
             "{{ form.registration_date.as_hidden }}",
             order_form_template,
         )
-        self.assertContains(order_response, "showSavedPhoto")
-        self.assertContains(order_response, "正在辨識證件資料")
-        self.assertContains(order_response, "可上傳身分證正反面（選填）")
-        self.assertContains(
-            order_response,
-            "法人不使用證件自動辨識，請自行填寫公司名稱、統一編號、公司地址與聯絡資料。",
-        )
-        self.assertContains(
-            order_response,
-            'showConditional("corporate", ownerType.value === "corporate")',
-        )
-        self.assertContains(order_response, "沒有證件也可以直接填寫")
-        self.assertContains(order_response, "data-ocr-confirmation-fields")
-        self.assertContains(order_response, "is-floating-processing")
-        self.assertNotContains(order_response, "data-ocr-photo-progress")
-        self.assertContains(order_response, 'role="status"')
-        self.assertContains(order_response, 'setOcrState("processing")')
-        self.assertContains(order_response, "applyOcrResult();")
-        self.assertContains(order_response, 'setOcrState("manual"')
-        self.assertContains(order_response, 'aria-current="step"')
-        self.assertContains(order_response, "updateActiveSection")
-        self.assertNotContains(order_response, "data-save-draft")
-        self.assertNotContains(order_response, ">暫存</button>")
-        content = order_response.content.decode()
+        self.assertIn("showSavedPhoto", order_text)
+        self.assertIn("正在辨識證件資料", order_text)
+        self.assertIn("可上傳身分證正反面（選填）", order_text)
+        self.assertIn("法人不使用證件自動辨識，請自行填寫公司名稱、統一編號、公司地址與聯絡資料。", order_text)
+        self.assertIn('showConditional("corporate", ownerType.value === "corporate")', order_text)
+        self.assertIn("沒有證件也可以直接填寫", order_text)
+        self.assertIn("data-ocr-confirmation-fields", order_text)
+        self.assertIn("is-floating-processing", order_text)
+        self.assertNotIn("data-ocr-photo-progress", order_text)
+        self.assertIn('role="status"', order_text)
+        self.assertIn('setOcrState("processing")', order_text)
+        self.assertIn("applyOcrResult();", order_text)
+        self.assertIn('setOcrState("manual"', order_text)
+        self.assertIn('aria-current="step"', order_text)
+        self.assertIn("updateActiveSection", order_text)
+        self.assertNotIn("data-save-draft", order_text)
+        self.assertNotIn(">暫存</button>", order_text)
+        content = order_text
         self.assertEqual(content.count('id="id_owner_name"'), 1)
         self.assertEqual(content.count('id="id_owner_id_number"'), 1)
         self.assertEqual(content.count('id="id_owner_birth_date"'), 1)
@@ -4850,20 +4839,20 @@ class OrderFlowTests(TestCase):
             content.index('id="add-other-fee"'),
             content.index('id="other-fee-forms"'),
         )
-        self.assertContains(order_response, 'class="accessory-row dynamic-row')
-        self.assertContains(order_response, "或從手機相簿選擇")
-        self.assertContains(order_response, "＋ 新增費用")
-        self.assertContains(order_response, "data-remove-row")
-        self.assertContains(order_response, "刪除此筆配件")
-        self.assertContains(order_response, "刪除此筆費用")
-        self.assertContains(order_response, "現金")
-        self.assertContains(order_response, "分期")
-        self.assertContains(order_response, "刷卡")
-        self.assertContains(order_response, "分期公司")
-        self.assertContains(order_response, "分期期數")
-        self.assertContains(order_response, "分期開辦費")
-        self.assertContains(order_response, "每期金額")
-        self.assertContains(order_response, "送達地點／託運目的地")
+        self.assertIn('class="accessory-row dynamic-row', order_text)
+        self.assertIn("或從手機相簿選擇", order_text)
+        self.assertIn("＋ 新增費用", order_text)
+        self.assertIn("data-remove-row", order_text)
+        self.assertIn("刪除此筆配件", order_text)
+        self.assertIn("刪除此筆費用", order_text)
+        self.assertIn("現金", order_text)
+        self.assertIn("分期", order_text)
+        self.assertIn("刷卡", order_text)
+        self.assertIn("分期公司", order_text)
+        self.assertIn("分期期數", order_text)
+        self.assertIn("分期開辦費", order_text)
+        self.assertIn("每期金額", order_text)
+        self.assertIn("送達地點／託運目的地", order_text)
         self.assertTrue(order_response.context["form"]["plate_choice"].field.required)
         # 開單必填只留後續流程用得到的欄位（2026-10-14）：交車方式、電話、地址與證件照片改選填。
         form = order_response.context["form"]
@@ -4877,14 +4866,14 @@ class OrderFlowTests(TestCase):
             "old_owner_different", order_response.context["form"].fields
         )
         self.assertNotIn("old_vehicle_tax", order_response.context["form"].fields)
-        self.assertNotContains(order_response, "分期申請金額")
-        self.assertNotContains(order_response, "分期申請日期")
-        self.assertNotContains(order_response, "核准／拒絕日期")
+        self.assertNotIn("分期申請金額", order_text)
+        self.assertNotIn("分期申請日期", order_text)
+        self.assertNotIn("核准／拒絕日期", order_text)
         self.assertLess(content.index("分期資料"), content.index("其他費用"))
         # 分期資料緊接在付款方式與車價之後，排在牌險費前（2026-10-16；1.86.26 建單只剩「牌險費」一格）。
         self.assertLess(content.index("分期資料"), content.index('id="id_plate_insurance_fee"'))
         self.assertNotIn("領牌規費與強制險", content)
-        self.assertNotContains(order_response, "折扣／抵扣")
+        self.assertNotIn("折扣／抵扣", order_text)
         # 新單訂金日期不預填今天（T-130，使用者 2026-11-07）。
         self.assertIsNone(order_response.context["form"]["deposit_date"].value())
         for field_name in (
@@ -4905,7 +4894,7 @@ class OrderFlowTests(TestCase):
         self.assertNotRegex(content, r'<input[^>]*name="deposit_date"[^>]*value="', "訂金日期不預填（T-130）")
         self.assertLess(content.index("id_id_front"), content.index("id_owner_name"))
         self.assertNotIn('capture="environment"', content)
-        self.assertContains(order_response, 'type="date"')
+        self.assertIn('type="date"', order_text)
         self.assertEqual(inventory_response.status_code, 200)
         self.assertContains(inventory_response, "新增進車")
 
@@ -5622,7 +5611,7 @@ class OrderOperationsTests(TestCase):
         self.assertIn('<div class="figure-list__row is-zero"><dt>促銷補助</dt><dd>$0</dd></div>', html)
         self.assertIn('<div class="figure-list__row is-zero"><dt>分期補貼息</dt><dd>$0</dd></div>', html)
         self.assertIn('<dt>預估撥款</dt><dd>$74,000</dd>', html)
-        self.assertNotIn("實銷獎勵 $", html)
+        self.assertNotIn("實銷獎勵 $", order_form_text(html))
         css = Path("static/css/order-finance.css").read_text(encoding="utf-8")
         self.assertIn(".figure-list dd {", css)
         self.assertIn("font-variant-numeric: tabular-nums", css.split(".figure-list dd {", 1)[1].split("}", 1)[0])

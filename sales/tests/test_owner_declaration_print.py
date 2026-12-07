@@ -9,6 +9,7 @@ from django.urls import reverse
 from sales.models import SalesOrder
 from sales.services import form_print
 from sales.tests.test_subsidy_layout_t85_88 import SubsidyPageHelpers
+from sales.tests.order_form_page import order_form_text
 
 
 class OwnerDeclarationPrintTests(SubsidyPageHelpers):
@@ -46,7 +47,7 @@ class OwnerDeclarationPrintTests(SubsidyPageHelpers):
     def test_no_trade_in_no_button(self):
         self.login_admin()
         order, _vehicle = self.make_order()
-        self.assertNotIn("data-declaration-print", self.page(order))
+        self.assertNotIn("data-declaration-print", order_form_text(self.page(order)))
 
     def test_pdf_is_the_form_print_declaration(self):
         order = self.trade_in_order(different=True)

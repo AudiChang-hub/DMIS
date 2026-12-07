@@ -12,6 +12,7 @@ from sales.access.registry import SCREENS
 from sales.models import OrderEvent, PaymentRecord, RegistrationDocument, SalesOrder, SubsidyDocument
 from sales.tests import test_inplace_uploads as inplace
 from sales.tests.test_inplace_uploads import png
+from sales.tests.order_form_page import order_form_text
 
 
 class FileOverviewDeleteTests(inplace.InplaceUploadTests.__bases__[0]):
@@ -97,7 +98,7 @@ class FileOverviewDeleteTests(inplace.InplaceUploadTests.__bases__[0]):
             for screen in SCREENS)
         self.client.force_login(viewer)
         url = reverse("order_item_file_delete", args=[self.order.pk, "payment_proof", payment.pk])
-        self.assertNotIn(url, self.detail())
+        self.assertNotIn(url, order_form_text(self.detail()))
         self.client.post(url)
         payment.refresh_from_db()
         self.assertTrue(payment.proof)

@@ -11,6 +11,7 @@ from sales.access.models import ScreenAccessGrant, UserAccessState, UserAccessRe
 from sales.access.services import AccessPolicy
 from sales.models import SalesOrder, OrderDraft, OrderIntakeAttachment, InstallmentCompany, InstallmentPlanVersion, InstallmentPlanOption
 from sales.tests import test_order_intake as intake_fixtures
+from sales.tests.order_form_page import order_form_text
 
 
 class ReceptionEntryTests(TestCase):
@@ -139,7 +140,7 @@ class ReceptionEntryTests(TestCase):
         self.assertContains(response, 'aria-label="主要選單"')
         self.assertContains(response, 'href="/orders/"')
         self.assertContains(response, f'<a href="{reverse("dashboard")}">首頁</a>', html=True)
-        self.assertNotContains(response, "離開接待")
+        self.assertNotIn("離開接待", order_form_text(response))
         self.assertContains(response, reverse("intake_draft_save"))
         self.assertContains(response, reverse("intake_installment_options"))
         listing = self.client.get(reverse("order_list"))
@@ -159,7 +160,7 @@ class ReceptionEntryTests(TestCase):
                 self.assertLess(nav.index(">首頁</a>"), nav.index(">建立訂單</a>"))
                 self.assertContains(page, f'<a class="brand" href="{reverse("dashboard")}">')
                 self.assertContains(page, 'href="/orders/"')
-                self.assertNotContains(page, "離開接待")
+                self.assertNotIn("離開接待", order_form_text(page))
             self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
         self.client.logout()
         # 未登入時品牌標誌回到登入頁；已登入回到首頁。

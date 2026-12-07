@@ -7,6 +7,7 @@ from django.urls import reverse
 from sales.forms import SubsidyItemForm
 from sales.models import SalesOrder, SubsidyItem, SubsidyProgram
 from sales.tests import test_completed_order_corrections as correction_tests
+from sales.tests.order_form_page import order_form_text
 
 
 class SubsidyProgramTests(TestCase):
@@ -94,14 +95,14 @@ class SubsidyProgramTests(TestCase):
         gas_page = self.client.get(reverse("order_detail", args=[self.pending.pk]), {"tab": "order"}).content.decode()
         for name in ("新購貨物稅補助", "汰舊換新"):
             self.assertIn(name, gas_page)
-        self.assertNotIn("各縣市環保局 新購", gas_page)
+        self.assertNotIn("各縣市環保局 新購", order_form_text(gas_page))
         self.assertIn("data-subsidy-group", gas_page)
         from sales.models import VehicleModel
         VehicleModel.objects.filter(pk=self.pending.vehicle_model_id).update(energy_type=VehicleModel.EnergyType.ELECTRIC)
         electric_page = self.client.get(reverse("order_detail", args=[self.pending.pk]), {"tab": "order"}).content.decode()
         for name in ("各縣市環保局 新購", "各縣市環保局 汰舊", "環境部", "產業發展署 新購", "產業發展署 汰舊"):
             self.assertIn(name, electric_page)
-        self.assertNotIn(">新購貨物稅補助<", electric_page)
+        self.assertNotIn(">新購貨物稅補助<", order_form_text(electric_page))
         new, old = (SubsidyProgram.objects.get(name=f"各縣市環保局 {kind}") for kind in ("新購", "汰舊"))
         self.assertEqual(new.exclusive_group, old.exclusive_group)
         response = self.edit([new, old], vehicle_energy_type="electric")

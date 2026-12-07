@@ -30,6 +30,7 @@ from sales.services.payment_ledger import refund_overpayment, reverse_payment
 from sales.tests.test_payment_ledger import PaymentLedgerTests
 from sales.tests.test_intake_deposit_discount import IntakeFixtures
 from sales.tests.test_order_return import ReturnFixtures
+from sales.tests.order_form_page import order_form_text
 
 GONE_PROMPTS = ("請留下調整原因", "系統會要求記錄原因", "車價調整原因", "優惠原因", "有優惠時必填")
 
@@ -114,10 +115,11 @@ class IntakeWithoutReasonTests(IntakeFixtures):
         self.client.force_login(self.root)
         page = self.client.get(reverse("order_create"))
         self.assertEqual(page.status_code, 200)
+        content = order_form_text(page)
         for text in (*GONE_PROMPTS, "vehicle_price_adjustment_reason", "intake_discount_reason"):
             with self.subTest(text=text):
-                self.assertNotContains(page, text)
-        self.assertContains(page, "成交價不同時直接修改即可")
+                self.assertNotIn(text, content)
+        self.assertIn("成交價不同時直接修改即可", content)
 
     def test_old_price_reason_is_kept_but_no_longer_shown(self):
         # 使用者 2026-11-09 T-137 p7：重複區塊直接刪除，舊資料的調價說明留在資料庫、畫面不再顯示。
@@ -126,7 +128,7 @@ class IntakeWithoutReasonTests(IntakeFixtures):
         order = SalesOrder.objects.latest("pk")
         SalesOrder.objects.filter(pk=order.pk).update(vehicle_price_adjustment_reason="舊資料的調價說明")
         page = self.client.get(reverse("order_detail", args=[order.pk]))
-        self.assertNotContains(page, "舊資料的調價說明")
+        self.assertNotIn("舊資料的調價說明", order_form_text(page))
         self.assertEqual(SalesOrder.objects.get(pk=order.pk).vehicle_price_adjustment_reason, "舊資料的調價說明")
 
 

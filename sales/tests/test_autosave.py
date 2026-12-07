@@ -7,6 +7,7 @@ from django.urls import reverse
 
 from sales.models import RegistrationDocument, SalesOrder
 from sales.tests import test_order_flow as flow
+from sales.tests.order_form_page import order_form_text
 
 order_step_url = flow.order_step_url
 
@@ -27,8 +28,8 @@ class OrderAutosaveTests(TestCase):
         self.client.force_login(self.user)
         page = self.client.get(order_step_url(order.pk, "registration")).content.decode()
         self.assertIn('data-workspace-save="registration"', page)
-        self.assertNotIn("儲存領牌資料", page)
-        self.assertNotIn("儲存並完成領牌", page)
+        self.assertNotIn("儲存領牌資料", order_form_text(page))
+        self.assertNotIn("儲存並完成領牌", order_form_text(page))
 
         response = self.workspace_post(reverse("registration_save", args=[order.pk]),
                                        {"registration_date": "2026-07-29", "final_plate_number": "abc-1234"})
@@ -76,7 +77,7 @@ class OrderAutosaveTests(TestCase):
         self.client.force_login(self.user)
         page = self.client.get(reverse("order_detail", args=[order.pk])).content.decode()
         for label in ("儲存補助撥款與舊車資料", "儲存交車前確認", "儲存收支與後續資料", "補助資料已儲存", "data-subsidy-save-dock"):
-            self.assertNotIn(label, page)
+            self.assertNotIn(label, order_form_text(page))
         self.assertIn("data-autosave-status", page)
         # 確認入帳會鎖定金額，勾選前先確認。
         self.assertIn("data-autosave-confirm", page)

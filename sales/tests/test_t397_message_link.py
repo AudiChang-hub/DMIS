@@ -8,6 +8,7 @@ from django.utils.safestring import SafeData
 from sales.services.order_steps import order_step_url
 from sales.tests import test_order_steps as steps
 from sales.views import _message_with_link
+from sales.tests.order_form_page import order_form_text
 
 
 class MessageWithLinkHelperTests(TestCase):
@@ -64,4 +65,4 @@ class DeliveryMessageLinkTests(TestCase):
         toast = page[start:page.index("</div>", start)]
         self.assertRegex(toast, r'^<div class="message error" data-message-toast>\s*<span class="message-text">交付未完成：[^<]+</span>\s*'
                                 r'<button class="message-close" type="button" aria-label="關閉提示" data-message-close>×</button>\s*$')
-        self.assertNotIn("message-link", page)
+        self.assertNotIn("message-link", order_form_text(page))

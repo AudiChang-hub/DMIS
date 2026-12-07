@@ -11,6 +11,7 @@ from sales.models import OrderChange, OrderOperationsProfile, SalesOrder, Store
 from sales.services import historical_delivery
 from sales.services.operations_sync import sync_order_operations
 from sales.tests.imported_fixtures import NO_PLATE, create_imported_order
+from sales.tests.order_form_page import order_form_text
 
 
 class HistoricalDeliveryTests(TestCase):
@@ -53,8 +54,7 @@ class HistoricalDeliveryTests(TestCase):
         self.assertEqual(order.final_plate_number, "NEW-0001")
         self.assertEqual(order.delivered_at.date(), date(2026, 10, 12))
         self.assertTrue(OrderChange.objects.filter(order=order, reason__contains="補登車牌").exists())
-        self.assertNotContains(self.client.get(reverse("order_detail", args=[order.pk])),
-                               reverse("historical_delivery_complete", args=[order.pk]), msg_prefix="完成後不再顯示補登表單")
+        self.assertNotIn(reverse("historical_delivery_complete", args=[order.pk]), order_form_text(self.client.get(reverse("order_detail", args=[order.pk]))), "完成後不再顯示補登表單")
 
     def test_completion_validates_and_staff_cannot_use_it(self):
         create_imported_order(**NO_PLATE)

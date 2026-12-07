@@ -16,6 +16,7 @@ from sales.services import form_print
 from sales.services.tax_consent_pdf import needs_tax_consent
 from sales.tests import test_order_flow as flow
 from sales.tests.test_get_requests_read_only import _written_tables
+from sales.tests.order_form_page import order_form_text
 
 ACCOUNT = "測試銀行 012-3456789"
 
@@ -147,7 +148,7 @@ class TaxConsentOrderPrintTests(TaxConsentBase):
                 html = self.client.get(reverse("order_detail", args=[order.pk]), {"tab": "documents"}).content.decode()
                 form = picker_forms(html)[0]
                 self.assertEqual(re.findall(r'name="part" value="(\w+)" checked', form), ["privacy", "tax_consent"])
-                self.assertNotIn("在行動裝置上簽名", html)
+                self.assertNotIn("在行動裝置上簽名", order_form_text(html))
                 pages = pdf_pages(self.print_documents(order, ["privacy", "tax_consent"], method="post"))
                 self.assertEqual(len(pages), 2)
                 self.assertIn("退稅", pages[1])

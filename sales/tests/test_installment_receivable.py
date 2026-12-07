@@ -12,6 +12,7 @@ from sales.services.customer_receivable import customer_receivable_total, instal
 from sales.services.operations_sync import sync_order_operations
 from sales.services.order_contract_pdf import build_order_contract_pdf
 from sales.tests import test_order_flow as flow
+from sales.tests.order_form_page import order_form_text
 
 
 def pdf_text(order):
@@ -223,7 +224,7 @@ class BalancePaymentLabelTests(TestCase):
         order = self.fdd722()
         self.client.force_login(get_user_model().objects.create_superuser("admin", password="test-only"))
         detail = self.client.get(reverse("order_detail", args=[order.pk])).content.decode()
-        self.assertNotIn("預估尾款", detail)
+        self.assertNotIn("預估尾款", order_form_text(detail))
         overview = self.client.get(reverse("order_overview", args=[order.pk])).content.decode()
         self.assertNotIn("尾款（應收）", overview)
         self.assertNotIn("預估尾款", overview)

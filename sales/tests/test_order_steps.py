@@ -9,6 +9,7 @@ from sales.models import AccessoryLine, DeliveryRecord, PaymentRecord, SalesOrde
 from sales.services.order_next_actions import build_order_next_actions
 from sales.services.order_steps import build_order_steps, order_step_url
 from sales.tests import test_order_lifecycle as lifecycle
+from sales.tests.order_form_page import order_form_text
 
 
 class OrderStepTests(TestCase):
@@ -45,7 +46,7 @@ class OrderStepTests(TestCase):
         self.assertIn('class="order-step is-current is-active" id="panel-delivery"', page)
         self.assertIn('id="tab-delivery" role="tab" aria-controls="panel-delivery" aria-selected="true" tabindex="0"', page)
         self.assertIn('id="tab-registration" role="tab" aria-controls="panel-registration" aria-selected="false" tabindex="-1"', page)
-        self.assertNotIn('is-active" id="panel-registration"', page)
+        self.assertNotIn('is-active" id="panel-registration"', order_form_text(page))
         self.assertIn('id="delivery-balance"', page)
         self.assertIn("收尾款並完成交車", page)
 
@@ -157,7 +158,7 @@ class OrderStepTests(TestCase):
         response = self.client.post(reverse("delivery_complete", args=[order.pk]), payload, follow=True)
         order.refresh_from_db()
         self.assertTrue(order.awaiting_close)
-        self.assertNotContains(response, "訂單已結案")
+        self.assertNotIn("訂單已結案", order_form_text(response))
         self.assertContains(response, "已交車／待結案")
         self.assertContains(response, "確認結案")
 

@@ -9,6 +9,7 @@ from django.urls import reverse
 
 from sales.models import PaymentRecord, SalesOrder
 from sales.tests import test_order_steps as steps
+from sales.tests.order_form_page import order_form_text
 
 
 def delivery_panel(page):
@@ -83,9 +84,9 @@ class DeliveryGateTests(TestCase):
         self.client.force_login(self.user)
         page = self.client.get(reverse("order_detail", args=[order.pk])).content.decode()
         receipts = page.split('id="payment-records"', 1)[1].split('id="payment-empty-row"', 1)[0]
-        self.assertNotIn("data-balance-due", page)
-        self.assertNotIn("應收尾款 $", page)
+        self.assertNotIn("data-balance-due", order_form_text(page))
+        self.assertNotIn("應收尾款 $", order_form_text(page))
         self.assertNotRegex(receipts, rf'name="payments-\d+-id" value="{balance.pk}"')
         hidden_expectations = page.split('id="payment-empty-row"', 1)[1]
         self.assertIn(f'value="{balance.pk}"', "".join(re.findall(r"<div data-payment-expectation>.*?</div>", hidden_expectations, re.S)))
-        self.assertNotRegex(page, r'<input type="(?:number|text)" name="payments-[^"]*-expected_amount"')
+        self.assertNotRegex(order_form_text(page), r'<input type="(?:number|text)" name="payments-[^"]*-expected_amount"')

@@ -7,6 +7,7 @@ from django.urls import reverse
 from sales.models import AccessoryCategory, OrderDraft, OrderEvent, SalesOrder
 from sales.services import order_wizard as wizard
 from sales.tests import test_drafts, test_reception_entry
+from sales.tests.order_form_page import order_form_text
 
 MEDIA = tempfile.mkdtemp()
 
@@ -49,7 +50,7 @@ class OrderWizardTests(TestCase):
         self.key = str(uuid.uuid4())
 
     def test_first_step_and_classic_fallback(self):
-        page = self.client.get(reverse("order_create")).content.decode()
+        page = order_form_text(self.client.get(reverse("order_create")))
         self.assertIn("訂單精靈・第 1／7 步", page)
         self.assertIn('data-wizard-panel="vehicle"', page)
         self.assertIn('data-wizard-panel="owner" hidden', page)
@@ -65,7 +66,7 @@ class OrderWizardTests(TestCase):
         self.assertNotIn('name="_deposit_auto"', page)
         self.assertNotIn("depositAmount.value =", page)
         self.assertIn("function depositGuidance", page)
-        classic = self.client.get(reverse("order_create"), {"classic": "1"}).content.decode()
+        classic = order_form_text(self.client.get(reverse("order_create"), {"classic": "1"}))
         self.assertIn("建立新訂單", classic)
         self.assertNotIn("wizard-bar", classic)
 
@@ -77,7 +78,7 @@ class OrderWizardTests(TestCase):
         draft = self.draft()
         self.assertEqual(draft.data.get("_wizard_done"), None)
         # 後面步驟的錯誤（例如車主）不在第一步顯示。
-        self.assertNotContains(response, "請對照證件並確認資料正確")
+        self.assertNotIn("請對照證件並確認資料正確", order_form_text(response))
 
         response = self.post("vehicle", draft=draft)
         draft.refresh_from_db()
@@ -193,7 +194,7 @@ class OrderWizardTests(TestCase):
                           f"accessories-{index}-amount": amount, f"accessories-{index}-labor_fee": labor})
         self.assertEqual(self.post("accessories", draft=draft, **lines).status_code, 302)
         # 訂金頁（配件之後）列出車價、牌險費、配件與三項合計，由畫面即時加總。
-        page = self.client.get(reverse("order_create"), {"draft": draft.pk, "step": "deposit"}).content.decode()
+        page = order_form_text(self.client.get(reverse("order_create"), {"draft": draft.pk, "step": "deposit"}))
         panel = page.split('id="deposit"', 1)[1].split("</details>", 1)[0]
         for key in ("vehicle", "plate", "selection", "accessories", "sum"):
             self.assertIn(f'data-intake-total="{key}"', panel)
@@ -266,7 +267,7 @@ class OrderWizardTests(TestCase):
 
     def test_plate_choice_offers_pending(self):
         # 使用者 2026-10-15：選號方式多「待確認」，跟不選號一樣不顯示也不計選號費。
-        page = self.client.get(reverse("order_create")).content.decode()
+        page = order_form_text(self.client.get(reverse("order_create")))
         self.assertIn('<option value="pending">待確認</option>', page)
         # 使用者 2026-10-17：只有「指定號碼」才有選號費。
         self.assertIn('<option value="watch">指定號碼</option>', page)

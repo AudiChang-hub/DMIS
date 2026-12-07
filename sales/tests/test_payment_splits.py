@@ -11,6 +11,7 @@ from sales.models import InstallmentCompany, InstallmentPlanOption, InstallmentP
 from sales.services.customer_receivable import default_customer_balance
 from sales.services.installment_plan import apply_order_installment_snapshot
 from sales.tests import test_order_intake as intake_fixtures
+from sales.tests.order_form_page import order_form_text
 
 
 def splits(*rows):
@@ -41,7 +42,7 @@ class PaymentSplitTests(TestCase):
         self.assertContains(page, 'id="id_payment_splits"')
         self.assertContains(page, "＋ 新增付款方式")
         self.assertContains(page, "付款方式<em>必填</em>", html=False)
-        self.assertNotContains(page, "主要付款方式")
+        self.assertNotIn("主要付款方式", order_form_text(page))
         methods = json.loads(page.context["form"].fields["payment_splits"].widget.attrs["data-split-methods"])
         self.assertEqual([m["label"] for m in methods], ["現金", "刷卡", "匯款", "分期"])
 

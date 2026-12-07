@@ -16,6 +16,7 @@ from sales.models import ManufacturerAdvance, ManufacturerAdvanceCampaign, Vehic
 from sales.services import manufacturer_advance as advances
 from sales.tests.test_manufacturer_advance_t334 import XHR
 from sales.tests.test_manufacturer_advance_t337 import CampaignTestBase
+from sales.tests.order_form_page import order_form_text
 
 LEGACY = "虛構舊廠牌"
 
@@ -39,8 +40,8 @@ class OrderFormBrandSelectTests(CampaignTestBase):
         order = self.make_order()
         page = self.order_page(order)
         self.assertIn(f'<select id="advance-manufacturer-{order.pk}" name="manufacturer" required>', page)
-        self.assertNotIn(f'list="advance-manufacturers-{order.pk}"', page)
-        self.assertNotIn("虛構停用品牌", page)
+        self.assertNotIn(f'list="advance-manufacturers-{order.pk}"', order_form_text(page))
+        self.assertNotIn("虛構停用品牌", order_form_text(page))
         self.assertEqual(advances.manufacturer_choices(order), _brand_choices("SUZUKI")[1:])
         self.assertIn('<option value="SUZUKI" selected>', page)
         self.assertIn('<option value="SYM">', page)

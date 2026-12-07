@@ -25,6 +25,7 @@ from sales.services.order_next_actions import build_order_next_actions
 from sales.services.order_steps import build_order_steps, order_step_url
 from sales.templatetags.lock_confirm_tags import registration_lock_rows
 from sales.tests import test_order_steps as steps
+from sales.tests.order_form_page import order_form_text
 
 CHECK_PATH = 'd="M3.5 8.5l3 3 6-7"'
 CROSS_PATH = 'd="M5 5l6 6M11 5l-6 6"'
@@ -119,7 +120,7 @@ class ClosingStepTitleTests(FlowPromptBase):
     def test_delivery_message_points_to_close_step(self):
         _order, response = self.delivered()
         self.assertContains(response, "補助與文件處理完，再到「結案」按「確認結案」。")
-        self.assertNotContains(response, "再到「取消與結案」")
+        self.assertNotIn("再到「取消與結案」", order_form_text(response))
 
     def test_old_closing_link_still_opens(self):
         order, _response = self.delivered()
@@ -209,7 +210,7 @@ class RegistrationConfirmTests(FlowPromptBase):
         order.refresh_from_db()
         self.assertTrue(order.is_registration_complete)
         self.assertContains(response, "已確認領牌完成，實際領牌日已鎖定，訂單進入待交車。")
-        self.assertNotContains(response, "訂單進入待交付")
+        self.assertNotIn("訂單進入待交付", order_form_text(response))
 
     def test_next_step_button_after_registration(self):
         order = self.allocated()
@@ -225,10 +226,10 @@ class RegistrationConfirmTests(FlowPromptBase):
     def test_no_next_step_before_confirm_or_after_delivery(self):
         order = self.allocated()
         before = self.page(order, "?tab=registration")
-        self.assertNotIn("下一步：交車與收尾款", before)
+        self.assertNotIn("下一步：交車與收尾款", order_form_text(before))
         delivered, _response = self.delivered()
         after = self.page(delivered, "?tab=registration")
-        self.assertNotIn("下一步：交車與收尾款", after)
+        self.assertNotIn("下一步：交車與收尾款", order_form_text(after))
 
 
 class ClosingConfirmCardTests(FlowPromptBase):

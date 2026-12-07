@@ -13,6 +13,7 @@ from sales.services.payment_summary import payment_summary
 from sales.services.sales_metrics import filter_payment_risk
 from sales.tests import test_order_workspace as workspace_fixtures
 from sales.tests.test_order_workspace import form_data, formset_data
+from sales.tests.order_form_page import order_form_text
 
 
 class ReceiptListTests(TestCase):
@@ -40,9 +41,9 @@ class ReceiptListTests(TestCase):
         # T-125：沒有訂金就不建訂金列，收款明細沒有空白的「訂金」列。
         self.assertEqual(receipt_markup.count('data-payment-row'), 0)
         self.assertNotIn('value="訂金"', receipt_markup)
-        self.assertNotIn('data-balance-due', markup)
+        self.assertNotIn('data-balance-due', order_form_text(markup))
         self.assertEqual(markup.count('data-payment-expectation'), 1)
-        self.assertNotContains(response, "訂金、客戶收款與分期撥款")
+        self.assertNotIn("訂金、客戶收款與分期撥款", order_form_text(response))
         self.assertEqual(self.order.payment_records.get(system_key="balance").expected_amount, 70000)
 
     def test_confirmed_customer_receipts_accumulate_and_reversal_restores_due(self):

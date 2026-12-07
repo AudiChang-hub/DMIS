@@ -4,6 +4,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from sales.models import SalesOrder, VehicleColor, VehicleModel
+from sales.tests.order_form_page import order_form_text
 
 
 class OrderEditTradeInFieldsTests(TestCase):
@@ -18,5 +19,5 @@ class OrderEditTradeInFieldsTests(TestCase):
         )
         response = self.client.get(reverse("order_detail", args=[order.pk]), {"tab": "order"})
         self.assertNotIn("is_trade_in_subsidy", response.context["form"].fields)
-        self.assertNotContains(response, '<label for=""></label>')
+        self.assertNotIn('<label for=""></label>', order_form_text(response))
         self.assertContains(response, "舊車主資料與補助申請請到訂單的「補助」分頁填寫。")

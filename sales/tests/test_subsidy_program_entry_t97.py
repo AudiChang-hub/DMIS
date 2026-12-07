@@ -10,6 +10,7 @@ from sales.access.models import ScreenAccessGrant, UserAccessState
 from sales.access.registry import SCREENS
 from sales.services.mobile_quick_links import MOBILE_QUICK_LINK_DEFINITIONS
 from sales.tests import test_subsidy_programs as programs
+from sales.tests.order_form_page import order_form_text
 
 OLD_HINT = "新增或停用方案；預設金額可留空"
 
@@ -52,5 +53,5 @@ class SubsidyProgramEntryTests(programs.SubsidyProgramTests.__bases__[0]):
             for screen in SCREENS if screen.key != "subsidy_programs")
         html = self.edit_page()
         self.assertIn("data-subsidy-picker", html)
-        self.assertNotIn(f'href="{reverse("subsidy_program_list")}"', html)
-        self.assertNotIn(OLD_HINT, html)
+        self.assertNotIn(f'href="{reverse("subsidy_program_list")}"', order_form_text(html))
+        self.assertNotIn(OLD_HINT, order_form_text(html))

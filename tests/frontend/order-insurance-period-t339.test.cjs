@@ -82,7 +82,7 @@ test('其他車種的預設與選項不變：油車一、兩年預設一年，�
 
 test('頁面傳入說明元素與已交車旗標；完成後修正的比對把微電車視為三年', () => {
   const root = path.join(__dirname, '..', '..');
-  const scripts = fs.readFileSync(path.join(root, 'templates/sales/_order_form_scripts.html'), 'utf8');
+  const scripts = fs.readFileSync(path.join(root, 'static/js/order-form.js'), 'utf8');
   assert.match(scripts, /note: document\.querySelector\("\[data-insurance-period-note\]"\)/);
   assert.match(scripts, /input === insurancePeriod && vehicleEnergyType\.value === "micro_electric" \? "3"/);
   const field = fs.readFileSync(path.join(root, 'templates/sales/_compulsory_insurance_period_field.html'), 'utf8');

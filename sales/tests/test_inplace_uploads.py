@@ -30,6 +30,7 @@ from sales.models import (
     VehicleModel,
     VehicleSettlementCostRule,
 )
+from sales.tests.order_form_page import order_form_text
 
 ORDER_REGIONS = (
     "order-status-pill",
@@ -135,7 +136,7 @@ class InplaceUploadTests(TestCase):
             self.assertIn(marker, html)
         # 1.86.30：訂金步驟改用訂單頁自動儲存（已收妥開關），不再是原地送出後重新載入的區塊。
         self.assertIn('data-workspace-save="deposit"', html)
-        self.assertNotIn('data-inplace-region id="deposit-payment"', html)
+        self.assertNotIn('data-inplace-region id="deposit-payment"', order_form_text(html))
 
     def test_regions_survive_upload_and_delete(self):
         before = region_ids(self.detail())

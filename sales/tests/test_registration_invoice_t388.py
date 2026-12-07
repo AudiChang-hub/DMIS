@@ -34,6 +34,7 @@ from sales.services.order_overview import build_order_overview
 from sales.services.order_search import build_order_search_query
 from sales.services.order_steps import order_step_url
 from sales.services.positioned_template_pdf import order_print_values
+from sales.tests.order_form_page import order_form_text
 
 INVOICE_NUMBER = "ZZ00000388"  # 合成號碼
 
@@ -95,7 +96,7 @@ class RegistrationInvoiceTests(TestCase):
         # 整頁只有這一組發票輸入框（收支等其他區塊不重複出現）；畫面不再用「尾款發票號碼」這個標籤。
         self.assertEqual(page.count('name="balance_invoice_number"'), 1)
         self.assertEqual(page.count('name="invoice_date"'), 1)
-        self.assertNotIn(">尾款發票號碼<", page)
+        self.assertNotIn(">尾款發票號碼<", order_form_text(page))
 
     def test_t391_invoice_date_left_and_number_right(self):
         """T-391：發票日期在左（領牌日期下方）、發票號碼在右（車牌下方）；模板順序＝Tab 順序＝手機單欄順序。"""

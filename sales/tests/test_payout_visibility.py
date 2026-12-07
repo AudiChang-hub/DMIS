@@ -10,6 +10,7 @@ from sales.models import OrderEvent, SalesOrder, Store
 
 from sales.services.order_workspace import mask_account
 from sales.tests.imported_fixtures import create_imported_order
+from sales.tests.order_form_page import order_form_text
 
 FULL_ACCOUNT = "299540972331"
 BANK = "中國信託基隆分行"
@@ -85,8 +86,8 @@ class PayoutAccountVisibilityTests(TestCase):
         response = self.subsidy_page(user)
         self.assertEqual(response.status_code, 200)
         # T-428：存摺封面旁有「撥款銀行與匯款帳戶」小標，改以唯讀區塊本身判斷。
-        self.assertNotContains(response, "data-payout-summary")
-        self.assertNotContains(response, "subsidy-payout is-readonly")
+        self.assertNotIn("data-payout-summary", order_form_text(response))
+        self.assertNotIn("subsidy-payout is-readonly", order_form_text(response))
         self.assertContains(response, 'name="operations-remittance_account"')
 
     def test_user_without_order_work_cannot_see_or_reveal(self):

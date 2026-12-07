@@ -9,6 +9,7 @@ from django.urls import reverse
 from sales.forms import AccessoryLineForm
 from sales.models import AccessoryCategory, AccessoryProduct
 from sales.tests import test_completed_order_corrections as correction_tests
+from sales.tests.order_form_page import order_form_text
 
 WORKSPACE = {"HTTP_X_ORDER_WORKSPACE": "1", "HTTP_ACCEPT": "application/json"}
 ROW = {"accessory_category": "", "accessory_product": "other", "custom_name": "", "quantity": "1",
@@ -45,7 +46,7 @@ class OrderPageLearnedAccessoryTests(TestCase):
         page = self.client.get(reverse("order_detail", args=[self.order().pk])).content.decode()
         self.assertIn("加購的自填名稱存檔後會加進該類別", page)
         self.assertIn("贈送不會加進清單", page)
-        self.assertNotIn("存檔後會自動加進該類別，下次直接選", page)
+        self.assertNotIn("存檔後會自動加進該類別，下次直接選", order_form_text(page))
 
     def test_autosave_returns_learned_purchase_name_for_the_next_row(self):
         category = AccessoryCategory.objects.get(name="原廠配件")
@@ -66,7 +67,7 @@ class OrderPageLearnedAccessoryTests(TestCase):
 
 class LearnedAccessoryScriptTests(SimpleTestCase):
     def test_script_adds_learned_names_to_rows_template_and_prices(self):
-        script = (Path(settings.BASE_DIR) / "templates/sales/_order_form_scripts.html").read_text(encoding="utf-8")
+        script = (Path(settings.BASE_DIR) / "static/js/order-form.js").read_text(encoding="utf-8")
         handler = script.split("function addLearnedAccessories(", 1)[1].split("\n  }\n", 1)[0]
         for needle in ('byId("empty-accessory")', "accessoryProductData[", "row.accessoryGroups", "filterAccessoryProducts(row)"):
             self.assertIn(needle, handler)

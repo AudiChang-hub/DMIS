@@ -9,6 +9,7 @@ from django.urls import reverse
 
 from sales.models import OrderOperationsProfile, SalesOrder, Store
 from sales.tests.imported_fixtures import create_imported_order
+from sales.tests.order_form_page import order_form_text
 
 
 class OldOwnerDisplayTests(TestCase):
@@ -37,7 +38,7 @@ class OldOwnerDisplayTests(TestCase):
         self.assertIn("舊車主電話", html)
         self.assertIn("0922333444", html)
         # 舊車主戶籍不再顯示與輸入（2026-10-22 T-81），值保留；舊車與報廢資料併入「汰舊與舊車資料」。
-        self.assertNotIn('name="old_owner_household_address"', html)
+        self.assertNotIn('name="old_owner_household_address"', order_form_text(html))
         self.assertEqual(self.order.old_owner_household_address, "新北市板橋區")
         self.assertIn("汰舊與舊車資料", html)
         self.assertIn("ENG-789", html)

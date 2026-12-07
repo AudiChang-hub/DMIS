@@ -408,6 +408,7 @@ class SalesOrderForm(forms.ModelForm):
     USED_PAYMENT_ERROR = "中古車的付款方式只能選現金、匯款或分期。"
     USED_RECIPIENT_ERROR = "中古車沒有台數與傭金，不能指定歸屬車行。"
     USED_MODEL_ERROR = "請填寫中古車車型。"
+    USED_SUBSIDY_ERROR = "中古車沒有汰舊與補助，不能申請補助。"
     assign_commission_to_other = forms.BooleanField(
         label="這台算給其他車行", required=False, widget=forms.HiddenInput,
     )
@@ -858,6 +859,12 @@ class SalesOrderForm(forms.ModelForm):
             data["used_vehicle_identifier"] = self.cleaned_data["used_vehicle_identifier"] = ""
         if used_rules and source_type and source_type != SalesOrder.SourceType.STORE:
             self.add_error("source_type", self.USED_SOURCE_ERROR)
+        if is_used:
+            # 中古車沒有汰舊與補助（T-443）：不能選補助方案或填其他補助；畫面已收起，這裡擋直接送出的資料。
+            if data.get("subsidy_programs") or (data.get("subsidy_other") or "").strip():
+                self.add_error("subsidy_programs" if "subsidy_programs" in self.fields else None, self.USED_SUBSIDY_ERROR)
+            if not (self.instance.pk and self.instance.is_trade_in_subsidy):
+                data["is_trade_in_subsidy"] = self.cleaned_data["is_trade_in_subsidy"] = False
         # 舊版表單／草稿未帶新開關時，保留已存歸屬；明確關閉才清除。
         enabled = data.get("assign_commission_to_other")
         if self.is_bound and self.data.get("commission_recipient_nojs") == "1":

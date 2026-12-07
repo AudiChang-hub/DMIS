@@ -194,6 +194,9 @@ def build_order_steps(order, *, next_actions=None, requested=None, summary=None)
         steps["documents"]["state_label"] = "選用"
     # 預設開啟目前步驟；沒有建議時開第一個待處理步驟，全部完成則回到訂單內容。
     # 已結案的單先開「結案」結果區（T-401 A-12，使用者 2026-12-04 選 A）；不加唯讀模式，要改照舊點側欄。
+    extra_keys = [key for key in EXTRA_STEPS if key != "subsidy" or order.offers_subsidy]   # 中古車沒有補助（T-443）
+    if requested == "subsidy" and not order.offers_subsidy:
+        requested = None
     open_step = (
         TAB_STEP.get(requested or "") or current
         or ("closing" if order.is_closed else None)
@@ -203,7 +206,7 @@ def build_order_steps(order, *, next_actions=None, requested=None, summary=None)
     return {
         "steps": steps,
         "step_list": [steps[key] for key in step_order],
-        "extra_step_list": [steps[key] for key in EXTRA_STEPS],
+        "extra_step_list": [steps[key] for key in extra_keys],
         "current_step": current,
         "open_step": open_step,
     }

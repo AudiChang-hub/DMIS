@@ -118,7 +118,7 @@ def _settlement_gap_action(order):
 
 
 def _subsidy_action(order, subsidy_missing):
-    if not order.is_trade_in_subsidy:
+    if not order.is_trade_in_subsidy or not order.offers_subsidy:   # 中古車沒有補助（T-443）
         return None
     # Excel 匯入單＝已人工處理完的歷史資料，不追蹤補助缺件（T-276）；之後另建的補助項目仍提醒送出申請。
     legacy = hasattr(order, "legacy_snapshot")

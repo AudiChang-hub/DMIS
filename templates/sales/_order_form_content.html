@@ -131,7 +131,8 @@
     </div>
   </details>
 
-  <details class="form-section" id="tradein" {% if order_workspace %}data-workspace-section="order"{% endif %} open {% if wizard %}data-wizard-panel="tradein" {% if wizard.current != 'tradein' %}hidden{% endif %}{% endif %}>
+  {# 中古車沒有汰舊與補助（T-443）：精靈直接跳過這一步；其他頁面依交易類型收起（order-form.js）。 #}
+  <details class="form-section" id="tradein" {% if order_workspace %}data-workspace-section="order"{% endif %} open {% if wizard %}data-wizard-panel="tradein" {% if wizard.current != 'tradein' %}hidden{% endif %}{% else %}data-conditional="subsidy"{% if form.used_vehicle_selected %} hidden{% endif %}{% endif %}>
     <summary><span class="step-number">{% if order_workspace %}3{% else %}4{% endif %}</span><span><strong>汰舊與補助</strong><small>申請哪些補助；有汰舊再確認舊車主是否為新車主本人</small></span></summary>
     {% comment %}不再選「是否有汰舊」（使用者 2026-10-22 T-80）：勾到汰舊類補助（方案主檔「需要舊車」）就是有汰舊，
     才顯示「新舊車主不同人」（同一人居多，不同人才打勾，T-84）；這一步不上傳舊車主證件與存摺，改在訂單的補助步驟上傳。{% endcomment %}

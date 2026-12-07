@@ -364,6 +364,16 @@
     const used = isUsedVehicle();
     showConditional("used-vehicle", used);
     showConditional("new-vehicle", !used);
+    // 中古車沒有汰舊與補助（T-443）：收起「汰舊與補助」並清掉已勾的補助，免得送出被擋。
+    showConditional("subsidy", !used);
+    if (used) {
+      document.querySelectorAll('input[name="subsidy_programs"]:checked, #subsidy-other-toggle:checked').forEach(input => {
+        input.checked = false;
+        input.dispatchEvent(new Event("change", {bubbles: true}));
+      });
+      const other = byId("id_subsidy_other");
+      if (other && other.value) { other.value = ""; other.dispatchEvent(new Event("input", {bubbles: true})); }
+    }
     [vehicleModel, byId("id_color")].filter(Boolean).forEach(select => {
       if (!select.dataset.usedRequired) select.dataset.usedRequired = select.required ? "1" : "0";
       select.required = !used && select.dataset.usedRequired === "1";

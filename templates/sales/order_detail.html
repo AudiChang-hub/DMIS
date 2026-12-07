@@ -587,10 +587,13 @@
 
       {% comment %}其他保險單（T-100）與其他領牌相關資料（T-101）共用同一個區塊：標題下直接是多檔上傳區，清單在同一塊、名稱可直接改。
       其他保險單領牌完成後不能刪；其他領牌相關資料是補充檔，領牌後仍可補傳與刪除。{% endcomment %}
+      {# 中古車過戶只收行照（T-443）：不出現其他保險單與其他領牌相關資料。 #}
+      {% if not order.is_used_transaction %}
       {% site_text 'order_detail.694d2fbee690' as insurance_description %}
       {% include "sales/_registration_multi_documents.html" with key="other-insurance" title="其他保險單" description=insurance_description documents=other_insurance_documents document_type="other_insurance" accept="image/jpeg,image/png,image/webp,application/pdf" accept_label="圖片或 PDF" upload_label="選擇保險單上傳" hint="可一次選多個檔案，也可以直接拖曳進來；圖片或 PDF，每個檔案上限 20 MB。" name_label="保險名稱" confirm_text="確定刪除這份保險單嗎？刪除後無法復原。" %}
       {% site_text 'order_detail.98bfed2bc1c1' as other_registration_hint %}
       {% include "sales/_registration_multi_documents.html" with key="other-registration" title="其他領牌相關資料" description="監理站收據、委託書、選號截圖等其他資料都可以放這裡，可上傳多份；名稱自動用檔名，點名稱即可改名。選填，不影響領牌完成。" documents=other_registration_documents document_type="other" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.doc,.docx,.odt,.xls,.xlsx,.ods,.txt,.csv" accept_label="圖片、PDF、Office 文件、文字檔" upload_label="選擇資料上傳" hint=other_registration_hint name_label="資料名稱" confirm_text="確定刪除這份資料嗎？刪除後無法復原。" %}
+      {% endif %}
     </div>
   {% endif %}
 </section>
@@ -740,7 +743,8 @@
   {% endif %}
 </section>
 </div></section>{% endwith %}
-{% with step=steps.subsidy %}<section class="order-step is-{{ step.state }}{% if open_step == step.key %} is-active{% endif %}" id="panel-subsidy" data-step-key="subsidy" role="tabpanel" aria-labelledby="tab-subsidy" tabindex="-1">
+{# 中古車沒有汰舊、補助與舊車主文件（T-443）：整個補助分頁不輸出。 #}
+{% if order.offers_subsidy %}{% with step=steps.subsidy %}<section class="order-step is-{{ step.state }}{% if open_step == step.key %} is-active{% endif %}" id="panel-subsidy" data-step-key="subsidy" role="tabpanel" aria-labelledby="tab-subsidy" tabindex="-1">
 <header class="order-step__header">{% include "sales/_order_step_summary.html" %}</header>
 <div class="order-step__body">
 <section class="section-block subsidy-stage">
@@ -1002,7 +1006,7 @@
       </div>
     </div>
 </section>
-</div></section>{% endwith %}
+</div></section>{% endwith %}{% endif %}
 {% if not editing_order %}
 {% with step=steps.closing %}<section class="order-step is-{{ step.state }}{% if open_step == step.key %} is-active{% endif %}" id="panel-closing" data-step-key="closing" role="tabpanel" aria-labelledby="tab-closing" tabindex="-1">
 <header class="order-step__header">{% include "sales/_order_step_summary.html" %}</header>

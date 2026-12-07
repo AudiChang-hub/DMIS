@@ -2712,14 +2712,15 @@ def order_detail(request, pk, *, commission_form=None, workspace_context_only=Fa
         not in RegistrationDocument.multi_document_types()
     }
     required_types = order.required_registration_document_types()
+    # 中古車過戶只有行照一格（T-443，order.registration_document_types）。
     registration_document_rows = [
         {
             "type": document_type,
-            "label": RegistrationDocument.DocumentType(document_type).label,
+            "label": order.registration_document_label(document_type),
             "required": document_type in required_types,
             "document": registration_documents.get(document_type),
         }
-        for document_type in RegistrationDocument.active_fixed_document_types()
+        for document_type in order.registration_document_types()
     ]
     subsidy_documents = {
         document.document_type: document
@@ -4164,13 +4165,22 @@ def registration_document_upload(request, pk):
     order = get_object_or_404(SalesOrder.objects.select_for_update(), pk=pk)
     if request.method != "POST":
         return redirect("order_detail", pk=pk)
-    if not order.allocated_vehicle_id:
+    if not order.has_vehicle_assignment:   # 中古車確認車輛資料後就能上傳行照（T-443）
         return _document_upload_response(
             request,
             order_pk=pk,
             tab="registration",
             ok=False,
             message="請先完成配車，再上傳領牌文件。",
+            status=400,
+        )
+    if order.is_used_transaction and request.POST.get("document_type") not in order.registration_document_types():
+        return _document_upload_response(
+            request,
+            order_pk=pk,
+            tab="registration",
+            ok=False,
+            message="中古車過戶只需要行照，不收其他文件。",
             status=400,
         )
     if order.status == SalesOrder.Status.CANCELLED:
@@ -5246,7 +5256,7 @@ def subsidy_toggle(request, pk):
         return JsonResponse({"ok": False, "error": "僅接受 POST。"}, status=405)
     if not order.can_manage_subsidy:
         return JsonResponse(
-            {"ok": False, "error": "已取消訂單無法修改補助資料。"},
+            {"ok": False, "error": "已取消訂單無法修改補助資料。" if order.offers_subsidy else "中古車沒有補助，不能修改補助資料。"},
             status=409,
         )
     enabled_value = request.POST.get("enabled")
@@ -5372,7 +5382,7 @@ def _store_subsidy_document(request, pk, files=None):
             order_pk=pk,
             tab="subsidy",
             ok=False,
-            message="已取消訂單無法修改補助文件。",
+            message="已取消訂單無法修改補助文件。" if order.offers_subsidy else "中古車沒有補助，不能修改補助資料。",
             status=409,
         ), None
     # 補助文件一律可上傳（使用者 2026-11-07 T-128）：沒有汰舊時也能傳選填或「目前不需要」的文件，例如新車主存摺封面；
@@ -5442,7 +5452,7 @@ def subsidy_document_delete(request, pk, document_pk):
     if request.method != "POST":
         return redirect("order_detail", pk=pk)
     if not order.can_manage_subsidy:
-        messages.error(request, "已取消訂單無法修改補助文件。")
+        messages.error(request, "已取消訂單無法修改補助文件。" if order.offers_subsidy else "中古車沒有補助，不能修改補助資料。")
         return redirect("order_detail", pk=pk)
     document = get_object_or_404(
         SubsidyDocument,
@@ -5485,9 +5495,11 @@ def subsidy_data_update(request, pk):
     if request.method != "POST":
         return redirect(detail_url)
     if not order.can_manage_subsidy:
+        # 中古車沒有補助（T-443，can_manage_subsidy 一律 False）。
+        locked = "已取消訂單無法修改補助資料。" if order.offers_subsidy else "中古車沒有補助，不能修改補助資料。"
         if order_workspace.is_workspace_save(request):
-            return order_workspace.save_error("已取消訂單無法修改補助資料。", status=409)
-        messages.error(request, "已取消訂單無法修改補助資料。")
+            return order_workspace.save_error(locked, status=409)
+        messages.error(request, locked)
         return redirect(detail_url)
     try:
         submitted_revision = int(request.POST.get("_order_revision", 0))

@@ -154,6 +154,20 @@
 /* T-311 車行／平台排行＋每月熱度格（report-heat.js）：單色藍階 5 階（--heat-1～5，定義在 app.css 主題區塊），
    淺格深字、深格白字；桌機一列＝名稱｜台數橫條與占比｜每月格子，容器窄於 640px 時名稱與台數一行、格子排在下一行。 */
 .report-heat-wrap { --heat-0:var(--surface-soft); container-type:inline-size; display:grid; gap:var(--space-3); margin-top:var(--space-2); }
+/* T-441 期間切換（近 12 個月／近 24 個月／全部，report-range.js 共用）：外觀比照月份圖的切換鈕（.report-chart-switch__tabs），
+   但語意是按鈕組不是分頁；手機（640px 以下）撐滿一列、各顆等寬。 */
+.report-range { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2); min-width:0; }
+.report-range__group { display:inline-flex; max-width:100%; gap:2px; padding:3px; border-radius:var(--radius-sm); background:var(--surface-soft); }
+.report-range__group button { min-height:36px; padding:var(--space-1) var(--space-4); border:0; border-radius:calc(var(--radius-sm) - 2px); background:transparent; color:var(--muted); font:inherit; font-size:var(--text-sm); font-weight:650; white-space:nowrap; cursor:pointer; transition:background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out); }
+.report-range__group button:hover { color:var(--ink); }
+.report-range__group button[aria-pressed=true] { background:var(--surface); color:var(--ink); box-shadow:0 1px 2px color-mix(in srgb, var(--shadow-ink) 14%, transparent); }
+.report-range__group button:focus-visible { outline:3px solid var(--focus-ring); outline-offset:1px; }
+@media (pointer:coarse) { .report-range__group button { min-height:44px; } }
+@media (prefers-reduced-motion: reduce) { .report-range__group button { transition:none; } }
+@media (max-width: 640px) {
+  .report-range__group { display:flex; width:100%; }
+  .report-range__group button { flex:1 1 0; padding-inline:var(--space-2); }
+}
 .report-heat-scroll { min-width:0; overflow-x:auto; scroll-padding-left:calc(20 * var(--text-sm) + 2 * var(--space-3)); } /* T-418：方向鍵移動時讓出凍結的兩欄 */
 .report-heat { display:grid; width:max-content; min-width:100%; font-size:var(--text-sm); font-variant-numeric:tabular-nums; }
 .report-heat__row { display:grid; grid-template-columns:minmax(6.5em, 10em) minmax(7.5em, 10em) minmax(0, 1fr); align-items:center; column-gap:var(--space-3); padding:2px 0; }

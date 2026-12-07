@@ -366,6 +366,13 @@
     showConditional("new-vehicle", !used);
     // 中古車沒有汰舊與補助（T-443）：收起「汰舊與補助」並清掉已勾的補助，免得送出被擋。
     showConditional("subsidy", !used);
+    document.querySelectorAll("[data-after-subsidy]").forEach(number => {
+      if (!number.dataset.stepBase) number.dataset.stepBase = number.textContent.trim();
+      const base = Number(number.dataset.stepBase);
+      // 精靈一次只顯示一段，不用改號；其他頁面收起「汰舊與補助」時後面的段落往前補一號。
+      const hidden = used && !document.querySelector("[data-wizard-panel]");
+      number.textContent = String(hidden ? base - 1 : base);
+    });
     if (used) {
       document.querySelectorAll('input[name="subsidy_programs"]:checked, #subsidy-other-toggle:checked').forEach(input => {
         input.checked = false;

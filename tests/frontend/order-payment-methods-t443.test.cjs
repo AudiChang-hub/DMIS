@@ -44,3 +44,13 @@ test('order-form.js 的付款選單與新增列都經過 methodsFor，切換交�
   const scripts = fs.readFileSync(path.join(__dirname, '../../templates/sales/_order_form_scripts.html'), 'utf8');
   assert.ok(scripts.indexOf('order-payment-methods.js') < scripts.indexOf('order-form.js'));
 });
+
+test('中古車收起「汰舊與補助」時，後面段落編號往前補；精靈不改號', () => {
+  const script = fs.readFileSync(path.join(__dirname, '../../static/js/order-form.js'), 'utf8');
+  assert.match(script, /showConditional\("subsidy", !used\)/);
+  assert.match(script, /const hidden = used && !document\.querySelector\("\[data-wizard-panel\]"\);/);
+  assert.match(script, /number\.textContent = String\(hidden \? base - 1 : base\);/);
+  const form = fs.readFileSync(path.join(__dirname, '../../templates/sales/_order_form_content.html'), 'utf8');
+  assert.equal((form.match(/data-after-subsidy/g) || []).length, 3);
+  assert.match(form, /id="tradein"[^>]*\{% else %\}data-conditional="subsidy"/);
+});

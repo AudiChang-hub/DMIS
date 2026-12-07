@@ -620,6 +620,9 @@ class TransferDocumentsAndSubsidyTests(TransferStepWordingTests):
         page = self.page(order)
         for text in ('id="panel-subsidy"', "汰舊／補助作業", "舊車主姓名", "新舊車主不同人", "補助申請項目"):
             self.assertNotIn(text, page, text)
+        # 訂單頁「訂車與配件」的汰舊與補助段落一開始就收起；後面段落編號由 order-form.js 往前補。
+        self.assertRegex(page, r'id="tradein"[^>]*data-conditional="subsidy" hidden')
+        self.assertIn("data-after-subsidy", page)
         steps = build_order_steps(order)
         self.assertNotIn("subsidy", [step["key"] for step in steps["extra_step_list"]])
         self.assertNotEqual(build_order_steps(order, requested="subsidy")["open_step"], "subsidy")
@@ -629,7 +632,9 @@ class TransferDocumentsAndSubsidyTests(TransferStepWordingTests):
         self.assertNotIn("subsidies", [table["key"] for table in overview["tables"]])
         # 對照：新車照舊有補助分頁、汰舊區與補助項目表。
         regular = self.regular_ready()
-        self.assertIn('id="panel-subsidy"', self.page(regular))
+        regular_page = self.page(regular)
+        self.assertIn('id="panel-subsidy"', regular_page)
+        self.assertNotRegex(regular_page, r'id="tradein"[^>]*data-conditional="subsidy" hidden')
         self.assertIn("subsidy", [step["key"] for step in build_order_steps(regular)["extra_step_list"]])
         regular_overview = build_order_overview(regular)
         self.assertIn("trade_in", [section["key"] for section in regular_overview["sections"]])

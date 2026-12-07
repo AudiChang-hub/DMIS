@@ -75,7 +75,7 @@ class HelpPageTests(TestCase):
     def test_home_lists_groups_start_here_search_and_tips(self):
         self.client.force_login(self.admin)
         response = self.client.get(reverse("user_guide"))
-        self.assertContains(response, "你要完成什麼事？")
+        self.assertContains(response, "你現在要做什麼？")
         self.assertContains(response, reverse("help_start"))
         self.assertContains(response, "data-help-search")
         self.assertContains(response, "你可能不知道")

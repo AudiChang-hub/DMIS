@@ -37,7 +37,7 @@ class EntryHintSourceTests(SimpleTestCase):
             if re.search(r"{%\s*help_start_card\s*%}", text):
                 cards.add(name)
         self.assertEqual(tips, TIP_TEMPLATES)
-        self.assertEqual(cards, {"sales/dashboard.html"})
+        self.assertEqual(cards, set())  # T-445：首頁黑色「從這裡開始」卡片已依使用者決定移除
 
     def test_shared_navigation_is_untouched(self):
         """site_navigation 與返回列不帶任何說明提示（其他頁面版面不變）。"""
@@ -48,11 +48,10 @@ class EntryHintSourceTests(SimpleTestCase):
         source = (Path(settings.BASE_DIR) / "sales" / "templatetags" / "site_copy.py").read_text(encoding="utf-8")
         self.assertNotIn("page_tip", source)
 
-    def test_start_card_storage_is_guarded(self):
-        script = (Path(settings.BASE_DIR) / "static" / "js" / "help-start-card.js").read_text(encoding="utf-8")
-        self.assertEqual(script.count("window.localStorage"), 2)
-        self.assertEqual(script.count("try {"), 2)
-        self.assertIn("card.hidden = false", script)
+    def test_start_card_script_is_removed(self):
+        """T-445：首頁卡片移除後，記在 localStorage 的關閉狀態也不再需要。"""
+        self.assertFalse((Path(settings.BASE_DIR) / "static" / "js" / "help-start-card.js").exists())
+        self.assertFalse((TEMPLATES / "help" / "_start_card.html").exists())
 
 
 class EntryHintPageTests(TestCase):
@@ -60,16 +59,14 @@ class EntryHintPageTests(TestCase):
         self.admin = get_user_model().objects.create_superuser("admin", password="t201-pass")
         self.client.force_login(self.admin)
 
-    def test_dashboard_shows_dismissible_start_card_hidden_until_script_checks_storage(self):
+    def test_dashboard_no_longer_shows_the_start_card(self):
+        """T-445：使用者決定拿掉首頁黑色「從這裡開始」卡片；範例主線改從使用說明首頁進入。"""
         page = self.client.get(reverse("dashboard"))
-        self.assertContains(page, "data-help-start-card hidden")
-        self.assertContains(page, f'href="{reverse("help_start")}"')
-        self.assertContains(page, "第一次用？")
-        self.assertContains(page, "data-help-start-close")
-        self.assertContains(page, "js/help-start-card.js")
-        body = page.content.decode()
-        self.assertLess(body.index("home-hero"), body.index("data-help-start-card"))
-        self.assertLess(body.index("data-help-start-card"), body.index("home-tasks"))
+        self.assertEqual(page.status_code, 200)
+        self.assertNotContains(page, "data-help-start-card")
+        self.assertNotContains(page, "從這裡開始：跟著範例走完一張單")
+        self.assertNotContains(page, "js/help-start-card.js")
+        self.assertContains(self.client.get(reverse("user_guide")), f'href="{reverse("help_start")}"')
 
     def test_function_pages_show_what_the_page_does_and_link_the_article(self):
         for route, slug in (("form_print", "form-print"), ("data_maintenance", "rebuild")):

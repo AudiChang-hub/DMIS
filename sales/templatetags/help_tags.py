@@ -35,13 +35,3 @@ def help_page_tip(context):
     request = context.get("request")
     match = getattr(request, "resolver_match", None)
     return {"page_tip": page_tip(policy_for(request), match.url_name) if match else None}
-
-
-@register.inclusion_tag("help/_start_card.html", takes_context=True)
-def help_start_card(context):
-    """首頁新手卡片（T-201 b）：看得到「從這裡開始」主線的人才顯示；關閉後記在這台裝置的 localStorage。"""
-    from sales.access.services import policy_for
-    from sales.help import start_stops
-    request = context.get("request")
-    visible = bool(request) and any(item["article"] for item in start_stops(policy_for(request)))
-    return {"start_visible": visible}

@@ -1,6 +1,6 @@
 {
  "note": "由 tools/refactor_guard/url_snapshot.py write 產生；搬移重構前後必須相同。",
- "count": 325,
+ "count": 326,
  "urls": [
   {"name": null, "pattern": "data/channels/categories/", "methods": ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"], "redirect_to": "data_maintenance"},
   {"name": null, "pattern": "inventory/", "methods": ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"], "redirect_to": "inventory_list"},
@@ -304,6 +304,7 @@
   {"name": "transfer_signoff_pdf", "pattern": "data/inventory/transfer-signoffs/<int:pk>/pdf/", "methods": ["ANY"]},
   {"name": "transfer_signoff_void", "pattern": "data/inventory/transfer-signoffs/<int:pk>/void/", "methods": ["POST"]},
   {"name": "unallocate_vehicle", "pattern": "orders/<int:pk>/unallocate/", "methods": ["POST"]},
+  {"name": "used_vehicle_confirm", "pattern": "orders/<int:pk>/used-vehicle/confirm/", "methods": ["POST"]},
   {"name": "user_account_create", "pattern": "system/users/new/", "methods": ["GET", "POST"]},
   {"name": "user_account_edit", "pattern": "system/users/<int:pk>/edit/", "methods": ["GET", "POST"]},
   {"name": "user_account_reset_password", "pattern": "system/users/<int:pk>/reset-password/", "methods": ["GET", "POST"]},

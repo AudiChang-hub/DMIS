@@ -55,6 +55,7 @@ ORDER_PK_ROUTES = CUSTOMER_DOCUMENT_ROUTES | {
     "order_attachment_upload", "order_attachment_delete", "order_intake_attachment_delete", "order_file_delete", "order_item_file_delete", "order_attachments_zip", "order_attachment_classify",
     "manufacturer_advance_create",  # T-334 原廠代墊／代轉
     "manufacturer_advance_exclude",  # T-337 原廠代墊／代轉「不適用」
+    "used_vehicle_confirm",  # T-443 中古車確認車輛資料
 }
 
 

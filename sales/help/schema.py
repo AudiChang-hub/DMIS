@@ -11,7 +11,7 @@ from django.conf import settings
 
 SCREEN_DIR = "help/screens"  # 相對於 static/；圖檔由 tools/help_screens 依合成資料自動產生
 MIN_STEPS, MAX_STEPS = 3, 7
-RESERVED_SLUGS = {"new", "start"}
+RESERVED_SLUGS = {"new", "start", "seen"}  # 和 help/start/、help/seen/ 等固定網址衝突
 
 
 

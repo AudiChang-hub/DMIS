@@ -157,7 +157,8 @@ class PageFixStaticTests(SimpleTestCase):
         self.assertIn('<small><a class="button danger-outline small" href="{% url \'order_delete\' order.pk %}"', read("templates/sales/order_list.html"))
 
     def test_text_wrapping_fixes(self):
-        self.assertIn(".home-start-card__body b { color: var(--paper); font-family: var(--font-display); font-size: var(--text-lg); text-wrap: balance; }", self.app)
+        # T-445：首頁黑色「從這裡開始」卡片依使用者決定移除，.home-start-card 規則一併刪除，不再檢查。
+        self.assertNotIn(".home-start-card", self.app)
         self.assertIn(".ledger-row__label small { text-wrap: pretty; }", read("static/css/order-finance.css"))
         self.assertRegex(self.app, r"\.action-card select \{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; \}")
         self.assertIn(".intake-vehicle-hint { padding: 0 var(--card-pad); }", self.app)

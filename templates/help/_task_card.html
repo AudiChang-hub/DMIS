@@ -1,0 +1,8 @@
+<li class="help-task">
+  <h3 class="help-task__title">{{ row.task.title }}</h3>
+  <p class="help-task__lead">{{ row.task.lead }}</p>
+  <ol class="help-task__steps" aria-label="{{ row.task.title }}：依序要看的說明">
+    {% for link in row.links %}<li><a href="{% url 'help_article' link.slug %}">{{ link.title }}</a></li>{% endfor %}
+  </ol>
+  <a class="help-task__go" href="{{ row.open_url }}">{{ row.task.open_label }}<span aria-hidden="true">→</span></a>
+</li>

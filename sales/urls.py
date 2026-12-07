@@ -167,6 +167,7 @@ urlpatterns = [
     path("help/", help_views.help_home, name="user_guide"),
     path("help/legacy/", help_views.help_legacy, name="user_guide_legacy"),  # 舊版說明已移除；保留網址轉到新版
     path("help/start/", help_views.help_start, name="help_start"),
+    path("help/seen/", help_views.help_seen, name="help_seen"),  # T-445 導覽看過紀錄（POST，只寫自己的）
     path("help/<slug:slug>/", help_views.help_article, name="help_article"),
     path(
         "orders/<int:pk>/registration-fee-variance/confirm/",

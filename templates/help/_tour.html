@@ -1,0 +1,20 @@
+{% load static %}{% if tour %}<link rel="stylesheet" href="{% static 'css/help-tour.css' %}">
+{{ tour|json_script:"help-tour-data" }}
+{# T-445 首頁新手導覽：原生 dialog（showModal）讓背後畫面不能操作；Tab 只在框內循環，Esc＝略過，關閉後焦點回原處。 #}
+<dialog class="help-tour" data-help-tour aria-labelledby="help-tour-title" aria-describedby="help-tour-text">
+  <div class="help-tour__spot" data-help-tour-spot aria-hidden="true"></div>
+  <section class="help-tour__card" data-help-tour-card>
+    <p class="help-tour__count"><span class="help-tour__badge">新手導覽</span><span data-help-tour-count></span></p>
+    <h2 class="help-tour__title" id="help-tour-title" data-help-tour-title></h2>
+    <p class="help-tour__text" id="help-tour-text" data-help-tour-text></p>
+    <ol class="help-tour__dots" data-help-tour-dots aria-hidden="true"></ol>
+    <div class="help-tour__actions">
+      <button type="button" class="help-tour__btn help-tour__btn--quiet" data-help-tour-skip>略過導覽</button>
+      <span class="help-tour__nav">
+        <button type="button" class="help-tour__btn" data-help-tour-prev>上一步</button>
+        <button type="button" class="help-tour__btn help-tour__btn--primary" data-help-tour-next>下一步</button>
+      </span>
+    </div>
+  </section>
+</dialog>
+<script src="{% static 'js/help-tour.js' %}" defer></script>{% endif %}

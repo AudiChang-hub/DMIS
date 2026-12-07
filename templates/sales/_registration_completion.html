@@ -8,7 +8,7 @@
       <p>{{ registration_missing|join:"、" }}；日期與車牌可以先填預計值，實際{{ order.registration_step_name }}後再按「確認完成」。</p>
     {% else %}
       <strong>{{ order.registration_step_name }}日期與車牌已填，尚未確認</strong>
-      <p>目前的日期只算預計日，不列入報表；實際{{ order.registration_step_name }}後按「確認完成」，才算實際{{ order.registration_step_name }}日並鎖定成本、獎勵與傭金。</p>
+      <p>目前的日期只算預計日，不列入報表；實際{{ order.registration_step_name }}後按「確認完成」，才算實際{{ order.registration_step_name }}日{% if order.is_used_transaction %}。中古車的車輛成本（收購價）照人工填的金額、不鎖定，也沒有傭金。{% else %}並鎖定成本、獎勵與傭金。{% endif %}</p>
     {% endif %}
   </div>
   {# 「確認完成」（使用者 2026-11-14 T-172 A′）：存檔不會自動完成；按下先跳確認卡，列出資料庫裡實際存下的值、 #}
@@ -23,8 +23,14 @@
     {% if not registration_missing %}{% registration_lock_rows order as lock_rows %}
     <dl data-lock-values hidden>{% for row in lock_rows %}<div{% if row.missing %} data-missing{% endif %}><dt>{{ row.label }}</dt><dd>{{ row.value }}</dd></div>{% endfor %}</dl>{% endif %}
     <button class="button primary" type="submit"{% if registration_missing %} disabled aria-disabled="true"{% endif %}
-      data-lock-confirm="確認{{ order.registration_step_name }}完成" data-lock-confirm-label="確認完成並鎖定"
-      data-lock-lead="確認後這個日期才算實際{{ order.registration_step_name }}日，並依這一天鎖定成本、原廠獎勵、車行獎勵與傭金；之後仍可修改日期與車牌，改日期會重新計算。">確認完成</button>
+      data-lock-confirm="確認{{ order.registration_step_name }}完成"
+      {% if order.is_used_transaction %}{# 中古車（T-443）：不鎖成本、沒有傭金，照實際行為說明。 #}
+      data-lock-confirm-label="確認過戶完成"
+      data-lock-lead="確認後這個日期才算實際過戶日，報表依這一天統計。車輛成本（收購價）照收支人工填的金額，不鎖定、之後仍可改；中古車沒有傭金。之後仍可修改日期與車牌。"
+      {% else %}
+      data-lock-confirm-label="確認完成並鎖定"
+      data-lock-lead="確認後這個日期才算實際{{ order.registration_step_name }}日，並依這一天鎖定成本、原廠獎勵、車行獎勵與傭金；之後仍可修改日期與車牌，改日期會重新計算。"
+      {% endif %}>確認完成</button>
   </form>
   {% endif %}
 </div>

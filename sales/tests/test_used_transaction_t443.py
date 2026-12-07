@@ -497,3 +497,68 @@ class ReportTests(Base):
         result = card_result(self.config, self.card(chart="bar", dimension="transaction_type", metric="count"), {})
         self.assertEqual({row["label"]: row["count"] for row in result["rows"]}, {"一般新車": 2, "中古車交易": 1})
         self.assertEqual(dimension_labels("transaction_type", [USED])[USED], "中古車交易")
+
+
+class TransferStepWordingTests(Base):
+    """過戶步驟的文件標題與「確認過戶完成」確認卡：中古車照實際行為寫，新車維持原樣（PM 12-07 補修）。"""
+
+    def used_ready(self):
+        order = self.create_used(used_plate_number="ABC-1234")
+        confirm_used_vehicle(order.pk, identifier="", actor_name="測試")
+        SalesOrder.objects.filter(pk=order.pk).update(registration_date=TODAY)
+        return SalesOrder.objects.get(pk=order.pk)
+
+    def regular_ready(self):
+        order = self.make_order(REGULAR)
+        store = Store.objects.create(name="示範店", code="T443W")
+        vehicle = VehicleInventory.objects.create(vehicle_model=self.model, color=self.color, engine_number="ENG-T443W",
+                                                  ownership_store=store, location_store=store)
+        order.allocate(vehicle)
+        SalesOrder.objects.filter(pk=order.pk).update(registration_date=TODAY, final_plate_number="NEW-0001")
+        return SalesOrder.objects.get(pk=order.pk)
+
+    def page(self, order):
+        self.client.force_login(self.admin)
+        return self.client.get(reverse("order_detail", args=[order.pk]), {"tab": "registration"}).content.decode()
+
+    def test_used_documents_title_and_confirm_card(self):
+        page = self.page(self.used_ready())
+        self.assertIn("<h3>過戶文件</h3>", page)
+        self.assertNotIn("<h3>領牌文件</h3>", page)
+        self.assertIn('data-lock-confirm-label="確認過戶完成"', page)
+        self.assertIn("不鎖定、之後仍可改；中古車沒有傭金", page)
+        self.assertNotIn("鎖定成本", page)
+
+    def test_used_confirm_rows_do_not_ask_for_cost_rule(self):
+        from sales.templatetags.lock_confirm_tags import registration_lock_rows
+        rows = {row["label"]: row for row in registration_lock_rows(self.used_ready())}
+        self.assertIn("實際過戶日期", rows)
+        self.assertEqual(rows["車輛成本（收購價）"]["value"], "未填，淨利待補（不鎖定，之後再填）")
+        self.assertEqual(rows["傭金"]["value"], "中古車沒有傭金")
+        self.assertIn("過戶文件", rows)
+        self.assertNotIn("車輛結算成本", rows)
+        self.assertFalse(any(row["missing"] for row in rows.values()))   # 沒填收購價也不擋確認
+
+    def test_regular_order_wording_unchanged(self):
+        from sales.templatetags.lock_confirm_tags import registration_lock_rows
+        order = self.regular_ready()
+        page = self.page(order)
+        self.assertIn("<h3>領牌文件</h3>", page)
+        self.assertIn('data-lock-confirm-label="確認完成並鎖定"', page)
+        self.assertIn("並依這一天鎖定成本、原廠獎勵、車行獎勵與傭金", page)
+        self.assertIn("並鎖定成本、獎勵與傭金。", page)
+        labels = [row["label"] for row in registration_lock_rows(order)]
+        self.assertEqual(labels[0], "實際領牌日期")
+        self.assertIn("車輛結算成本", labels)
+        self.assertEqual(labels[-1], "領牌文件")
+        self.assertNotIn("傭金", labels)
+
+    def test_order_form_loads_payment_method_filter(self):
+        # 中古車的付款選單不列刷卡在前端（tests/frontend/order-payment-methods-t443.test.cjs）；送出時後端照樣擋。
+        self.client.force_login(self.admin)
+        page = self.client.get(reverse("order_create")).content.decode()
+        self.assertIn("js/order-payment-methods.js", page)
+        form = SalesOrderForm(data=self.used_data(payment_splits=json.dumps([{"method": "card", "amount": 35000}])))
+        self.assertFalse(form.is_valid())
+        regular = SalesOrderForm(data=self.post_data(payment_splits=json.dumps([{"method": "card", "amount": 70000}])))
+        self.assertTrue(regular.is_valid(), regular.errors)   # 新車照舊可以刷卡

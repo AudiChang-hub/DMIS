@@ -88,8 +88,9 @@ def _dealer_reward_row(order):
 def registration_lock_rows(order):
     """確認領牌完成前列出：實際領牌日、車牌、發票日期與號碼、牌險規費明細、車輛結算成本、原廠與車行獎勵的變化、已上傳的領牌文件。
     獎勵依這個日期重新判斷（T-176）：確認前依訂單成立日預先觸發的活動，不符合的會撤銷。文件全部選填，只列份數。"""
+    step = order.registration_step_name  # 中古車叫「過戶」（T-443）
     rows = [
-        ("實際領牌日期", f"{order.registration_date:%Y/%m/%d}" if order.registration_date else "", not order.registration_date),
+        (f"實際{step}日期", f"{order.registration_date:%Y/%m/%d}" if order.registration_date else "", not order.registration_date),
         ("車牌號碼", order.final_plate_number or "", not order.final_plate_number),
     ]
     try:
@@ -103,14 +104,21 @@ def registration_lock_rows(order):
         ("發票號碼", (profile.balance_invoice_number if profile is not None else "") or "未填", False),
         ("牌險規費", plate_fee_text(order), False),
     ]
-    rule = resolve_settlement_cost(order.vehicle_model_id, order.registration_date)
-    if profile is not None and profile.vehicle_cost_manual:
-        cost, missing = f"{_money(profile.vehicle_cost)} 元（人工輸入）", False
-    elif rule:
-        cost, missing = f"{_money(rule.amount)} 元", False
+    if order.is_used_transaction:
+        # 中古車（T-443）：收購價人工填、不鎖定，不看新車成本規則；沒有傭金。沒填只提醒淨利待補，不擋確認。
+        cost = profile.vehicle_cost if profile is not None else 0
+        rows.append(("車輛成本（收購價）", f"{_money(cost)} 元（人工填，不鎖定）" if cost else "未填，淨利待補（不鎖定，之後再填）",
+                     False))
+        rows.append(("傭金", "中古車沒有傭金", False))
     else:
-        cost, missing = "找不到成本規則，請先補建", bool(order.registration_date)
-    rows.append(("車輛結算成本", cost, missing))
+        rule = resolve_settlement_cost(order.vehicle_model_id, order.registration_date)
+        if profile is not None and profile.vehicle_cost_manual:
+            cost, missing = f"{_money(profile.vehicle_cost)} 元（人工輸入）", False
+        elif rule:
+            cost, missing = f"{_money(rule.amount)} 元", False
+        else:
+            cost, missing = "找不到成本規則，請先補建", bool(order.registration_date)
+        rows.append(("車輛結算成本", cost, missing))
     if order.registration_date:
         for row in (_incentive_row(order, profile), _dealer_reward_row(order)):
             if row:
@@ -118,7 +126,7 @@ def registration_lock_rows(order):
     uploaded = order.registration_documents.exclude(
         document_type__in=RegistrationDocument.retired_document_types()
     ).count()
-    rows.append(("領牌文件", f"已上傳 {uploaded} 份（選填）", False))
+    rows.append((f"{step}文件", f"已上傳 {uploaded} 份（選填）", False))
     return [{"label": label, "value": value, "missing": missing} for label, value, missing in rows]
 
 

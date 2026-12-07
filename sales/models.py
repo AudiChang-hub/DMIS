@@ -1244,85 +1244,6 @@ class SalesSourceCooperationProfile(TimeStampedModel):
         return f"{self.source}／{self.get_cooperation_scope_display()}"
 
 
-class PriceListDistributionMonth(TimeStampedModel):
-    month = models.DateField("分發月份", unique=True, help_text="固定儲存該月 1 日。")
-    generated_by = models.CharField("建立方式", max_length=80, blank=True)
-    assignment_confirmed_at = models.DateTimeField("分工確認時間", blank=True, null=True)
-    assignment_confirmed_by = models.CharField("分工確認人員", max_length=150, blank=True)
-
-    class Meta:
-        ordering = ["-month"]
-        verbose_name = "每月價格表分發清單"
-        verbose_name_plural = "每月價格表分發清單"
-
-    def __str__(self):
-        return f"{self.month:%Y 年 %m 月}價格表分發"
-
-
-class PriceListDistributionItem(TimeStampedModel):
-    distribution = models.ForeignKey(
-        PriceListDistributionMonth,
-        on_delete=models.CASCADE,
-        related_name="items",
-        verbose_name="分發月份",
-    )
-    dealer = models.ForeignKey(
-        SalesSource,
-        on_delete=models.SET_NULL,
-        related_name="price_list_distribution_items",
-        verbose_name="車行",
-        blank=True,
-        null=True,
-    )
-    dealer_name = models.CharField("車行名稱快照", max_length=120)
-    city = models.CharField("縣市快照", max_length=20, blank=True)
-    district = models.CharField("行政區快照", max_length=20, blank=True)
-    address = models.CharField("地址快照", max_length=250, blank=True)
-    contact_phone = models.CharField("聯絡電話快照", max_length=50, blank=True)
-    requires_sym = models.BooleanField("提供三陽價格表", default=False)
-    requires_suzuki = models.BooleanField("提供台鈴價格表", default=False)
-    sym_exclusive = models.BooleanField("三陽專銷", default=False)
-    assigned_to = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
-        related_name="assigned_price_list_distribution_items",
-        verbose_name="當月負責人",
-        blank=True,
-        null=True,
-    )
-    assigned_to_name = models.CharField("負責人名稱快照", max_length=150, blank=True)
-    visit_order = models.PositiveIntegerField("拜訪順序", default=0)
-    completed = models.BooleanField("已完成", default=False)
-    completed_at = models.DateTimeField("完成時間", blank=True, null=True)
-    completed_by = models.CharField("完成人員", max_length=150, blank=True)
-    note = models.TextField("當月備註", blank=True)
-
-    class Meta:
-        ordering = ["city", "district", "dealer_name", "id"]
-        constraints = [
-            models.UniqueConstraint(
-                fields=["distribution", "dealer"],
-                condition=Q(dealer__isnull=False),
-                name="unique_price_list_month_dealer",
-            )
-        ]
-        indexes = [
-            models.Index(
-                fields=["distribution", "completed", "city", "district"],
-                name="price_dist_month_status_idx",
-            ),
-            models.Index(
-                fields=["distribution", "assigned_to", "visit_order"],
-                name="price_dist_owner_order_idx",
-            ),
-        ]
-        verbose_name = "每月價格表分發明細"
-        verbose_name_plural = "每月價格表分發明細"
-
-    def __str__(self):
-        return f"{self.distribution.month:%Y/%m}／{self.dealer_name}"
-
-
 class DealerVolumeBonusRule(TimeStampedModel):
     class PeriodType(models.TextChoices):
         MONTH = "month", "按月"
@@ -6313,72 +6234,6 @@ class OrderIntakeAttachment(TimeStampedModel):
         constraints = [models.CheckConstraint(condition=(models.Q(order__isnull=False, draft__isnull=True) | models.Q(order__isnull=True, draft__isnull=False)), name="intake_attachment_one_parent")]
 
 
-class UserSecurityProfile(TimeStampedModel):
-    """保存登入安全狀態；不保存任何明碼密碼。"""
-
-    user = models.OneToOneField(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name="security_profile",
-        verbose_name="使用者",
-    )
-    must_change_password = models.BooleanField("下次登入須變更密碼", default=False)
-    password_changed_at = models.DateTimeField("密碼變更時間", blank=True, null=True)
-
-    class Meta:
-        verbose_name = "使用者安全設定"
-        verbose_name_plural = "使用者安全設定"
-
-    def __str__(self):
-        return self.user.get_username()
-
-
-class UserAccountAuditLog(TimeStampedModel):
-    class Action(models.TextChoices):
-        CREATE = "create", "建立帳號"
-        UPDATE = "update", "修改帳號"
-        ACTIVATE = "activate", "啟用帳號"
-        DEACTIVATE = "deactivate", "停用帳號"
-        RESET_PASSWORD = "reset_password", "重設密碼"
-        CHANGE_PASSWORD = "change_password", "使用者變更密碼"
-        GRANT_ADMIN = "grant_admin", "授予管理者"
-        REVOKE_ADMIN = "revoke_admin", "移除管理者"
-        DELETE_DRAFT = "delete_draft", "刪除草稿"
-
-    actor = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
-        blank=True,
-        null=True,
-        related_name="account_actions_performed",
-        verbose_name="操作人",
-    )
-    target = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
-        blank=True,
-        null=True,
-        related_name="account_actions_received",
-        verbose_name="對象",
-    )
-    target_username = models.CharField("帳號快照", max_length=150)
-    action = models.CharField("動作", max_length=30, choices=Action.choices)
-    description = models.CharField("說明", max_length=500)
-    metadata = models.JSONField("變更摘要", default=dict, blank=True)
-
-    class Meta:
-        ordering = ["-created_at", "-pk"]
-        verbose_name = "帳號異動紀錄"
-        verbose_name_plural = "帳號異動紀錄"
-        indexes = [
-            models.Index(fields=["target", "-created_at"]),
-            models.Index(fields=["actor", "-created_at"]),
-        ]
-
-    def __str__(self):
-        return f"{self.get_action_display()}－{self.target_username}"
-
-
 # 同屬 sales app；分開模組，避免報表定義擴大營運模型檔案。
 class OrderIncentiveApplication(TimeStampedModel):
     """訂單套用的原廠獎勵活動明細（T-149）：依實際領牌日，領牌完成後固定；三個金額合計寫在收支欄位。"""
@@ -6543,3 +6398,8 @@ class OrderBulkUpdate(TimeStampedModel):
 from .manufacturer_advance_models import (  # noqa: E402,F401
     ManufacturerAdvance, ManufacturerAdvanceCampaign, ManufacturerAdvanceExclusion, ManufacturerAdvancePayout,
 )
+
+# T-405 9-10：依領域從本檔原樣搬出的模型，在這裡 re-export，既有的 from sales.models import 照用。
+# 新檔從本檔 import TimeStampedModel 等，所以這幾行必須留在檔尾（那些名稱都已定義後）。
+from .price_list_models import PriceListDistributionItem, PriceListDistributionMonth  # noqa: E402,F401
+from .account_models import UserAccountAuditLog, UserSecurityProfile  # noqa: E402,F401

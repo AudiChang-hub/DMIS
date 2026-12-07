@@ -35,14 +35,16 @@ def _validate_draft(request, draft, reception):
 def _render_step(request, draft, reception, step, forms, *, errors=(), submission_key=None, summary=None):
     from sales.views import _intake_form_context
     form, formset, fee_formset = forms
-    previous, following = wizard.step_neighbors(step)
+    previous, following = wizard.step_neighbors(step, draft)
     context = _intake_form_context(request, form, formset, fee_formset, draft, reception, submission_key)
     data = draft.data if draft else {}
+    visible = wizard.visible_step_keys(draft)
     context["wizard"] = {
         "current": step,
         "label": wizard.STEP_LABELS[step],
-        "number": wizard.step_index(step) + 1,
-        "total": len(wizard.STEP_KEYS),
+        # 中古車跳過「汰舊與補助」（T-443）：步驟編號與總數只算這張單會走的步驟。
+        "number": (visible.index(step) if step in visible else wizard.step_index(step)) + 1,
+        "total": len(visible),
         "steps": wizard.step_list(draft, step),
         "previous": previous,
         "next": following,
@@ -94,7 +96,7 @@ def wizard_post(request, draft, reception, action, submission_key):
         return _render_step(request, None if is_new else draft, reception, step, forms,
                             errors=[("", message) for message in exc.messages], submission_key=submission_key)
     draft = target
-    previous, following = wizard.step_neighbors(step)
+    previous, following = wizard.step_neighbors(step, draft)
     if action == "back":
         return redirect(_step_url(reception, draft, previous or step))
     if action == "goto":
@@ -332,11 +334,14 @@ def build_summary(form, formset, fee_formset, draft):
     color = form.cleaned_data.get("color")
     if color:
         vehicle_rows.append((form.fields["color"].label, color.label))
+    # 中古車（T-443）：引擎／車身號碼與原車牌（選填）。
+    used_rows = (_rows(form, ("used_vehicle_identifier", "used_plate_number"))
+                 if form.cleaned_data.get("transaction_type") == SalesOrder.TransactionType.USED else [])
     amounts = confirm_amounts(form, formset, fee_formset)
     return [
         *([{"step": "", "label": "金額", "amounts": amounts}] if amounts else []),
         {"step": "vehicle", "label": wizard.STEP_LABELS["vehicle"],
-         "rows": vehicle_rows + _rows(form, ("transaction_type", "source_type", "source")) + payment_rows},
+         "rows": vehicle_rows + _rows(form, ("transaction_type", "source_type", "source")) + used_rows + payment_rows},
         {"step": "owner", "label": wizard.STEP_LABELS["owner"], "rows": owner_rows},
         {"step": "tradein", "label": wizard.STEP_LABELS["tradein"], "rows": tradein_rows},
         {"step": "delivery", "label": wizard.STEP_LABELS["delivery"], "rows": _rows(form, (

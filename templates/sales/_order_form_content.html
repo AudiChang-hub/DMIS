@@ -88,9 +88,18 @@
     <p class="muted intake-vehicle-hint">{% site_text 'order_form.9313f14b5c44' %}</p>
     <div class="form-grid">
       {% include "sales/_field.html" with field=form.vehicle_energy_type %}
+      {# 中古車（T-443）：車型、車色改打字，選單收起；切換交易類型時由 order-form.js 切換。 #}
+      <div class="form-grid__contents" data-conditional="new-vehicle"{% if form.used_vehicle_selected %} hidden{% endif %}>
       {% include "sales/_field.html" with field=form.vehicle_model %}
       {% include "sales/_field.html" with field=form.color %}
+      </div>
       {% include "sales/_field.html" with field=form.transaction_type %}
+      <div class="form-grid__contents" data-conditional="used-vehicle"{% if not form.used_vehicle_selected %} hidden{% endif %}>
+      {% include "sales/_field.html" with field=form.used_model_text %}
+      {% include "sales/_field.html" with field=form.used_color_text %}
+      {% include "sales/_field.html" with field=form.used_vehicle_identifier %}
+      {% include "sales/_field.html" with field=form.used_plate_number %}
+      </div>
     </div>
   </details>
 
@@ -122,7 +131,8 @@
     </div>
   </details>
 
-  <details class="form-section" id="tradein" {% if order_workspace %}data-workspace-section="order"{% endif %} open {% if wizard %}data-wizard-panel="tradein" {% if wizard.current != 'tradein' %}hidden{% endif %}{% endif %}>
+  {# 中古車沒有汰舊與補助（T-443）：精靈直接跳過這一步；其他頁面依交易類型收起（order-form.js）。 #}
+  <details class="form-section" id="tradein" {% if order_workspace %}data-workspace-section="order"{% endif %} open {% if wizard %}data-wizard-panel="tradein" {% if wizard.current != 'tradein' %}hidden{% endif %}{% else %}data-conditional="subsidy"{% if form.used_vehicle_selected %} hidden{% endif %}{% endif %}>
     <summary><span class="step-number">{% if order_workspace %}3{% else %}4{% endif %}</span><span><strong>汰舊與補助</strong><small>申請哪些補助；有汰舊再確認舊車主是否為新車主本人</small></span></summary>
     {% comment %}不再選「是否有汰舊」（使用者 2026-10-22 T-80）：勾到汰舊類補助（方案主檔「需要舊車」）就是有汰舊，
     才顯示「新舊車主不同人」（同一人居多，不同人才打勾，T-84）；這一步不上傳舊車主證件與存摺，改在訂單的補助步驟上傳。{% endcomment %}
@@ -148,7 +158,7 @@
   </details>
 
   <details class="form-section" id="delivery" {% if order_workspace %}data-workspace-section="order"{% endif %} open {% if wizard %}data-wizard-panel="delivery" {% if wizard.current != 'delivery' %}hidden{% endif %}{% endif %}>
-    <summary><span class="step-number">{% if order_workspace %}4{% else %}5{% endif %}</span><span><strong>選號與交車</strong><small>{% if wizard %}車牌號碼的選法與交車方式{% else %}車牌號碼的選法、交車方式與其他備註{% endif %}</small></span></summary>
+    <summary><span class="step-number" data-after-subsidy>{% if order_workspace %}4{% else %}5{% endif %}</span><span><strong>選號與交車</strong><small>{% if wizard %}車牌號碼的選法與交車方式{% else %}車牌號碼的選法、交車方式與其他備註{% endif %}</small></span></summary>
     {% comment %}精簡排版（使用者 2026-10-21 T-58、10-22 T-67）：第一列選號方式、選號費、指定號碼（單行、以「、」分隔，拉長到列尾）；
     第二列交車方式＋送達地點；條件欄位隱藏時不佔位。選號偏好與備註是單行起跳、依內容長高的文字框。手機每欄一列，備註排最後。精靈的備註在訂金與費用。{% endcomment %}
     <div class="form-grid delivery-layout">
@@ -167,7 +177,7 @@
   {% if not order_workspace %}{% include "sales/_order_owner_section.html" %}{% endif %}
 
   <details class="form-section" id="payment" {% if order_workspace %}data-workspace-section="finance"{% endif %} open {% if wizard %}data-wizard-panel="vehicle" {% if wizard.current != 'vehicle' %}hidden{% endif %}{% endif %}>
-    <summary><span class="step-number">{% if order_workspace %}5{% else %}7{% endif %}</span><span><strong>付款與車價</strong><small>付款方式可多筆，預設現金並帶入現金價；分期預帶車型設定</small></span></summary>
+    <summary><span class="step-number" data-after-subsidy>{% if order_workspace %}5{% else %}7{% endif %}</span><span><strong>付款與車價</strong><small>付款方式可多筆，預設現金並帶入現金價；分期預帶車型設定</small></span></summary>
     <div class="form-grid">
       <div class="span-2 info-banner" data-conditional="platform-payment" hidden>
         網路平台訂單：車款由平台收，不選付款方式也不帶售價；客人只付牌險費、選號費、配件與其他加收項目。車輛成本照常帶入，平台撥款請到收入與支出的「實際撥款」記錄。
@@ -253,7 +263,7 @@
   {% if not order_workspace %}
   {# 訂單頁的訂金與其他費用都在左側「訂金與費用」步驟（使用者 2026-10-21 T-44），這一區只給建單精靈。 #}
   <details class="form-section" id="deposit" open {% if wizard %}data-wizard-panel="deposit" {% if wizard.current != 'deposit' %}hidden{% endif %}{% endif %}>
-    <summary><span class="step-number">8</span><span><strong>訂金與費用</strong><small>這次收的訂金、其他費用{% if wizard %}、備註{% endif %}與附件</small></span></summary>
+    <summary><span class="step-number" data-after-subsidy>8</span><span><strong>訂金與費用</strong><small>這次收的訂金、其他費用{% if wizard %}、備註{% endif %}與附件</small></span></summary>
     {% if wizard %}
     {% comment %}精靈的配件在訂金之前（使用者 2026-10-17）：收訂金前先讓客人看到車價、牌險費、配件與合計；有選號費（指定號碼）時多列一格。
        分期單（UAT U-04）改以「分期外應收」為主：客人自付的車款、牌險費、選號費、配件、開辦費與其他費用，

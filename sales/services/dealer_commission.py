@@ -187,7 +187,8 @@ def store_staff_commission(order):
     也不再付本店人員傭金。系統建立的代交車、中獎車不計業績，不發本店人員傭金（T-320）；
     Excel 匯入單的傭金不變。
     """
-    if order.zero_vehicle_finance:
+    if order.zero_vehicle_finance or order.applies_used_vehicle_rules:
+        # 中古車沒有傭金（T-443 Q9）。
         return Decimal("0")
     if order.source_type != SalesOrder.SourceType.STORE or not order.source_id or order.commission_recipient_id:
         return Decimal("0")
@@ -205,7 +206,8 @@ def apply_order_dealer_commission(order, *, lock=False):
         return _apply_bonus_expense(order)
     before = _commission_state(profile)
     if order.source_type != SalesOrder.SourceType.DEALER or not order.source_id:
-        if "dealer_commission_expense" not in profile.manual_financial_fields:
+        # 中古車傭金固定 0（T-443 Q9）：未鎖定的單連人工填過的傭金也歸零；已鎖定的舊單不回頭改（上方已返回）。
+        if order.applies_used_vehicle_rules or "dealer_commission_expense" not in profile.manual_financial_fields:
             base = store_staff_commission(order)
             profile.dealer_commission_base = base
             profile.dealer_commission_adjustment = 0
@@ -309,6 +311,8 @@ def eligible_volume_bonus_orders(rule, dealer=None, *, period=None):
         Q(source_type=SalesOrder.SourceType.DEALER, source__source_type=SalesSource.SourceType.DEALER)
         | Q(source_type=SalesOrder.SourceType.STORE, commission_recipient__source_type=SalesSource.SourceType.DEALER)
     ).exclude(status__in=[SalesOrder.Status.CANCELLED, SalesOrder.Status.EXCEPTION_CLOSED])
+        # 中古車不算台數（T-443）：不列入台數獎金（含 Excel 匯入的舊中古車單）。
+        .exclude(transaction_type=SalesOrder.TransactionType.USED)
         .select_related("vehicle_model", "source", "commission_recipient").order_by("registration_date", "number"))
     if dealer:
         orders = orders.filter(Q(commission_recipient=dealer) | Q(commission_recipient__isnull=True, source=dealer))

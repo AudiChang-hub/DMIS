@@ -15,17 +15,20 @@ FILTER_KEYS = ("risk", "date_basis", "date_from", "date_to", "brand", "energy_ty
 # 營運總表下鑽用的交易類型範圍（T-320）：代交車、中獎車不計業績，主數字只算其他交易類型（performance），
 # 副標各自連到這兩類；張數要和卡片相同。網址參數 txn，沒帶時不影響。
 NON_PERFORMANCE = tuple(SalesOrder.NON_PERFORMANCE_TRANSACTION_TYPES)
+# 中古車不計台數（T-443）：performance 範圍（營運總表台數、人員業績、賣速）再排除中古車；網址參數名稱不變。
+NON_UNIT = tuple(SalesOrder.NON_UNIT_TRANSACTION_TYPES)
 TRANSACTION_SCOPES = {
-    "performance": ("計入業績的訂單（不含代交車、中獎車）", ~Q(transaction_type__in=NON_PERFORMANCE)),
+    "performance": ("計入台數的訂單（不含代交車、中獎車、中古車）", ~Q(transaction_type__in=NON_UNIT)),
     "non_performance": ("代交車、中獎車（不計業績）", Q(transaction_type__in=NON_PERFORMANCE)),
     "proxy_delivery": ("代交車", Q(transaction_type=SalesOrder.TransactionType.PROXY_DELIVERY)),
     "prize": ("中獎車", Q(transaction_type=SalesOrder.TransactionType.PRIZE)),
+    "used": ("中古車（不計台數）", Q(transaction_type=SalesOrder.TransactionType.USED)),
 }
 
 
 def performance_orders(rows):
-    """計入業績的訂單：排除代交車、中獎車（T-320）。營運總表主數字、銷售速度共用。"""
-    return rows.exclude(transaction_type__in=NON_PERFORMANCE)
+    """計入台數的訂單：排除代交車、中獎車（T-320）與中古車（T-443）。營運總表台數、銷售速度、人員業績共用。"""
+    return rows.exclude(transaction_type__in=NON_UNIT)
 
 
 def plate_fee_variance_q():

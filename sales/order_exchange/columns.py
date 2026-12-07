@@ -199,8 +199,9 @@ LEGACY_EXPORT = (
     Column("model_code", "型式", "order",
            lambda o: o.vehicle_model.get_model_code_display() if o.vehicle_model.model_code else ""),
     Column("color", "顏色", "order", lambda o: o.color.label),
+    # 中古車沒有庫存車（T-443）：用訂單上記的引擎／車身號碼。
     Column("vehicle_identifier", "引擎／車身號碼", "order",
-           lambda o: o.allocated_vehicle.identifier if o.allocated_vehicle else ""),
+           lambda o: o.allocated_vehicle.identifier if o.allocated_vehicle else (o.used_vehicle_identifier or "")),
     Column("owner_name", "車主名稱", "owner", _attr("owner_name"), editable=True),
     Column("final_plate_number", "車牌號碼", "order", _attr("final_plate_number")),
     Column("vehicle_price", "車款售價", "pricing", _attr("vehicle_price"), MONEY, editable=True),

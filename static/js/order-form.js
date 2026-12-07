@@ -356,11 +356,39 @@
   // 代交車、中獎車（T-320）：只能本店單、付款固定現金、車價 0（車價收入與車輛成本固定 0，不計業績）。
   const transactionType = byId("id_transaction_type");
   const isNonPerformance = () => ["proxy_delivery", "prize"].includes(transactionType?.value);
+  // 中古車（T-443）：車型、車色改打字，只能本店單；選單車型、車色收起且不必填。
+  const isUsedVehicle = () => transactionType?.value === "used";
   const noVehiclePrice = () => isPlatformOrder() || isNonPerformance();
   let sourceWasPlatform = noVehiclePrice();
+  function syncUsedVehicleFields() {
+    const used = isUsedVehicle();
+    showConditional("used-vehicle", used);
+    showConditional("new-vehicle", !used);
+    // 中古車沒有汰舊與補助（T-443）：收起「汰舊與補助」並清掉已勾的補助，免得送出被擋。
+    showConditional("subsidy", !used);
+    document.querySelectorAll("[data-after-subsidy]").forEach(number => {
+      if (!number.dataset.stepBase) number.dataset.stepBase = number.textContent.trim();
+      const base = Number(number.dataset.stepBase);
+      // 精靈一次只顯示一段，不用改號；其他頁面收起「汰舊與補助」時後面的段落往前補一號。
+      const hidden = used && !document.querySelector("[data-wizard-panel]");
+      number.textContent = String(hidden ? base - 1 : base);
+    });
+    if (used) {
+      document.querySelectorAll('input[name="subsidy_programs"]:checked, #subsidy-other-toggle:checked').forEach(input => {
+        input.checked = false;
+        input.dispatchEvent(new Event("change", {bubbles: true}));
+      });
+      const other = byId("id_subsidy_other");
+      if (other && other.value) { other.value = ""; other.dispatchEvent(new Event("input", {bubbles: true})); }
+    }
+    [vehicleModel, byId("id_color")].filter(Boolean).forEach(select => {
+      if (!select.dataset.usedRequired) select.dataset.usedRequired = select.required ? "1" : "0";
+      select.required = !used && select.dataset.usedRequired === "1";
+    });
+  }
   function lockStoreSource() {
     if (!sourceType) return;
-    const locked = isNonPerformance();
+    const locked = isNonPerformance() || isUsedVehicle();
     [...sourceType.options].forEach(option => { option.disabled = locked && option.value !== "store"; });
     if (locked && sourceType.value !== "store") {
       sourceType.value = "store";
@@ -636,6 +664,7 @@
     showConditional("not-platform", !platform);
     showConditional("platform-payment", isPlatformOrder());
     showConditional("non-performance", isNonPerformance());
+    syncUsedVehicleFields();
     showConditional("installment", !platform && paymentType.value === "installment");
     const installmentRequired = !platform && paymentType.value === "installment";
     installmentInputs.forEach(input => { input.required = installmentRequired; });
@@ -720,7 +749,9 @@
         const select = document.createElement("select");
         select.className = "form-control payment-split__method";
         select.setAttribute("aria-label", `第 ${index + 1} 筆付款方式`);
-        methods.forEach(method => select.add(new Option(method.label, method.value, false, method.value === row.method)));
+        // 中古車不列「刷卡」（T-443，order-payment-methods.js）；其他交易類型照完整清單。
+        DmisPaymentMethods.methodsFor(methods, {usedVehicle: isUsedVehicle(), current: row.method})
+          .forEach(method => select.add(new Option(method.label, method.value, false, method.value === row.method)));
         select.addEventListener("change", () => {
           const nextRows = rows.map((current, rowIndex) => (rowIndex === index ? {...current, method: select.value} : current));
           if (!confirmDropInstallment(nextRows)) { select.value = row.method; return; }
@@ -764,7 +795,8 @@
     }
     addButton?.addEventListener("click", () => {
       const used = new Set(rows.map(row => row.method));
-      const next = methods.find(method => !used.has(method.value))?.value || "cash";
+      const next = DmisPaymentMethods.methodsFor(methods, {usedVehicle: isUsedVehicle()})
+        .find(method => !used.has(method.value))?.value || "cash";
       rows.push({method: next, amount: ""});
       render();
       write();
@@ -780,6 +812,13 @@
           render();
         }
         write();
+      },
+      syncUsedVehicle() {
+        // 切換成中古車：刷卡列改現金後重畫選單；切回其他交易類型只重畫（選單恢復「刷卡」）。
+        const result = DmisPaymentMethods.dropBlocked(rows, {usedVehicle: isUsedVehicle()});
+        rows = result.rows;
+        render();
+        if (result.changed) write();
       },
       resetToCash() {
         // 代交車、中獎車（T-320）：付款固定一筆現金、金額 0（後端同樣強制）。
@@ -814,6 +853,7 @@
     if (isNonPerformance()) {
       paymentSplits.resetToCash?.();
     }
+    paymentSplits.syncUsedVehicle?.();
     refresh();
     if (sourceWasPlatform && !noVehiclePrice() && vehiclePrice.value === "0") vehiclePrice.value = "";
     if (noVehiclePrice() !== sourceWasPlatform) loadVehiclePrice({force: true});

@@ -14,7 +14,7 @@ from .tree_filter import TREE_FIELDS, per_model_slots, tree_chips
 LEGACY_SCOPES = {"model_presence", *MODEL_TEXT_SCOPES}
 COMMON_DIMENSIONS = ("month", "year", "day", "brand", "family", "family_color", "color", "model", "energy", "legacy_energy",
                      "legacy_motor_type", "legacy_sales_source", "source", "recipient", "finance_company", "age_group", "sex",
-                     "source_type")
+                     "source_type", "transaction_type")
 # T-189：設計器不知道最後的固定條件，車行／平台名稱一律顯示中性名稱。
 # T-269：分組選單用白話名稱說清楚「每一根長條是什麼」；只改設計器的顯示名稱，鍵值、讀者頁與已存報表都不變。
 DESIGNER_DIMENSION_LABELS = {
@@ -35,6 +35,7 @@ DESIGNER_DIMENSION_LABELS = {
     "age_group": "年齡層（生日未填、公司另列）",
     "sex": "性別（公司或其他另列）",
     "source_type": "來源類型（本店／車行／平台）",
+    "transaction_type": "交易類型（新車、中古車、代交車…）",
 }
 
 
@@ -62,6 +63,7 @@ class ScopeForm(forms.Form):
             "model_presence": list(MODEL_PRESENCE.items()),
             "legacy_energy": [(label, label) for label in SOURCE_ENERGIES],
             "age_scope": [("adult_or_unknown", "20 歲以上，另列生日未填、生日異常及公司或其他")],
+            "transaction_type": SalesOrder.TransactionType.choices,
         }
         scope = self.initial.get("fixed_filters", {})
         validate_scope(scope)
@@ -407,6 +409,8 @@ class FilterForm(forms.Form):
     # T-191：進階篩選固定叫「車行／平台」，不依固定條件改名，避免和上方「車行」「平台」選單同名。
     legacy_dealer = forms.MultipleChoiceField(label="車行／平台", required=False)
     legacy_energy = forms.MultipleChoiceField(label="油車／電車", required=False, choices=[(label, label) for label in SOURCE_ENERGIES])
+    # T-443：交易類型篩選（例如只看中古車，或排除中古車和營運總表台數比）。
+    transaction_type = forms.MultipleChoiceField(label="交易類型", required=False, choices=SalesOrder.TransactionType.choices)
 
     def __init__(self, *args, **kwargs):
         self.date_basis = kwargs.pop("date_basis", "registration_date")
@@ -439,7 +443,8 @@ class FilterForm(forms.Form):
         # 舊版單選空字串仍表示全部；QueryDict 保留多值，不轉成普通 dict。
         if self.is_bound and hasattr(self.data, "getlist"):
             self.data = self.data.copy()
-            for key in ("months", "brand", "energy", "source_type", "source", "legacy_source", "legacy_dealer", "model"):
+            for key in ("months", "brand", "energy", "source_type", "source", "legacy_source", "legacy_dealer", "model",
+                        "transaction_type"):
                 self.data.setlist(key, [value for value in self.data.getlist(key) if value])
             self._convert_source_type()
         if "brand" in self.fields:

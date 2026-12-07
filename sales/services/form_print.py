@@ -114,6 +114,8 @@ def _identifier(order):
         value = vehicle.frame_number if order.is_electric_vehicle else vehicle.engine_number
         if value:
             return value
+    if order.used_vehicle_identifier:  # 中古車沒有庫存車（T-443）：用訂單上記的號碼
+        return _text(order.used_vehicle_identifier)
     snapshot = getattr(order, "legacy_snapshot", None)
     return _text(getattr(snapshot, "vehicle_identifier", ""))
 

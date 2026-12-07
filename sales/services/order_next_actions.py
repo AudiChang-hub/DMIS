@@ -77,7 +77,9 @@ def stale_allocation_since(today=None):
 
 
 def _stale_allocation_action(order, today):
-    if not order.allocated_at or order.is_registration_complete or order.is_delivered or order.is_cancelled_sale:
+    # 中古車沒有保留中的庫存車（T-443），不提示配車保留太久。
+    if (not order.allocated_at or order.is_registration_complete or order.is_delivered or order.is_cancelled_sale
+            or order.skips_inventory_allocation):
         return None
     if order.allocated_at >= stale_allocation_since(today):
         return None
@@ -116,7 +118,7 @@ def _settlement_gap_action(order):
 
 
 def _subsidy_action(order, subsidy_missing):
-    if not order.is_trade_in_subsidy:
+    if not order.is_trade_in_subsidy or not order.offers_subsidy:   # 中古車沒有補助（T-443）
         return None
     # Excel 匯入單＝已人工處理完的歷史資料，不追蹤補助缺件（T-276）；之後另建的補助項目仍提醒送出申請。
     legacy = hasattr(order, "legacy_snapshot")
@@ -195,15 +197,26 @@ def _close_action(order):
 
 
 def _registration_action(order, registration_missing):
+    step = order.registration_step_name  # 中古車叫「過戶」（T-443）
     if registration_missing:
         preview = "、".join(registration_missing[:3])
         if len(registration_missing) > 3:
             preview += f"等 {len(registration_missing)} 項"
         return NextAction(
             key="registration",
-            title=f"補齊領牌資料（尚缺 {len(registration_missing)} 項）",
+            title=f"補齊{step}資料（尚缺 {len(registration_missing)} 項）",
             description=f"目前待補：{preview}。",
-            action_label="前往領牌",
+            action_label=f"前往{step}",
+            url=_tab_url(order, "registration"),
+            target_tab="registration",
+        )
+    if order.is_used_transaction:
+        # 中古車不套新車結算成本（T-443 Q8），不檢查成本規則；收購價在收支的車輛成本人工填。
+        return NextAction(
+            key="registration",
+            title="確認過戶完成",
+            description="過戶日期與車牌已填；實際過戶後按「確認完成」，才算實際過戶日。收購價請在收支的車輛成本填寫。",
+            action_label="前往過戶確認",
             url=_tab_url(order, "registration"),
             target_tab="registration",
         )
@@ -303,7 +316,17 @@ def build_order_next_actions(
     elif order.status == SalesOrder.Status.COMPLETED:
         # 歷史匯入資料可能沒有實體配車；結案後不應再倒退提示進車或配車。
         primary = None
-    elif not order.allocated_vehicle_id:
+    elif order.skips_inventory_allocation and not order.has_vehicle_assignment:
+        # 中古車不占新車庫存（T-443）：不提示進車，改請人員確認車輛資料。
+        primary = NextAction(
+            key="allocation",
+            title="確認中古車車輛資料",
+            description="中古車不需占用新車庫存；確認車輛資料（引擎／車身號碼選填）後就能辦理過戶。",
+            action_label="前往確認",
+            url=_tab_url(order, "allocation"),
+            target_tab="allocation",
+        )
+    elif not order.allocated_vehicle_id and not order.skips_inventory_allocation:
         candidates = VehicleInventory.objects.filter(
             vehicle_model_id=order.vehicle_model_id,
             color_id=order.color_id,
@@ -334,7 +357,7 @@ def build_order_next_actions(
                 badge="目前無可配車輛",
                 tone="urgent",
             )
-    elif vehicle.status == VehicleInventory.Status.CONDITION_ISSUE:
+    elif vehicle is not None and vehicle.status == VehicleInventory.Status.CONDITION_ISSUE:
         primary = NextAction(
             key="vehicle-condition",
             title="先處理實體車輛的車況",

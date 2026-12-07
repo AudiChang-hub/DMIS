@@ -78,7 +78,9 @@ def vehicle_model_list(request):
         active=True,
         effective_from__lte=today,
     ).filter(Q(effective_to__isnull=True) | Q(effective_to__gte=today))
-    models = VehicleModel.objects.filter(active=status == "active").annotate(
+    # 中古車專用車型（T-443，開單時打字自動建立、停用）不列在車型主檔，免得停用分頁變雜亂。
+    from sales.services.used_vehicle import USED_VEHICLE_BRAND
+    models = VehicleModel.objects.filter(active=status == "active").exclude(brand=USED_VEHICLE_BRAND).annotate(
         available_count=Count(
             "vehicleinventory",
             filter=Q(vehicleinventory__status=VehicleInventory.Status.AVAILABLE),
@@ -339,7 +341,7 @@ def vehicle_model_list(request):
         )
     vehicle_model_status_counts = {
         "active": VehicleModel.objects.filter(active=True).count(),
-        "inactive": VehicleModel.objects.filter(active=False).count(),
+        "inactive": VehicleModel.objects.filter(active=False).exclude(brand=USED_VEHICLE_BRAND).count(),
     }
 
     return render(

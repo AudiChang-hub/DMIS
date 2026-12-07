@@ -379,6 +379,10 @@ def draw_order_copy(c, order, copy_label, first_page, total_pages, printed_at, s
             p(
                 f"{safe(order.vehicle_model.brand)} "
                 f"{safe(order.vehicle_model.name)}／{safe(order.color.label)}"
+                # 中古車（T-443）：另印引擎／車身號碼與車牌（有填才印）。
+                + "".join(f"<br/>{label} {safe(value)}" for label, value in (
+                    ("引擎／車身號碼", order.used_vehicle_identifier), ("車牌", order.final_plate_number))
+                    if order.is_used_transaction and value)
             ),
             p("<b>交車方式</b>"),
             p(

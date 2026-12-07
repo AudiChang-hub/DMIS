@@ -9,9 +9,9 @@
   const panel = root.querySelector('[data-credit-panel]');
   const summary = root.querySelector('[data-credit-summary]');
   const isEnabled = () => /^(true|1|on)$/i.test(enabled.value);
-  // 代交車、中獎車（T-320）不能指定歸屬車行：切到這兩種就收起並清掉已選的車行。
+  // 代交車、中獎車（T-320）、中古車（T-443，沒有台數與傭金）不能指定歸屬車行：切到這幾種就收起並清掉已選的車行。
   const transactionType = document.getElementById('id_transaction_type');
-  const nonPerformance = () => ['proxy_delivery', 'prize'].includes(transactionType?.value);
+  const nonPerformance = () => ['proxy_delivery', 'prize', 'used'].includes(transactionType?.value);
   const sync = () => {
     const isDealer = sourceType.value === 'dealer';
     const eligible = !nonPerformance() && (isDealer || sourceType.value === 'store');

@@ -33,6 +33,8 @@ DIMENSIONS = {
 DIMENSIONS.update(DEMOGRAPHIC_DIMENSIONS)
 # T-268／T-269：只新增鍵，既有維度與已存報表不變。
 DIMENSIONS.update({"family_color": "車型＋顏色", "finance_company": "分期公司"})
+# T-443：交易類型維度（一般新車、中古車交易、代交車…），只新增鍵。
+DIMENSIONS["transaction_type"] = "交易類型"
 # 依分類本身的順序排列（「分類順序」排序與細分系列的名稱排序用）；其餘維度照原本的鍵值／名稱排序。
 KEY_SORTERS = {**{key: age_sort_key for key in AGE_DIMENSIONS}, "family_color": family_color_sort_key}
 
@@ -61,8 +63,9 @@ CHARTS["stacked"] = "堆疊長條圖"
 DATE_DIMENSIONS = ("year", "month", "day")
 NAVIGATION_GROUPS = {"sales": "銷售統計", "analysis": "大數據分析", "custom": "自訂報表"}
 # 平均訂單車價不算代交車、中獎車（T-320）：這兩類沒有車價，算進去會拉低平均；台數、車價合計照列。
+# 中古車（T-443）也不算：平均車價只看新車，分子、分母同一批單。
 AGGREGATES = {"count": Count("pk"), "sale_total": Sum("vehicle_price"),
-              "average_price": Avg("vehicle_price", filter=~Q(transaction_type__in=SalesOrder.NON_PERFORMANCE_TRANSACTION_TYPES))}
+              "average_price": Avg("vehicle_price", filter=~Q(transaction_type__in=SalesOrder.NON_UNIT_TRANSACTION_TYPES))}
 EXCLUDED_STATUSES = ["draft", "cancel_refund_pending", "cancelled", "exception_closed"]
 MAX_GROUPS = 200
 # T-182：圖表色引用 app.css 的 --chart-s1～s8／--chart-other（淺深色自動切換）；同一分類在每頁固定同色，與 report-interactions.js 的對應一致。
@@ -73,7 +76,8 @@ FIXED_COLOR_SLOTS = {"車行": 0, "馭盛": 1, "網路平台": 2, "店內員工"
 # 不在 8 色調色盤內的固定色（T-320）。色差用 CIEDE2000 比過：代交車用第 7 色（藍綠），和既有五類最小色差 20
 # （既有五類彼此最小 22）；第 6 色紫和「車行」藍只有 8–11、第 8 色棕和「馭盛」橘只有 12–15，都會撞色，
 # 所以中獎車另用 --chart-prize（淺色橄欖、深色萊姆，和其他類別最小色差 28–29）。
-FIXED_COLOR_VARS = {"中獎車": "var(--chart-prize)"}
+# 中古車（T-443）另用 --chart-used（淺色酒紅、深色淺玫瑰，和其他類別最小色差 26–30）。
+FIXED_COLOR_VARS = {"中獎車": "var(--chart-prize)", "中古車": "var(--chart-used)"}
 NEUTRAL_LABELS = {"公司或其他", "其他", "生日未填", "生日異常", "未填寫或格式錯誤"}
 
 
@@ -118,6 +122,9 @@ SCOPE_LOOKUPS.update({key: "report_source_model" for key in MODEL_TEXT_SCOPES})
 SCOPE_LABELS.update(MODEL_TEXT_SCOPES)
 SCOPE_LOOKUPS["age_scope"] = "report_age_scope"
 SCOPE_LABELS["age_scope"] = "年齡範圍（保留未知資料）"
+# T-443：固定條件可限定交易類型（例如只看新車，和平均訂單車價比同一批單）。
+SCOPE_LOOKUPS["transaction_type"] = "transaction_type"
+SCOPE_LABELS["transaction_type"] = "交易類型"
 
 
 def validate_scope(scope):
@@ -132,7 +139,8 @@ def validate_scope(scope):
             if key in ("model", "source") and (not value.isascii() or not value.isdigit() or not 0 < int(value) <= 9223372036854775807):
                 raise ValidationError("固定條件的資料編號不正確。")
             choices = (dict(VehicleModel.EnergyType.choices) if key == "energy" else dict(SalesOrder.SourceType.choices) if key == "source_type"
-                       else dict(SalesOrder.PaymentType.choices) if key == "payment_type" else None)
+                       else dict(SalesOrder.PaymentType.choices) if key == "payment_type"
+                       else dict(SalesOrder.TransactionType.choices) if key == "transaction_type" else None)
             if choices is not None and value not in choices:
                 raise ValidationError("固定條件的分類不正確。")
             if key == "legacy_source" and value not in SOURCE_CLASSIFICATIONS:
@@ -159,6 +167,8 @@ def scope_labels(scope):
             labels = dict(SalesOrder.SourceType.choices)
         elif key == "payment_type":
             labels = dict(SalesOrder.PaymentType.choices)
+        elif key == "transaction_type":
+            labels = dict(SalesOrder.TransactionType.choices)
         elif key == "model_presence":
             labels = MODEL_PRESENCE
         elif key == "age_scope":
@@ -369,7 +379,8 @@ def base_query(config, filters, card=None):
             queryset = queryset.filter(**{lookup: filters[key]})
     for key, lookup in (("brand", "vehicle_model__brand"), ("energy", "vehicle_model__energy_type"),
                         ("source", "source_id"), ("source_type", "source_type"), ("legacy_source", "report_legacy_source"),
-                        ("legacy_energy", "report_legacy_energy"), ("model", "vehicle_model_id")):
+                        ("legacy_energy", "report_legacy_energy"), ("model", "vehicle_model_id"),
+                        ("transaction_type", "transaction_type")):
         selected = filters.get(key)
         if selected:
             queryset = queryset.filter(**{lookup + "__in": selected if isinstance(selected, (list, tuple)) else [selected]})
@@ -429,6 +440,7 @@ def dimension_query(queryset, dimension, basis, alias="report_key"):
         "brand": "vehicle_model__brand", "model": "vehicle_model_id",
         "energy": "vehicle_model__energy_type", "source": "source_id",
         "family": "vehicle_model__family_id", "source_type": "source_type", "color": "color__name", "day": basis,
+        "transaction_type": "transaction_type",
     }
     date_field = basis
     if basis == "registration_date":
@@ -582,6 +594,8 @@ def dimension_labels(dimension, keys, queryset=None):
         return dict(VehicleModel.EnergyType.choices)
     if dimension == "source_type":
         return dict(SalesOrder.SourceType.choices)
+    if dimension == "transaction_type":
+        return dict(SalesOrder.TransactionType.choices)
     return {}
 
 

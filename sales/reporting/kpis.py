@@ -102,7 +102,10 @@ def reader_kpis(results):
 # 範圍內有這兩類時，摘要下多一行說明兩邊差多少。只加說明，口徑與數字不變。
 NON_PERFORMANCE_TYPES = (("proxy_delivery", "代交車"), ("prize", "中獎車"))
 # 讀者另外縮小範圍的條件；有這些時報表和營運總表比的不是同一批單，就不寫「X 月寫 Y 台」。
-NARROWING_FILTERS = ("start", "end", "brand", "energy", "source", "source_type", "legacy_source", "legacy_dealer", "legacy_energy", "model")
+NARROWING_FILTERS = ("start", "end", "brand", "energy", "source", "source_type", "legacy_source", "legacy_dealer", "legacy_energy", "model",
+                     "transaction_type")
+# 中古車（T-443）也不計營運總表台數；範圍內有中古車時同一行補上。
+USED_TYPES = (("used", "中古車"),)
 
 
 def _cockpit_month(config, filters):
@@ -129,13 +132,14 @@ def non_performance_note(config, filters, results, today):
     base = ([result for result in eligible if not result.get("retained_candidates")] or eligible)[0]
     from django.db.models import Count, Q
     from .engine import base_query
+    kinds = NON_PERFORMANCE_TYPES + USED_TYPES
     counts = base_query(config, filters, base["card"]).aggregate(
-        **{key: Count("pk", filter=Q(transaction_type=key)) for key, _ in NON_PERFORMANCE_TYPES})
-    parts = [f"{label} {counts[key]:,} 台" for key, label in NON_PERFORMANCE_TYPES if counts[key]]
+        **{key: Count("pk", filter=Q(transaction_type=key)) for key, _ in kinds})
+    parts = [f"{label} {counts[key]:,} 台" for key, label in kinds if counts[key]]
     if not parts:
         return ""
     extra = sum(counts.values())
-    lead = f"含{'、'.join(parts)}。營運總表的領牌台數不計代交車、中獎車"
+    lead = f"含{'、'.join(parts)}。營運總表的領牌台數不計代交車、中獎車" + ("、中古車" if counts["used"] else "")
     month = _cockpit_month(config, filters)
     if not month:
         return f"{lead}。"

@@ -93,6 +93,10 @@ PENDING_REGISTRATION = ("allocation_pending", "allocated")
 # 這兩類寫在副標（0 時不顯示）；庫存、配車、交車、款項類照實際作業計入。口徑見 BUSINESS_RULES「代交車、中獎車」。
 NON_PERFORMANCE_KINDS = (("proxy_delivery", "代交車"), ("prize", "中獎車"))
 NON_PERFORMANCE_TYPES = tuple(key for key, _label in NON_PERFORMANCE_KINDS)
+# 中古車不計台數（T-443）：台數類主數字不含、副標寫「另有中古車 N 台」；金額類含、副標拆「新車＋中古車」；
+# 流程、未領牌照實際作業計入，副標寫「含中古車 N 張」。口徑見 BUSINESS_RULES「中古車」。
+USED_KINDS = (("used", "中古車"),)
+WORK_ASIDE_KINDS = NON_PERFORMANCE_KINDS + USED_KINDS
 
 
 def _url(name, params=None, *args):
@@ -163,11 +167,11 @@ def _new_orders(start, end):
     return performance_orders(new_orders_between(SalesOrder.objects.all(), start, end)).count()
 
 
-def _kinds(counts, unit, params=None):
-    """代交車、中獎車各幾張，只列有的；params 是全部訂單的篩選（再加 txn＝該類），張數和連結點進去相同。"""
+def _kinds(counts, unit, params=None, kinds=NON_PERFORMANCE_KINDS):
+    """代交車、中獎車（或 kinds 指定的類別）各幾張，只列有的；params 是全部訂單的篩選（再加 txn＝該類），張數和連結點進去相同。"""
     return [{"key": key, "label": label, "count": counts[key], "text": f"{label} {counts[key]:,} {unit}",
              "url": _url("order_list", {**params, "txn": key}) if params else ""}
-            for key, label in NON_PERFORMANCE_KINDS if counts[key]]
+            for key, label in kinds if counts[key]]
 
 
 def _signed_money(value):
@@ -181,14 +185,15 @@ def _how(rule, included, excluded, detail, links):
 
 
 def _new_orders_by_kind(start, end):
-    """本期新成立訂單：計入業績的張數，以及代交車、中獎車各幾張（同一次查詢，和 _new_orders 同口徑）。"""
+    """本期新成立訂單：計入台數的張數，以及代交車、中獎車、中古車各幾張（同一次查詢，和 _new_orders 同口徑）。"""
     counts = Counter(new_orders_between(SalesOrder.objects.all(), start, end).values_list("transaction_type", flat=True))
-    aside = Counter({kind: counts[kind] for kind in NON_PERFORMANCE_TYPES})
+    aside = Counter({kind: counts[kind] for kind, _label in WORK_ASIDE_KINDS})
     return sum(counts.values()) - sum(aside.values()), aside
 
 
 def _pulse_asides(windows, current, new_orders, new_aside, non_performance):
-    """四張業績卡的副標與「怎麼算」（T-320）。副標只在本期有代交車、中獎車時才有（None＝不顯示）。"""
+    """四張業績卡的副標與「怎麼算」（T-320）。副標只在本期有代交車、中獎車時才有（None＝不顯示）。
+    中古車（T-443）另寫 used_aside：台數「另有中古車 N 台」、金額「新車 $A＋中古車 $B」；本期沒有就不顯示。"""
     start, end = windows["current"]
     registered = {"date_from": start.isoformat(), "date_to": end.isoformat(), "business_only": "1"}
     established = {"date_basis": "new_order", **registered}
@@ -208,24 +213,34 @@ def _pulse_asides(windows, current, new_orders, new_aside, non_performance):
     if kinds:
         profit_detail += f"；另計 {len(ready):,} 筆 {_signed_money(aside_profit)}"
     new_kinds = _kinds(new_aside, "張", established)
+    new_used = _kinds(new_aside, "張", established, USED_KINDS)
     new_detail = f"計入 {new_orders:,} 張"
     if new_kinds:
         new_detail += ("".join(f"＋{kind['text']}" for kind in new_kinds)
                        + f"＝本期成立 {new_orders + sum(kind['count'] for kind in new_kinds):,} 張")
+    used = _used_asides(current, registered)
+    if new_used:
+        new_detail += f"；另有{new_used[0]['text']}（不計台數）"
     return {
         "count": {
             "url": main_link["url"],
             "aside": {"lead": "另有 ", "items": kinds, "tail": "（不計業績）"} if kinds else None,
+            "used_aside": used["count"],
             "how": _how("本期已確認領牌的訂單台數（依領牌日），排除取消／退款；比較與走勢同口徑",
-                        "代交車、中獎車以外的訂單（本店、車行、網路平台）", excluded, count_detail,
-                        [main_link, *kind_links]),
+                        "代交車、中獎車、中古車以外的訂單（本店、車行、網路平台）",
+                        excluded + "；中古車不計台數" + ("，另列在副標" if used["count"] else ""), count_detail,
+                        [main_link, *kind_links, *used["links"]]),
         },
         "sales": {
             "url": main_link["url"],
             "aside": {"lead": "不含代交車、中獎車（這兩種沒有車價）", "items": [], "tail": ""} if kinds else None,
+            "used_aside": used["sales"],
             "how": _how("本期領牌訂單的車價合計；無車價的匯入單用 Excel 收款價",
-                        f"計入業績的 {current['count']:,} 台", "代交車、中獎車：沒有車價，不算成交額",
-                        f"{current['count']:,} 張，合計 ${current['sales_total']:,.0f}", [main_link]),
+                        f"計入台數的 {current['count']:,} 台" + ("，加上中古車（不算台數、車價照算）" if used["count"] else ""),
+                        "代交車、中獎車：沒有車價，不算成交額",
+                        f"{current['count']:,} 張，合計 ${current['sales_total'] - current['used_sales_total']:,.0f}"
+                        + (f"；中古車 {current['used_count']:,} 張 ${current['used_sales_total']:,.0f}" if used["count"] else ""),
+                        [main_link, *used["links"]]),
         },
         "profit": {
             "url": main_link["url"],
@@ -233,26 +248,52 @@ def _pulse_asides(windows, current, new_orders, new_aside, non_performance):
             "pending_url": _url("order_list", {**registered, "txn": "performance", "profit": "pending"}),
             "aside": {"lead": "代交車／中獎車 牌險配件損益 ", "items": [{"text": _signed_money(aside_profit), "url": ""}],
                       "tail": "（另計）"} if kinds else None,
+            "used_aside": used["profit"],
             "how": _how("計入業績的訂單淨利合計（各項收入－支出，含車價收入與車輛成本）；成本或核對沒補齊的單先不計入",
-                        f"{current['profit_ready']:,}／{current['count']:,} 筆可計入",
+                        f"{current['profit_ready']:,}／{current['count']:,} 筆可計入"
+                        + (f"；另含中古車 {current['used_profit_ready']:,}／{current['used_count']:,} 筆" if used["count"] else ""),
                         "代交車、中獎車：沒有車價收入與車輛成本，只有牌險、配件的損益" + ("，另列在副標" if kinds else "；本期沒有"),
-                        profit_detail, [main_link, *kind_links]),
+                        profit_detail + (f"；中古車 {current['used_profit_ready']:,} 筆 "
+                                         f"{_signed_money(current['used_profit_total'])}" if used["count"] else ""),
+                        [main_link, *kind_links, *used["links"]]),
         },
         "new_orders": {
             "aside": {"lead": "另有 ", "items": new_kinds, "tail": "（不計業績）"} if new_kinds else None,
+            "used_aside": {"lead": "另有 ", "items": new_used, "tail": "（不計台數）"} if new_used else None,
             "how": _how("本期成立的訂單張數（依成立日，補登單依領牌日），排除取消／退款",
-                        "代交車、中獎車以外的訂單", "代交車、中獎車（不計業績）" + ("，另列在副標" if new_kinds else "；本期沒有"),
+                        "代交車、中獎車、中古車以外的訂單",
+                        "代交車、中獎車（不計業績）" + ("，另列在副標" if new_kinds else "；本期沒有")
+                        + "；中古車不計台數" + ("，另列在副標" if new_used else ""),
                         new_detail,
                         [{"label": f"看這 {new_orders:,} 張", "url": _url("order_list", {**established, "txn": "performance"})},
-                         *[{"label": f"看{kind['text']}", "url": kind["url"]} for kind in new_kinds]]),
+                         *[{"label": f"看{kind['text']}", "url": kind["url"]} for kind in new_kinds + new_used]]),
         },
     }
 
 
-def _pulse(windows, source, non_performance=()):
-    current = _sales_snapshot(*windows["current"], source)
-    previous = _sales_snapshot(*windows["previous"], source) if windows["previous"] else None
-    last_year = _sales_snapshot(*windows["last_year"], source)
+def _used_asides(current, registered):
+    """中古車副標（T-443）：台數卡「另有中古車 N 台（不計台數）」；成交額、淨利卡「新車 $A＋中古車 $B」。本期沒有回 None。"""
+    count = current["used_count"]
+    if not count:
+        return {"count": None, "sales": None, "profit": None, "links": []}
+    url = _url("order_list", {**registered, "txn": "used"})
+    text = f"中古車 {count:,} 台"
+    new_sales = current["sales_total"] - current["used_sales_total"]
+    new_profit = current["profit_total"] - current["used_profit_total"]
+    return {
+        "count": {"lead": "另有 ", "items": [{"text": text, "url": url}], "tail": "（不計台數）"},
+        "sales": {"lead": f"新車 ${new_sales:,.0f}＋", "items": [
+            {"text": f"中古車 ${current['used_sales_total']:,.0f}", "url": url}], "tail": ""},
+        "profit": {"lead": f"新車 {_signed_money(new_profit)}＋", "items": [
+            {"text": f"中古車 {_signed_money(current['used_profit_total'])}", "url": url}], "tail": ""},
+        "links": [{"label": f"看{text}", "url": url}],
+    }
+
+
+def _pulse(windows, source, non_performance=(), used=None):
+    current = _sales_snapshot(*windows["current"], source, used)
+    previous = _sales_snapshot(*windows["previous"], source, used) if windows["previous"] else None
+    last_year = _sales_snapshot(*windows["last_year"], source, used)
 
     def pick(snapshot, key):
         return snapshot[key] if snapshot else None
@@ -312,7 +353,7 @@ def _trend(metrics):
     for key, label, unit in (("count", "領牌台數", "台"), ("sales_total", "車款成交額", "元"),
                              ("profit_total", "訂單淨利", "元")):
         def value(row):
-            return None if key == "profit_total" and not row["profit_ready"] else row[key]
+            return None if key == "profit_total" and not (row["profit_ready"] or row["used_profit_ready"]) else row[key]
         this_year, last_year = [value(row) for row in rows], [value(row) for row in last_rows]
         spark = _spark(this_year, last_year)
         series[key] = {"label": label, "unit": unit, "spark": spark,
@@ -389,7 +430,7 @@ def _energy_registration(windows, source, active, non_performance=()):
     aside_registered = Counter((_energy_key(order), order.transaction_type)
                                for order in _orders_between(non_performance, start, end))
     aside_pending = Counter((_energy_key(order), order.transaction_type) for order in active
-                            if order.status in PENDING_REGISTRATION and order.is_non_performance)
+                            if order.status in PENDING_REGISTRATION and not order.counts_as_unit)
     rows = []
     for key, label in ENERGY_REGISTRATION:
         stages = [{"key": status, "label": STAGE_LABELS[status], "count": pending[(key, status)],
@@ -404,8 +445,9 @@ def _energy_registration(windows, source, active, non_performance=()):
                                                 "台", registered_params),
                      "pending": sum(stage["count"] for stage in stages), "stages": stages,
                      "pending_url": _url("order_list", {"status": "unregistered", **_energy_param(key)}),
-                     "pending_aside": _kinds(Counter({kind: aside_pending[(key, kind)] for kind in NON_PERFORMANCE_TYPES}),
-                                             "張")})
+                     # 中古車（T-443）也是手上的作業：未領牌照算，副標寫「含中古車 N 張」。
+                     "pending_aside": _kinds(Counter({kind: aside_pending[(key, kind)] for kind, _label in WORK_ASIDE_KINDS}),
+                                             "張", kinds=WORK_ASIDE_KINDS)})
     return {"rows": rows, "registered": sum(row["registered"] for row in rows),
             "pending": sum(row["pending"] for row in rows)}
 
@@ -637,7 +679,7 @@ def _flow(metrics, today, active=None):
     counts, stuck_counts, aside = Counter(), Counter(), Counter()
     for order in active:
         counts[order.status] += 1
-        if order.is_non_performance:
+        if not order.counts_as_unit:
             aside[(order.status, order.transaction_type)] += 1
         age = stage_age(order, today)
         if age is not None:
@@ -651,8 +693,9 @@ def _flow(metrics, today, active=None):
                        "limit": limit, "stuck": stuck_counts[key],
                        "url": _url("order_list", {"status": STAGE_FILTERS[key]}),
                        # 代交車、中獎車照實際作業算在各站（T-320），副標寫其中有幾張。
-                       "aside": _kinds(Counter({kind: aside[(key, kind)] for kind in NON_PERFORMANCE_TYPES}), "張",
-                                       {"status": STAGE_FILTERS[key]})})
+                       # 中古車（T-443）照實際作業算在各站，副標同樣寫「含中古車 N 張」。
+                       "aside": _kinds(Counter({kind: aside[(key, kind)] for kind, _label in WORK_ASIDE_KINDS}), "張",
+                                       {"status": STAGE_FILTERS[key]}, WORK_ASIDE_KINDS)})
     return {
         "stages": stages,
         "stuck": sum(stage["stuck"] for stage in stages),
@@ -710,7 +753,8 @@ def _model_velocity(today, live=None):
     recent = list(SalesOrder.objects.exclude(status__in=CANCELLED_STATUSES)
                   .filter(registration_confirmed_q(), registration_date__gt=since, registration_date__lte=today)
                   .values_list("vehicle_model_id", "transaction_type"))
-    sold = Counter(model_id for model_id, kind in recent if kind not in NON_PERFORMANCE_TYPES)
+    # 中古車也不算賣速（T-443，不計台數、沒有新車庫存）；excluded 照舊只數代交車、中獎車（副標文字是這兩類）。
+    sold = Counter(model_id for model_id, kind in recent if kind not in SalesOrder.NON_UNIT_TRANSACTION_TYPES)
     excluded = sum(1 for _model_id, kind in recent if kind in NON_PERFORMANCE_TYPES)
     stock = Counter(vehicle.vehicle_model_id for vehicle in live)
     # T-316 滯銷：最早進車那台已放 ≥ 90 天，且從那天起這個車型都沒領牌（使用者 2026-11-24 定義）。
@@ -868,6 +912,8 @@ def build(period, today):
     source = list(source.values())
     # 代交車、中獎車不計業績（T-320）：source 已不含這兩類，另外拿來寫各卡的副標。
     non_performance = metrics["non_performance_orders"]
+    # 中古車（T-443）：不在 source（不計台數），成交額、淨利由 _sales_snapshot 另外加回。
+    used = metrics["used_orders"]
     trend_start = date.fromisoformat(metrics["trend"][0]["start"])
     active = _active_orders()
 
@@ -879,7 +925,7 @@ def build(period, today):
         "today": today,
         "period": period,
         "windows": windows,
-        "pulse": _pulse(windows, source, non_performance),
+        "pulse": _pulse(windows, source, non_performance, used),
         "trend": _trend(metrics),
         "mix": _mix(windows, source, trend_start, today),
         "non_performance_aside": _non_performance_aside(windows, non_performance),

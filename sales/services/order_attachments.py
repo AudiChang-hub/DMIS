@@ -276,7 +276,7 @@ def document_slots(order, request, registration_rows=(), subsidy_rows=()):
         slots.append(_signing_slot(order, policy, "tax_consent", "退稅同意書", "tax_consent", "tax_consent_upload"))
 
     # 傳錯的檔案隨時可替換或刪除（使用者 2026-11-06 T-121）；與訂單頁領牌文件列、上傳與刪除檢查一致。
-    if not order.allocated_vehicle_id:
+    if not order.has_vehicle_assignment:   # 中古車確認車輛資料後開放（T-443）
         registration_open, registration_note = False, "配車後開放上傳"
     elif order.status in {SalesOrder.Status.CANCELLED, SalesOrder.Status.EXCEPTION_CLOSED}:
         registration_open, registration_note = False, "已取消或例外結案的訂單無法修改領牌文件"

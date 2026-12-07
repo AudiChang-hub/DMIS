@@ -282,15 +282,17 @@ def build_order_overview(order, *, include_finance=True):
     def old_owner(own, other):
         return (own if same else other) if has_trade_in else ""
 
-    sections.append(_section("trade_in", "汰舊", [
-        _row("舊車車牌", order.trade_in_plate, mono=True),
-        _row("新舊車主", ("同一人" if same else "不同人") if has_trade_in else ""),
-        _row("舊車主姓名", old_owner(order.owner_name, order.old_owner_name)),
-        _row("舊車主證件號碼", old_owner(order.owner_id_number, order.old_owner_id_number), mono=True),
-        _row("舊車主電話", old_owner(order.owner_phone, order.old_owner_phone), mono=True),
-        _row("舊車主戶籍", old_owner(order.owner_address, order.old_owner_household_address), wide=True),
-        _money_row("舊車估價", order.old_vehicle_valuation, skip_zero=True),
-    ]))
+    # 中古車沒有汰舊與舊車主資料（T-443）：不列這一區；其他交易類型照舊一律列出。
+    if order.offers_subsidy:
+        sections.append(_section("trade_in", "汰舊", [
+            _row("舊車車牌", order.trade_in_plate, mono=True),
+            _row("新舊車主", ("同一人" if same else "不同人") if has_trade_in else ""),
+            _row("舊車主姓名", old_owner(order.owner_name, order.old_owner_name)),
+            _row("舊車主證件號碼", old_owner(order.owner_id_number, order.old_owner_id_number), mono=True),
+            _row("舊車主電話", old_owner(order.owner_phone, order.old_owner_phone), mono=True),
+            _row("舊車主戶籍", old_owner(order.owner_address, order.old_owner_household_address), wide=True),
+            _money_row("舊車估價", order.old_vehicle_valuation, skip_zero=True),
+        ]))
 
     sections.append(_section("delivery", "交車", [
         _row("交車方式", _display(order, "delivery_method")),
@@ -333,18 +335,20 @@ def build_order_overview(order, *, include_finance=True):
         "numeric": (1,),
         "rows": [(fee.name, _money(fee.amount)[0]) for fee in order.other_fees.all()],
     })
-    tables.append({
-        "key": "subsidies",
-        "title": "補助項目",
-        "empty": "沒有補助項目",
-        "columns": ("類別", "項目", "預計金額", "申請日期", "狀態", "備註"),
-        "numeric": (2,),
-        "rows": [
-            (item.get_category_display(), item.item_name, _money(item.expected_amount)[0],
-             _date(item.applied_on) or EMPTY, item.get_status_display(), item.note or EMPTY)
-            for item in order.subsidy_items.all()
-        ],
-    })
+    # 中古車沒有補助（T-443）：不列補助項目表。
+    if order.offers_subsidy:
+        tables.append({
+            "key": "subsidies",
+            "title": "補助項目",
+            "empty": "沒有補助項目",
+            "columns": ("類別", "項目", "預計金額", "申請日期", "狀態", "備註"),
+            "numeric": (2,),
+            "rows": [
+                (item.get_category_display(), item.item_name, _money(item.expected_amount)[0],
+                 _date(item.applied_on) or EMPTY, item.get_status_display(), item.note or EMPTY)
+                for item in order.subsidy_items.all()
+            ],
+        })
     # 沒有訂單作業權限時不列收入與支出明細。
     if include_finance:
         from sales.services.payment_summary import installment_disbursement_basis
@@ -377,7 +381,8 @@ def build_order_overview(order, *, include_finance=True):
             for row, hint in zip(table["rows"], table.get("hints") or [""] * len(table["rows"]))
         ]
     by_key = {section["key"]: section for section in sections}
-    cards = [by_key[key] for pair in OVERVIEW_PAIRS for key in pair]
+    # 中古車沒有汰舊卡（T-443），其他訂單每張卡都有。
+    cards = [by_key[key] for pair in OVERVIEW_PAIRS for key in pair if key in by_key]
     note = by_key[NOTE_KEY]["rows"][0]
     return {
         "sections": sections, "cards": cards, "glances": _glances(order, sections), "note": note,
@@ -390,7 +395,8 @@ def _glances(order, sections):
     """重點摘要四格：取各卡片既有的值組成，不另外計算；沒有資料的格顯示「—」。"""
     values = {section["key"]: {row["label"]: row["copy"] and row["value"] for row in section["rows"]} for section in sections}
     titles = {section["key"]: section["title"] for section in sections}
-    owner, vehicle, registration, trade_in = (values[key] for key in GLANCE_KEYS)
+    # 中古車沒有汰舊卡（T-443）：摘要不列汰舊格。
+    owner, vehicle, registration, trade_in = (values.get(key) for key in GLANCE_KEYS)
 
     if order.registration_completed_at:
         # 已按「確認完成」：實際領牌日（沒填日期就用完成時間的日期）。
@@ -401,7 +407,7 @@ def _glances(order, sections):
         plate_state, tone = f"預計 {_date(order.registration_date)}", "plan"
     else:
         plate_state, tone = "", ""
-    has_trade_in = bool(trade_in["舊車車牌"] or trade_in["新舊車主"])
+    has_trade_in = bool(trade_in and (trade_in["舊車車牌"] or trade_in["新舊車主"]))
 
     def glance(key, main, lines, *, none=False):
         main = main or ""
@@ -411,14 +417,17 @@ def _glances(order, sections):
                       for label, value, tone in lines],
         }
 
-    return [
+    glances = [
         glance("owner", owner["姓名／公司名稱"], [("電話", owner["電話"], "")]),
         glance("vehicle", _join(vehicle["廠牌"], vehicle["車款"], sep=" "),
                [("車色", vehicle["車色"], ""), ("引擎", vehicle["引擎號碼"], "")]),
         glance("registration", registration["選號方式"],
                [("車牌", registration["車牌號碼"], ""), ("領牌", plate_state, tone)]),
-        glance("trade_in", "有汰舊" if has_trade_in else "無汰舊", [("舊車車牌", trade_in["舊車車牌"], "")], none=not has_trade_in),
     ]
+    if trade_in is not None:
+        glances.append(glance("trade_in", "有汰舊" if has_trade_in else "無汰舊", [("舊車車牌", trade_in["舊車車牌"], "")],
+                              none=not has_trade_in))
+    return glances
 
 
 def _payment_glance(order):

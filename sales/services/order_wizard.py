@@ -33,6 +33,7 @@ ID_CHECK_ERROR_KEY = "_id_check_error"
 STEP_FIELDS = {
     "vehicle": {
         "vehicle_energy_type", "vehicle_model", "color", "transaction_type", "catalog_selection",
+        "used_model_text", "used_color_text", "used_plate_number", "used_vehicle_identifier",
         "source_type", "source", "commission_recipient", "assign_commission_to_other",
         "payment_type", "payment_splits", "vehicle_price", "registration_date",
         "compulsory_insurance_period", "registration_plate_fee", "registration_license_fee",
@@ -71,8 +72,21 @@ def step_index(key):
     return STEP_KEYS.index(key)
 
 
+def skipped_steps(draft):
+    """這張草稿不需要的步驟：中古車沒有汰舊與補助（T-443），跳過「汰舊與補助」。"""
+    value = (draft.data if draft else {}).get("transaction_type")
+    if isinstance(value, list):
+        value = value[0] if value else ""
+    return {"tradein"} if value == "used" else set()
+
+
+def visible_step_keys(draft):
+    skipped = skipped_steps(draft)
+    return [key for key in STEP_KEYS if key not in skipped]
+
+
 def done_steps(draft):
-    done = set((draft.data.get(DONE_KEY) if draft else None) or [])
+    done = set((draft.data.get(DONE_KEY) if draft else None) or []) | skipped_steps(draft)
     if "extras" in done:  # 拆步驟前的草稿
         for legacy, keys in LEGACY_DONE.items():
             if legacy in done:
@@ -88,20 +102,26 @@ def first_open_step(draft):
 def allowed_step(draft, requested):
     """只能進入已完成步驟之後的第一個未完成步驟，或任何已完成的步驟。"""
     first_open = first_open_step(draft)
+    if requested in skipped_steps(draft):
+        return first_open
     if requested in STEP_KEYS and step_index(requested) <= step_index(first_open):
         return requested
     return first_open
 
 
 def mark_done(draft, key):
-    done = set(done_steps(draft)) | {key}
+    # 跳過的步驟不寫進草稿：之後改回其他交易類型時，「汰舊與補助」要重新填。
+    done = (set(done_steps(draft)) - skipped_steps(draft)) | {key}
     draft.data[DONE_KEY] = [step for step in STEP_KEYS if step in done]
 
 
-def step_neighbors(key):
-    index = step_index(key)
-    previous = STEP_KEYS[index - 1] if index else None
-    following = STEP_KEYS[index + 1] if index + 1 < len(STEP_KEYS) else None
+def step_neighbors(key, draft=None):
+    keys = visible_step_keys(draft)   # 跳過不需要的步驟（T-443 中古車）
+    if key not in keys:
+        keys = list(STEP_KEYS)
+    index = keys.index(key)
+    previous = keys[index - 1] if index else None
+    following = keys[index + 1] if index + 1 < len(keys) else None
     return previous, following
 
 
@@ -109,7 +129,8 @@ def step_list(draft, current):
     done = set(done_steps(draft))
     first_open = first_open_step(draft)
     rows = []
-    for number, (key, label, hint) in enumerate(STEPS, start=1):
+    skipped = skipped_steps(draft)
+    for number, (key, label, hint) in enumerate([step for step in STEPS if step[0] not in skipped], start=1):
         if key == current:
             state = "current"
         elif key in done:

@@ -3459,6 +3459,9 @@ class SalesOrder(TimeStampedModel):
     # 不計業績的交易類型（T-320，使用者 2026-11-25 定案）：代交車、中獎車只能本店現金單，
     # 車價收入與車輛成本固定 0，不算業績、銷售速度、平均車價與本店人員傭金；庫存、配車、簽署、補助照舊。
     NON_PERFORMANCE_TRANSACTION_TYPES = (TransactionType.PROXY_DELIVERY, TransactionType.PRIZE)
+    # 不計台數的交易類型（T-443，使用者 2026-12-07）：上面兩類再加中古車。中古車不算台數，但車價、成本、淨利照算，
+    # 所以只用在台數類口徑（營運總表台數、人員業績、賣速、平均車價等）；代交車、中獎車的收支規則仍只看上面那組。
+    NON_UNIT_TRANSACTION_TYPES = NON_PERFORMANCE_TRANSACTION_TYPES + (TransactionType.USED,)
 
     class SourceType(models.TextChoices):
         STORE = "store", "本店"
@@ -3631,6 +3634,10 @@ class SalesOrder(TimeStampedModel):
         help_text="用來區分一般新車、領牌車、試乘車、中獎車、代交車或中古車交易；代交車、中獎車不計業績。",
     )
     registration_date = models.DateField("實際領牌日期", blank=True, null=True)
+    # 中古車的引擎／車身號碼（T-443，選填）：中古車不占新車庫存，號碼記在訂單上；資料庫預設空字串，部署期間舊版照常寫入。
+    used_vehicle_identifier = models.CharField(
+        "中古車引擎／車身號碼", max_length=60, blank=True, default="", db_default=""
+    )
     registration_county = models.CharField(
         "領牌縣市",
         max_length=10,
@@ -4043,6 +4050,51 @@ class SalesOrder(TimeStampedModel):
         return self.transaction_type == self.TransactionType.USED
 
     @property
+    def counts_as_unit(self):
+        """是否計入台數（T-443）：代交車、中獎車、中古車都不算台數；含 Excel 匯入的舊單。"""
+        return self.transaction_type not in self.NON_UNIT_TRANSACTION_TYPES
+
+    @property
+    def applies_used_vehicle_rules(self):
+        """系統建立的中古車單（T-443）：只能本店、不能刷卡、沒有傭金、不配新車庫存。
+        Excel 匯入單是已結清的歷史，只改台數口徑，欄位限制不回頭套用。"""
+        return self.is_used_transaction and not hasattr(self, "legacy_snapshot")
+
+    @property
+    def skips_inventory_allocation(self):
+        """中古車不占新車庫存（T-443）：配車步驟改成確認車輛資料，不綁庫存車；以前已配庫存車的中古車單照舊。"""
+        return self.is_used_transaction and not self.allocated_vehicle_id
+
+    @property
+    def has_vehicle_assignment(self):
+        """已配車；中古車沒有庫存車時，按過「確認車輛資料」（有配車時間）就算完成這一步（T-443）。"""
+        if self.allocated_vehicle_id:
+            return True
+        return self.skips_inventory_allocation and self.allocated_at is not None
+
+    @property
+    def registration_step_name(self):
+        """領牌步驟的名稱：中古車叫「過戶」（T-443 Q6），過戶日沿用領牌日欄位當統計日。"""
+        return "過戶" if self.is_used_transaction else "領牌"
+
+    @property
+    def offers_subsidy(self):
+        """中古車沒有汰舊、補助，也不收舊車主文件與資料（T-443，使用者 2026-12-07）：畫面不顯示、後端不收。"""
+        return not self.is_used_transaction
+
+    def registration_document_types(self):
+        """領牌（過戶）步驟的固定文件格；中古車只有行照（T-443）。"""
+        if self.is_used_transaction:
+            return (RegistrationDocument.DocumentType.NEW_LICENSE,)
+        return RegistrationDocument.active_fixed_document_types()
+
+    def registration_document_label(self, document_type):
+        """文件格名稱；中古車的行照是過戶後的行照，不叫「新行照」（T-443）。"""
+        if self.is_used_transaction and document_type == RegistrationDocument.DocumentType.NEW_LICENSE:
+            return "行照照片"
+        return RegistrationDocument.DocumentType(document_type).label
+
+    @property
     def has_signed_contract(self):
         return bool(self.signed_contract) and not self.signed_contract_stale
 
@@ -4147,8 +4199,8 @@ class SalesOrder(TimeStampedModel):
 
     @property
     def can_manage_subsidy(self):
-        """補助可能在交付後才申請或補件，僅正式取消或例外結案後鎖定。"""
-        return self.status not in {self.Status.CANCELLED, self.Status.EXCEPTION_CLOSED}
+        """補助可能在交付後才申請或補件，僅正式取消或例外結案後鎖定。中古車沒有補助（T-443），一律不能改。"""
+        return self.offers_subsidy and self.status not in {self.Status.CANCELLED, self.Status.EXCEPTION_CLOSED}
 
     @property
     def can_edit_content(self):
@@ -4349,10 +4401,10 @@ class SalesOrder(TimeStampedModel):
 
     def missing_registration_requirements(self):
         missing = []
-        if not self.allocated_vehicle_id:
-            missing.append("完成配車")
+        if not self.has_vehicle_assignment:
+            missing.append("確認車輛資料" if self.skips_inventory_allocation else "完成配車")
         if not self.registration_date:
-            missing.append("領牌日期")
+            missing.append(f"{self.registration_step_name}日期")
         if not self.final_plate_number:
             missing.append("車牌號碼")
         uploaded = set(
@@ -4432,10 +4484,11 @@ class SalesOrder(TimeStampedModel):
         if self.is_cancelled_sale:
             return ["已進入取消或例外結案流程，不能交付車輛。"]
         blockers = []
-        if not self.allocated_vehicle_id:
-            blockers.append("尚未配車，不能完成交付。")
+        if not self.has_vehicle_assignment:
+            blockers.append("尚未確認車輛資料，不能完成交付。" if self.skips_inventory_allocation
+                            else "尚未配車，不能完成交付。")
         if not self.can_deliver:
-            blockers.append("須先完成領牌確認才能交付。")
+            blockers.append(f"須先完成{self.registration_step_name}確認才能交付。")
         if self.discount_status == self.DiscountStatus.PENDING:
             blockers.append("折扣申請尚待確認，確認或退回後才能交車。")
         profile = getattr(self, "operations", None) if include_prep else None
@@ -4464,14 +4517,16 @@ class SalesOrder(TimeStampedModel):
         new_status = self.Status.COMPLETED
         self.ensure_transition(new_status)
 
-        vehicle = VehicleInventory.objects.select_for_update().get(
-            pk=self.allocated_vehicle_id
-        )
-        before = vehicle.status
-        vehicle.status = VehicleInventory.Status.DELIVERED
-        vehicle.save(update_fields=["status", "updated_at"])
-        record_vehicle_history(vehicle, actor_name=actor_name, reason=f"訂單 {self.number} 完成交付",
-                               before_status=before, order_number=self.number)
+        # 中古車沒有庫存車（T-443）：不動庫存，只記交車。
+        if self.allocated_vehicle_id:
+            vehicle = VehicleInventory.objects.select_for_update().get(
+                pk=self.allocated_vehicle_id
+            )
+            before = vehicle.status
+            vehicle.status = VehicleInventory.Status.DELIVERED
+            vehicle.save(update_fields=["status", "updated_at"])
+            record_vehicle_history(vehicle, actor_name=actor_name, reason=f"訂單 {self.number} 完成交付",
+                                   before_status=before, order_number=self.number)
         self.delivered_at = delivered_at
         self.delivered_by = actor_name
         self.status = new_status
@@ -4512,6 +4567,9 @@ class SalesOrder(TimeStampedModel):
             record_vehicle_history(vehicle, actor_name=actor_name, reason=f"訂單 {self.number} 取消，解除配車",
                                    before_status=before, order_number=self.number)
             self.allocated_vehicle = None
+            self.allocated_at = None
+        elif self.skips_inventory_allocation:
+            # 中古車的「確認車輛資料」一併撤回（T-443），撤銷取消回到待配車時要重新確認。
             self.allocated_at = None
         self.cancellation_requested_at = timezone.now()
         self.cancellation_requested_by = actor_name
@@ -4758,7 +4816,7 @@ class SalesOrder(TimeStampedModel):
         previous = type(self).objects.filter(pk=self.pk).values(
             "source_type", "source_id", "commission_recipient_id",
             "vehicle_model_id", "registration_date", "registration_completed_at", "status",
-            "transaction_type",
+            "transaction_type", "is_trade_in_subsidy",
         ).first() if self.pk else None
         # 代交車、中獎車（T-320）：只能本店現金單、不能指定歸屬車行；結案後不能改交易類型。表單有同樣的檢查。
         # Excel 匯入單是已結清的歷史，不回頭檢查。
@@ -4770,8 +4828,29 @@ class SalesOrder(TimeStampedModel):
                 errors["payment_type"] = "代交車、中獎車的付款方式只能選現金。"
             if self.commission_recipient_id:
                 errors["commission_recipient"] = "代交車、中獎車不能指定台數與傭金歸屬車行。"
+        # 中古車（T-443）：只能本店單、付款不能刷卡、沒有傭金所以不能指定歸屬車行；表單有同樣的檢查。匯入單不回頭檢查。
+        if self.applies_used_vehicle_rules:
+            if self.source_type != self.SourceType.STORE:
+                errors["source_type"] = "中古車只能是本店訂單。"
+            if self.payment_type == self.PaymentType.CARD or any(
+                    row.get("method") == self.PaymentSplitMethod.CARD for row in self.payment_splits or ()):
+                errors["payment_type"] = "中古車的付款方式只能選現金、匯款或分期。"
+            if self.commission_recipient_id:
+                errors["commission_recipient"] = "中古車沒有台數與傭金，不能指定歸屬車行。"
+            # 中古車沒有汰舊與補助（T-443）：不能新開；以前已存的舊值不擋其他欄位存檔。
+            if self.is_trade_in_subsidy and not (previous and previous["is_trade_in_subsidy"]
+                                                 and previous["transaction_type"] == self.TransactionType.USED):
+                errors["is_trade_in_subsidy"] = "中古車沒有汰舊與補助。"
         if previous and previous["transaction_type"] != self.transaction_type and self.is_closed:
             errors["transaction_type"] = "已結案的訂單不能改交易類型。"
+        elif previous and previous["transaction_type"] != self.transaction_type:
+            if self.is_used_transaction and self.allocated_vehicle_id:
+                errors["transaction_type"] = "已配新車庫存的訂單不能改成中古車交易，請先取消配車。"
+            elif self.is_used_transaction and self.subsidy_items.exists():
+                errors["transaction_type"] = "已有補助項目的訂單不能改成中古車交易，請先移除補助。"
+            elif (previous["transaction_type"] == self.TransactionType.USED and not self.allocated_vehicle_id
+                  and self.allocated_at and not hasattr(self, "legacy_snapshot")):
+                errors["transaction_type"] = "已確認中古車車輛資料的訂單不能改成其他交易類型。"
         if self.commission_recipient_id:
             if (self.source_type not in {self.SourceType.DEALER, self.SourceType.STORE}
                     or self.commission_recipient.source_type != SalesSource.SourceType.DEALER):

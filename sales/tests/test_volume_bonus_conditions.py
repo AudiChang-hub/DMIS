@@ -188,7 +188,7 @@ class VolumeBonusConditionsTests(TestCase):
         named = self.rule(name='有名稱規則', dealer=self.a, active=False)
         unnamed = self.rule(name='', dealer=self.b)
         self.client.force_login(self.user)
-        with patch('sales.views.volume_bonus_group_preview') as preview:
+        with patch('sales.dealer_program_views.volume_bonus_group_preview') as preview:
             response = self.client.get(reverse('dealer_volume_bonus_list'))
         preview.assert_not_called()
         self.assertContains(response, 'data-bonus-view="rules"')
@@ -196,7 +196,7 @@ class VolumeBonusConditionsTests(TestCase):
         self.assertContains(response, unnamed.display_name)
         self.assertContains(response, self.b.name)
         # T-209：停用的規則收在「已停用」頁籤。
-        with patch('sales.views.volume_bonus_group_preview') as preview:
+        with patch('sales.dealer_program_views.volume_bonus_group_preview') as preview:
             response = self.client.get(reverse('dealer_volume_bonus_list'), {'status': 'inactive'})
         preview.assert_not_called()
         self.assertContains(response, named.name)

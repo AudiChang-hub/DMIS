@@ -12,14 +12,13 @@ from io import BytesIO
 from pathlib import Path
 
 from django.contrib import messages
-from django.contrib.auth import get_user_model, update_session_auth_hash
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
-from django.contrib.sessions.models import Session
 from django.conf import settings
 from django.core.files.base import ContentFile
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, connection, transaction
-from django.db.models import Count, F, OuterRef, Prefetch, Q, Subquery, Sum
+from django.db.models import Count, F, Q, Sum
 from django.core.paginator import Paginator
 from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.utils.datastructures import MultiValueDict
@@ -30,7 +29,7 @@ from django.urls import reverse
 from django.utils.html import format_html
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils import timezone
-from django.views.decorators.http import require_GET, require_http_methods
+from django.views.decorators.http import require_http_methods
 from django.views.decorators.cache import never_cache
 import django_rq
 from .services import order_workspace
@@ -65,18 +64,12 @@ from .forms import (
     AccessoryCategoryForm,
     AccessoryProductForm,
     AccessoryProductMergeForm,
-    AdminPasswordResetForm,
-    AdminUserCreateForm,
     AdminUserEditForm,
     AccessoryFormSet,
     AllocationForm,
     BusinessHolidayForm,
     BrandRegistrationFeeRuleForm,
     CancellationRequestForm,
-    DealerVolumeBonusRuleForm,
-    DealerVolumeBonusTierFormSet,
-    DealerRewardCatalogItemForm,
-    DealerRewardCostVersionFormSet,
     DiscountDecisionForm,
     DiscountRequestForm,
     DiscountNoteForm,
@@ -107,14 +100,12 @@ from .forms import (
     RegistrationDocumentUploadForm,
     RegistrationInvoiceForm,
     RegistrationStageForm,
-    RequiredPasswordChangeForm,
     SalesOrderForm,
     SignedContractForm,
     SubsidyDataForm,
     SubsidyItemFormSet,
     SubsidyDocumentUploadForm,
     VehicleBrandForm,
-    VehicleModelCommissionForm,
     VehicleSettlementCostRuleForm,
 )
 from .services.vehicle_brands import brand_tree_sort_key
@@ -128,11 +119,8 @@ from .models import (
     BusinessHoliday,
     BrandRegistrationFeeRule,
     DealerVolumeBonusRule,
-    DealerVolumeBonusPeriod,
     DealerVolumeBonusSettlement,
     DealerRewardCatalogItem,
-    DealerRewardCostVersion,
-    DealerVehicleRewardItem,
     DeliveryRecord,
     InstallmentCompany,
     InstallmentPlanVersion,
@@ -164,7 +152,6 @@ from .models import (
     VehicleSettlementCostRule,
     UserAccountAuditLog,
     UserAppearancePreference,
-    UserSecurityProfile,
 )
 from .services.order_commission_attribution import change_order_commission_recipient
 from .services.mobile_quick_links import (
@@ -225,12 +212,6 @@ from .services.installment_plan import (
     resolve_installment_plan_version,
 )
 from .services.dealer_commission import apply_order_dealer_commission
-from .services.bonus_rule_deletion import bonus_rule_delete_preview, delete_bonus_rule
-from .services.volume_bonus import (
-    group_preview as volume_bonus_group_preview,
-    period_ended as volume_bonus_period_ended,
-    scope_dealers as volume_bonus_scope_dealers,
-)
 from .services.secret_fields import decrypt_secret
 from .services.positioned_template_pdf import build_positioned_template_pdf
 from .services.identity_document_pdf import (
@@ -373,20 +354,6 @@ def _account_audit(*, actor, target, action, description, metadata=None):
         description=description,
         metadata=metadata or {},
     )
-
-
-def _invalidate_user_sessions(user):
-    """重設密碼後立即登出該帳號在其他裝置上的既有登入。"""
-
-    session_keys = []
-    for session in Session.objects.filter(expire_date__gte=timezone.now()):
-        try:
-            if str(session.get_decoded().get("_auth_user_id")) == str(user.pk):
-                session_keys.append(session.session_key)
-        except Exception:
-            continue
-    if session_keys:
-        Session.objects.filter(session_key__in=session_keys).delete()
 
 
 def _active_superuser_count():
@@ -633,112 +600,6 @@ def data_maintenance(request):
     )
 
 
-USER_ROLE_FILTERS = {"admins": "系統管理者", "never_login": "尚未登入"}
-
-
-@superuser_required
-def user_management(request):
-    query = request.GET.get("q", "").strip()
-    # 「使用中／已停用」頁籤（T-209，使用者 11-17 決定），預設使用中；管理者、尚未登入改成頁籤底下的篩選。
-    # 舊網址 status=all／admins／never_login 導到使用中頁籤（後兩者帶入對應篩選）。
-    legacy = request.GET.get("status", "")
-    if legacy in {"all", "admins", "never_login"}:
-        params = request.GET.copy()
-        params["status"] = "active"
-        if legacy != "all":
-            params["role"] = legacy
-        return redirect(f"{reverse('user_management')}?{params.urlencode()}")
-    status = requested_status(request.GET)
-    role = request.GET.get("role", "")
-    role = role if role in USER_ROLE_FILTERS else ""
-    all_users = get_user_model().objects.all()
-    users = get_user_model().objects.select_related("security_profile", "order_account__source")
-    if query:
-        users = users.filter(
-            Q(username__icontains=query)
-            | Q(first_name__icontains=query)
-            | Q(last_name__icontains=query)
-        )
-    users = users.filter(is_active=status == "active")
-    role_counts = {
-        "admins": users.filter(is_superuser=True).count(),
-        "never_login": users.filter(last_login__isnull=True).count(),
-    }
-    if role == "admins":
-        users = users.filter(is_superuser=True)
-    elif role == "never_login":
-        users = users.filter(last_login__isnull=True)
-
-    users = list(users.order_by("-is_active", "-is_superuser", "username"))
-    from .access.services import unconfigured_accounts
-    unconfigured_ids = set(unconfigured_accounts().values_list("pk", flat=True))
-    for account in users:
-        profile = getattr(account, "security_profile", None)
-        account.must_change_password = bool(profile and profile.must_change_password)
-        account.access_unconfigured = account.pk in unconfigured_ids
-
-    return render(
-        request,
-        "sales/user_management.html",
-        {
-            "accounts": users,
-            "query": query,
-            "status": status,
-            "role": role,
-            "roles": [(key, label, role_counts[key]) for key, label in USER_ROLE_FILTERS.items()],
-            "status_tabs": status_tabs(request, status, {
-                "active": all_users.filter(is_active=True).count(),
-                "inactive": all_users.filter(is_active=False).count(),
-            }),
-            "audit_logs": UserAccountAuditLog.objects.select_related("actor", "target")[:20],
-        },
-    )
-
-
-@superuser_required
-@require_http_methods(["GET", "POST"])
-def user_account_create(request):
-    form = AdminUserCreateForm(request.POST or None)
-    from .access.services import policy_for
-    if policy_for(request).configured and not policy_for(request).root:
-        form.fields["is_superuser"].disabled = True
-        form.fields["is_superuser"].initial = False
-    if request.method == "POST" and form.is_valid():
-        with transaction.atomic():
-            user = get_user_model().objects.create_user(
-                username=form.cleaned_data["username"],
-                password=form.cleaned_data["password1"],
-                first_name=form.cleaned_data["display_name"].strip(),
-                is_active=form.cleaned_data["is_active"],
-                is_staff=form.cleaned_data["is_superuser"],
-                is_superuser=form.cleaned_data["is_superuser"],
-            )
-            UserSecurityProfile.objects.create(
-                user=user,
-                must_change_password=form.cleaned_data["must_change_password"],
-            )
-            from .access.models import UserAccessState
-            UserAccessState.objects.create(user=user, configured=True)
-            _account_audit(
-                actor=request.user,
-                target=user,
-                action=UserAccountAuditLog.Action.CREATE,
-                description=f"建立帳號 {user.get_username()}。",
-                metadata={
-                    "is_active": user.is_active,
-                    "is_superuser": user.is_superuser,
-                    "must_change_password": form.cleaned_data["must_change_password"],
-                },
-            )
-        messages.success(request, f"已建立 {user.get_username()}；臨時密碼不會再次顯示，請立即交付本人。")
-        return redirect("user_management")
-    return render(
-        request,
-        "sales/user_account_form.html",
-        {"form": form, "mode": "create", "account": None},
-    )
-
-
 @superuser_required
 @require_http_methods(["GET", "POST"])
 def user_account_edit(request, pk):
@@ -802,116 +663,6 @@ def user_account_edit(request, pk):
         request,
         "sales/user_account_form.html",
         {"form": form, "mode": "edit", "account": account},
-    )
-
-
-@superuser_required
-@require_http_methods(["POST"])
-def user_account_status(request, pk):
-    account = get_object_or_404(get_user_model(), pk=pk)
-    is_ajax = request.headers.get("x-requested-with") == "XMLHttpRequest"
-    requested_state = request.POST.get("active", "")
-    requested_action = request.POST.get("action", "")
-    if requested_state in {"0", "1"}:
-        activate = requested_state == "1"
-    elif requested_action in {"activate", "deactivate"}:
-        activate = requested_action == "activate"
-    else:
-        message = "無法辨識帳號狀態操作，請重新操作。"
-        if is_ajax:
-            return JsonResponse({"ok": False, "message": message}, status=400)
-        messages.error(request, message)
-        return redirect("user_management")
-    if account.pk == request.user.pk and not activate:
-        message = "不能停用自己目前正在使用的帳號。"
-        if is_ajax:
-            return JsonResponse({"ok": False, "message": message}, status=400)
-        messages.error(request, message)
-        return redirect("user_management")
-    if account.is_active and account.is_superuser and not activate and _active_superuser_count() <= 1:
-        message = "系統至少要保留一個啟用中的管理者帳號。"
-        if is_ajax:
-            return JsonResponse({"ok": False, "message": message}, status=400)
-        messages.error(request, message)
-        return redirect("user_management")
-    account.is_active = activate
-    account.save(update_fields=["is_active"])
-    action = UserAccountAuditLog.Action.ACTIVATE if activate else UserAccountAuditLog.Action.DEACTIVATE
-    _account_audit(
-        actor=request.user,
-        target=account,
-        action=action,
-        description=f"{'啟用' if activate else '停用'}帳號 {account.get_username()}。",
-    )
-    if is_ajax:
-        return JsonResponse(
-            {
-                "ok": True,
-                "active": activate,
-                "resource": "user-account",
-                "pk": account.pk,
-                "message": f"已{'啟用' if activate else '停用'} {account.get_username()}。",
-            }
-        )
-    messages.success(request, f"已{'啟用' if activate else '停用'} {account.get_username()}。")
-    return redirect("user_management")
-
-
-@superuser_required
-@require_http_methods(["GET", "POST"])
-def user_account_reset_password(request, pk):
-    account = get_object_or_404(get_user_model(), pk=pk)
-    if account.pk == request.user.pk:
-        messages.info(request, "自己的密碼請使用『變更我的密碼』，避免中斷目前登入。")
-        return redirect("password_change_required")
-    form = AdminPasswordResetForm(request.POST or None, user=account)
-    if request.method == "POST" and form.is_valid():
-        with transaction.atomic():
-            account.set_password(form.cleaned_data["password1"])
-            account.save(update_fields=["password"])
-            profile, _ = UserSecurityProfile.objects.get_or_create(user=account)
-            profile.must_change_password = form.cleaned_data["must_change_password"]
-            profile.password_changed_at = (
-                None if profile.must_change_password else timezone.now()
-            )
-            profile.save(update_fields=["must_change_password", "password_changed_at", "updated_at"])
-            _invalidate_user_sessions(account)
-            _account_audit(
-                actor=request.user,
-                target=account,
-                action=UserAccountAuditLog.Action.RESET_PASSWORD,
-                description=f"重設帳號 {account.get_username()} 的密碼並登出既有裝置。",
-                metadata={"must_change_password": profile.must_change_password},
-            )
-        messages.success(request, f"已重設 {account.get_username()} 的密碼，既有裝置已登出。")
-        return redirect("user_management")
-    return render(request, "sales/user_password_reset.html", {"form": form, "account": account})
-
-
-@login_required
-@require_http_methods(["GET", "POST"])
-def password_change_required(request):
-    form = RequiredPasswordChangeForm(request.user, request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        user = form.save()
-        update_session_auth_hash(request, user)
-        profile, _ = UserSecurityProfile.objects.get_or_create(user=user)
-        profile.must_change_password = False
-        profile.password_changed_at = timezone.now()
-        profile.save(update_fields=["must_change_password", "password_changed_at", "updated_at"])
-        _account_audit(
-            actor=user,
-            target=user,
-            action=UserAccountAuditLog.Action.CHANGE_PASSWORD,
-            description=f"帳號 {user.get_username()} 已自行變更密碼。",
-        )
-        messages.success(request, "密碼已更新，可以繼續使用系統。")
-        return redirect("dashboard")
-    profile = getattr(request.user, "security_profile", None)
-    return render(
-        request,
-        "registration/password_change_required.html",
-        {"form": form, "is_required": bool(profile and profile.must_change_password)},
     )
 
 
@@ -1527,201 +1278,11 @@ def vehicle_installment_plan_list(request, model_pk):
     )
 
 
-@login_required
-def dealer_volume_bonus_list(request):
-    # 「試算／結算」改為唯讀「台數試算」（T-148）；舊網址 tab=settlements 照樣可用。
-    tab = "trial" if request.GET.get("tab") in {"trial", "settlements"} else "rules"
-    show_all = request.GET.get("show") == "all"
-    rules = (
-        DealerVolumeBonusRule.objects.filter(
-            Q(dealer__source_type=SalesSource.SourceType.DEALER) | Q(dealer__isnull=True)
-        )
-        .prefetch_related("tiers", "brands", "vehicle_models", "periods", "dealer_links__dealer")
-    )
-    # 規則管理分「啟用中／已停用」頁籤（T-209）；台數試算照舊列出全部規則。
-    status = requested_status(request.GET)
-    rule_tabs = None
-    if tab == "rules":
-        rule_tabs = status_tabs(request, status, queryset_status_counts(rules))
-        rules = rules.filter(active=status == "active")
-    rows = []
-    hidden_count = 0
-    for rule in rules:
-        groups = []
-        entries = []
-        if tab == "trial":
-            for period in rule.periods.all():
-                period_entries = [volume_bonus_group_preview(rule, period, dealer) for dealer in volume_bonus_scope_dealers(rule, period)]
-                period_entries = [entry for entry in period_entries if entry["quantity"] or show_all]
-                entries.extend(period_entries)
-                groups.append({"period": period, "entries": period_entries, "ended": volume_bonus_period_ended(period)})
-        if tab == "trial" and not show_all and not any(entry["quantity"] for entry in entries):
-            hidden_count += 1
-            continue
-        rows.append({
-            "rule": rule,
-            "display_name": rule.display_name,
-            "period_groups": groups,
-        })
-    return render(
-        request,
-        "sales/dealer_volume_bonus_list.html",
-        {
-            "rows": rows,
-            "tab": tab,
-            "status_tabs": rule_tabs,
-            "show_all": show_all,
-            "hidden_count": hidden_count,
-        },
-    )
-
-
-def _bonus_results_url(rule_id):
-    return f"{reverse('dealer_volume_bonus_list')}?tab=trial&show=all#bonus-rule-{rule_id}"
-
-
-@login_required
-@require_http_methods(["GET", "POST"])
-def dealer_volume_bonus_delete(request, pk):
-    rule = get_object_or_404(DealerVolumeBonusRule.objects.select_related("dealer"), pk=pk)
-    if request.method == "POST":
-        try:
-            if request.POST.get("confirm_delete") != "yes":
-                raise ValidationError("請勾選確認已了解刪除影響。")
-            name = delete_bonus_rule(rule_id=pk, actor=request.user, confirmation_token=request.POST.get("confirmation_token", ""))
-        except ValidationError as exc:
-            messages.error(request, "; ".join(exc.messages))
-            rule = DealerVolumeBonusRule.objects.filter(pk=pk).select_related("dealer").first()
-            if rule is None:
-                return redirect("dealer_volume_bonus_list")
-        else:
-            messages.success(request, f"已刪除「{name}」及所屬期間、門檻；訂單與既有收支保留。")
-            return redirect(f"{reverse('dealer_volume_bonus_list')}?tab=rules")
-    return render(request, "sales/dealer_volume_bonus_confirm_delete.html", {
-        "rule": rule, **bonus_rule_delete_preview(rule, request.user),
-    }, status=400 if request.method == "POST" else 200)
-
-
-@login_required
-@transaction.atomic
-def dealer_volume_bonus_form(request, pk=None):
-    rule = get_object_or_404(DealerVolumeBonusRule.objects.select_for_update(), pk=pk) if pk else DealerVolumeBonusRule()
-    post_data = request.POST or None
-    form = DealerVolumeBonusRuleForm(post_data, instance=rule)
-    tier_formset = DealerVolumeBonusTierFormSet(
-        None if form.conditions_locked else post_data, instance=rule, prefix="tiers"
-    )
-    if rule.pk:
-        tier_formset.extra = 0
-    if request.method == "POST" and form.is_valid() and (form.conditions_locked or tier_formset.is_valid()):
-        rule = form.save()
-        tier_formset.instance = rule
-        if not form.conditions_locked:
-            tier_formset.save()
-        messages.success(request, "車行台數獎金規則已儲存。")
-        status_query = "" if rule.active else "&status=inactive"  # 停用的規則在「已停用」頁籤（T-209）
-        return redirect(f"{reverse('dealer_volume_bonus_list')}?tab=rules{status_query}#bonus-rule-{rule.pk}")
-    return render(
-        request,
-        "sales/dealer_volume_bonus_form.html",
-        {"form": form, "tier_formset": tier_formset, "rule": rule if rule.pk else None},
-    )
-
-
-@login_required
-@require_GET
-def dealer_volume_bonus_detail(request, pk):
-    """台數試算明細（唯讀）：自動計算，不需結算（T-148，使用者 2026-11-11）。"""
-    rule = get_object_or_404(DealerVolumeBonusRule.objects.prefetch_related("tiers", "dealer_links__dealer", "brands", "vehicle_models"), pk=pk)
-    return_url = _bonus_results_url(rule.pk)
-    period_id = request.GET.get("period", "")
-    dealer_id = request.GET.get("dealer", "")
-    if not period_id.isdigit() or not dealer_id.isdigit():
-        raise Http404
-    period = get_object_or_404(DealerVolumeBonusPeriod, pk=int(period_id), rule=rule)
-    dealer = get_object_or_404(SalesSource, pk=int(dealer_id), source_type=SalesSource.SourceType.DEALER)
-    return render(request, "sales/dealer_volume_bonus_detail.html", {
-        "rule": rule, "period": period, "group": volume_bonus_group_preview(rule, period, dealer), "return_url": return_url,
-    })
-
-
-def _same_customer(value):
-    """客戶歸戶條件（使用者 2026-11-13 T-156）：有證號以證號歸戶（不變）；證號空白改以「姓名＋電話」歸戶，
-    不把所有沒填證號的訂單併成同一位客戶。value(欄位名) 回傳比對值（OuterRef 或某張訂單的欄位值）。"""
-    return Q(owner_id_number=value("owner_id_number")) & (
-        ~Q(owner_id_number="") | Q(owner_name=value("owner_name"), owner_phone=value("owner_phone"))
-    )
-
-
 def _customer_count(orders):
     """客戶數：有證號依證號、證號空白依姓名＋電話各算一位（與客戶列表同一歸戶規則）。"""
     return (
         orders.exclude(owner_id_number="").values("owner_id_number").distinct().count()
         + orders.filter(owner_id_number="").values("owner_name", "owner_phone").distinct().count()
-    )
-
-
-@login_required
-def customer_list(request):
-    from sales.services.order_intake import scoped_orders
-    visible_orders = scoped_orders(request.user)
-    latest_id = (
-        visible_orders.filter(_same_customer(OuterRef))
-        .order_by("-order_date", "-id")
-        .values("id")[:1]
-    )
-    order_count = (
-        visible_orders.filter(_same_customer(OuterRef))
-        .values("owner_id_number")
-        .annotate(total=Count("id"))
-        .values("total")[:1]
-    )
-    customers = visible_orders.filter(id=Subquery(latest_id)).annotate(
-        order_count=Subquery(order_count)
-    )
-    keyword = request.GET.get("q", "").strip()
-    if keyword:
-        customers = customers.filter(
-            Q(owner_name__icontains=keyword)
-            | Q(owner_phone__icontains=keyword)
-            | Q(owner_email__icontains=keyword)
-            | Q(owner_id_number__icontains=keyword)
-            | Q(owner_address__icontains=keyword)
-        )
-    customers = customers.order_by("owner_name", "-order_date")
-    page = Paginator(customers, 100).get_page(request.GET.get("page"))
-    return render(
-        request,
-        "sales/customer_list.html",
-        {
-            "customers": page.object_list,
-            "page_obj": page,
-            "keyword": keyword,
-        },
-    )
-
-
-@login_required
-def customer_detail(request, pk):
-    from sales.services.order_intake import scoped_orders
-    customer = get_object_or_404(scoped_orders(request.user), pk=pk)
-    orders = (
-        scoped_orders(request.user).filter(_same_customer(lambda name: getattr(customer, name)))
-        .select_related("vehicle_model", "color", "source")
-        .order_by("-order_date", "-id")
-    )
-    from sales.services.order_origin import with_order_origin
-    from sales.services.compulsory_gift import with_compulsory_gift_flag
-    # 「牌險少收」要看有沒有贈送強制險（T-309），一起用子查詢取出，不逐張查詢。
-    page = Paginator(with_compulsory_gift_flag(with_order_origin(orders)), 100).get_page(request.GET.get("page"))
-    return render(
-        request,
-        "sales/customer_detail.html",
-        {
-            "customer": customer,
-            "orders": page.object_list,
-            "page_obj": page,
-        },
     )
 
 
@@ -6022,145 +5583,6 @@ def subsidy_ocr_decision(request, pk):
     return redirect(detail_url)
 
 
-PROGRAM_LIST_QUERY_KEYS = ("q", "brand", "energy_type", "reward", "status", "page")
-
-
-def _save_base_dealer_commission(request):
-    """「車行傭金與銷售獎勵」逐列設定車行基礎傭金（T-286，原機種工作區的寫入）：無版本、儲存即生效。
-
-    權限由路由把關：POST 需要「車行傭金與銷售獎勵」的操作權限。
-    """
-    from django.http import QueryDict
-    from urllib.parse import urlencode
-
-    model_id = request.POST.get("vehicle_model", "")
-    if not model_id.isdigit():
-        raise Http404
-    vehicle_model = get_object_or_404(VehicleModel, pk=int(model_id))
-    # 只保留清單本身的篩選條件，送出後回到同一頁、同一列。
-    returned = QueryDict(request.POST.get("return_query", "")[:500])
-    query = urlencode([(key, returned[key][:100]) for key in PROGRAM_LIST_QUERY_KEYS if returned.get(key)])
-    form = VehicleModelCommissionForm(request.POST)
-    label = str(vehicle_model)
-    if form.is_valid():
-        vehicle_model.base_dealer_commission = form.cleaned_data["base_dealer_commission"]
-        vehicle_model.save(update_fields=["base_dealer_commission", "updated_at"])
-        messages.success(request, f"{label} 的車行基礎傭金已更新為 ${vehicle_model.base_dealer_commission:,.0f}。")
-    else:
-        errors = [error for field_errors in form.errors.values() for error in field_errors]
-        messages.error(request, f"{label} 的車行基礎傭金未更新：{'；'.join(errors)}")
-    return redirect(f"{reverse('dealer_sales_program_list')}{'?' + query if query else ''}#program-{vehicle_model.pk}")
-
-
-@login_required
-@require_http_methods(["GET", "HEAD", "POST"])
-def dealer_sales_program_list(request):
-    from .access.services import policy_for
-
-    if request.method == "POST":
-        return _save_base_dealer_commission(request)
-    keyword = request.GET.get("q", "").strip()
-    brand = request.GET.get("brand", "").strip()
-    energy_type = request.GET.get("energy_type", "").strip()
-    reward = request.GET.get("reward", "").strip()
-    status = request.GET.get("status", "").strip()
-    if status not in {"active", "inactive"}:
-        status = "inactive" if request.GET.get("active") == "no" else "active"
-
-    brand_choices = list(
-        VehicleModel.objects.order_by("brand")
-        .values_list("brand", flat=True)
-        .distinct()
-    )
-    # 附加獎勵改為車行獎勵活動（T-149）：依品牌、能源別、指定年式比對每個年式適用的活動。
-    from sales.services.campaign_conditions import vehicle_matches
-
-    campaigns = list(DealerRewardCampaign.objects.prefetch_related("vehicle_models", "items").order_by("-effective_from", "-pk"))
-    for campaign in campaigns:
-        campaign.display_status = campaign.lifecycle_status[0]
-    models = VehicleModel.objects.filter(active=status == "active").select_related("family")
-    if keyword:
-        keyword_query = (
-            vehicle_brand_search_q(keyword)
-            | Q(family__name__icontains=keyword)
-            | Q(name__icontains=keyword)
-            | Q(model_number__icontains=keyword)
-            | Q(factory_model_codes__code__icontains=keyword)
-        )
-        if keyword.isdigit() and len(keyword) == 4:
-            keyword_query |= Q(model_year=int(keyword))
-        models = models.filter(keyword_query).distinct()
-    if brand in brand_choices:
-        models = models.filter(brand=brand)
-    valid_energy_types = {value for value, _label in VehicleModel.EnergyType.choices}
-    if energy_type in valid_energy_types:
-        models = models.filter(energy_type=energy_type)
-    models = models.order_by("brand", "family__name", "name", "-model_year", "model_number", "pk")
-
-    def model_campaigns(vehicle_model):
-        return [campaign for campaign in campaigns if vehicle_matches(campaign, vehicle_model)]
-
-    if reward in {"yes", "no"}:
-        with_current = {
-            vehicle_model.pk for vehicle_model in models
-            if any(campaign.display_status == "current" for campaign in model_campaigns(vehicle_model))
-        }
-        models = models.filter(pk__in=with_current) if reward == "yes" else models.exclude(pk__in=with_current)
-    page = Paginator(models, 50).get_page(request.GET.get("page"))
-    for vehicle_model in page.object_list:
-        matched = model_campaigns(vehicle_model)
-        current = [campaign for campaign in matched if campaign.display_status == "current"]
-        future = [campaign for campaign in matched if campaign.display_status == "future"]
-        vehicle_model.display_reward_campaigns = current or future[-1:]
-        if current:
-            vehicle_model.reward_state = "current"
-            vehicle_model.reward_state_label = "目前有獎勵"
-        elif future:
-            vehicle_model.reward_state = "future"
-            vehicle_model.reward_state_label = "已有未來活動"
-        elif matched:
-            vehicle_model.reward_state = "history"
-            vehicle_model.reward_state_label = "僅有歷史活動"
-        else:
-            vehicle_model.reward_state = "empty"
-            vehicle_model.reward_state_label = "尚未設定"
-
-    status_query = request.GET.copy()
-    status_query.pop("page", None)
-    status_query.pop("active", None)
-    status_urls = {}
-    for value in ("active", "inactive"):
-        status_query["status"] = value
-        status_urls[value] = (
-            f"{reverse('dealer_sales_program_list')}?{status_query.urlencode()}"
-        )
-
-    return render(
-        request,
-        "sales/dealer_sales_program_list.html",
-        {
-            "page_obj": page,
-            "vehicle_models": page.object_list,
-            "brand_choices": brand_choices,
-            "energy_types": VehicleModel.EnergyType.choices,
-            "status_urls": status_urls,
-            "can_edit_commission": policy_for(request).route("dealer_sales_program_list", "POST"),
-            "return_query": request.GET.urlencode(),
-            "vehicle_status_counts": {
-                "active": VehicleModel.objects.filter(active=True).count(),
-                "inactive": VehicleModel.objects.filter(active=False).count(),
-            },
-            "selected": {
-                "q": keyword,
-                "brand": brand,
-                "energy_type": energy_type,
-                "reward": reward,
-                "status": status,
-            },
-        },
-    )
-
-
 def _accessory_product_form_view(request, instance=None):
     form = AccessoryProductForm(request.POST or None, instance=instance)
     if request.method == "POST" and form.is_valid():
@@ -6257,93 +5679,6 @@ def accessory_product_edit(request, pk):
     return _accessory_product_form_view(
         request,
         get_object_or_404(AccessoryProduct, pk=pk),
-    )
-
-
-@login_required
-def dealer_reward_catalog_list(request):
-    keyword = request.GET.get("q", "").strip()
-    reward_type = request.GET.get("reward_type", "")
-    status = requested_status(request.GET)
-    items = DealerRewardCatalogItem.objects.annotate(
-        plan_usage_count=Count("plan_items", distinct=True)
-    ).prefetch_related(
-        Prefetch(
-            "cost_versions",
-            queryset=DealerRewardCostVersion.objects.order_by("-effective_from", "-id"),
-            to_attr="prefetched_cost_versions",
-        )
-    )
-    if keyword:
-        items = items.filter(Q(name__icontains=keyword) | Q(note__icontains=keyword))
-    if reward_type:
-        items = items.filter(reward_type=reward_type)
-    items = items.filter(active=status == "active").order_by("reward_type", "name", "unit")
-    page = Paginator(items, 100).get_page(request.GET.get("page"))
-    today = timezone.localdate()
-    for item in page.object_list:
-        item.current_cost_version = item.cost_version_on(today)
-    return render(
-        request,
-        "sales/dealer_reward_catalog_list.html",
-        {
-            "items": page.object_list,
-            "page_obj": page,
-            "reward_types": DealerVehicleRewardItem.RewardType.choices,
-            # 狀態頁籤共用 _status_tabs.html（T-210），切換時保留搜尋與類型。
-            "status_tabs": status_tabs(request, status, queryset_status_counts(DealerRewardCatalogItem.objects.all())),
-            "selected": {
-                "q": keyword,
-                "reward_type": reward_type,
-                "status": status,
-            },
-        },
-    )
-
-
-def _dealer_reward_catalog_form_view(request, instance=None):
-    catalog_item = instance or DealerRewardCatalogItem()
-    form = DealerRewardCatalogItemForm(request.POST or None, instance=catalog_item)
-    cost_formset = DealerRewardCostVersionFormSet(
-        request.POST or None,
-        instance=catalog_item,
-        prefix="cost_versions",
-    )
-    if request.method == "POST" and form.is_valid() and cost_formset.is_valid():
-        try:
-            with transaction.atomic():
-                saved_item = form.save()
-                cost_formset.instance = saved_item
-                cost_formset.save()
-        except (ValidationError, IntegrityError) as exc:
-            form.add_error(None, exc)
-        else:
-            messages.success(
-                request,
-                f"已{'更新' if instance else '新增'}車行獎勵品項：{saved_item.name}。",
-            )
-            return redirect("dealer_reward_catalog_list")
-    return render(
-        request,
-        "sales/dealer_reward_catalog_form.html",
-        {
-            "form": form,
-            "cost_formset": cost_formset,
-            "editing_item": instance,
-        },
-    )
-
-
-@login_required
-def dealer_reward_catalog_create(request):
-    return _dealer_reward_catalog_form_view(request)
-
-
-@login_required
-def dealer_reward_catalog_edit(request, pk):
-    return _dealer_reward_catalog_form_view(
-        request,
-        get_object_or_404(DealerRewardCatalogItem, pk=pk),
     )
 
 

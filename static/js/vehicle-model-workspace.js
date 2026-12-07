@@ -15,6 +15,9 @@
       const max = list.scrollWidth - list.clientWidth;
       nav.toggleAttribute("data-overflow-start", list.scrollLeft > 2);
       nav.toggleAttribute("data-overflow-end", max - list.scrollLeft > 2);
+      // T-440：新增機種時分頁都還不能點，清單裡沒有可聚焦的項目；放不下要捲動時讓清單本身可用鍵盤聚焦捲動。
+      const scrollOnly = max > 2 && !list.querySelector("a");
+      if (scrollOnly) list.setAttribute("tabindex", "0"); else list.removeAttribute("tabindex");
     };
     refreshOverflow();
     list.addEventListener("scroll", refreshOverflow, { passive: true });

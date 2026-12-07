@@ -4,7 +4,7 @@
    舊口徑訂單沒有收款進度，照舊顯示訂單尾款。被刪區塊的資料庫值不動，只是畫面不再顯示（使用者 2026-11-09：重複區塊直接刪除）。
    車行單的客戶就是車行，「客戶應收合計」改寫「車行應付合計」（T-399 B-10，使用者 2026-12-03 選 B）。{% endcomment %}
 <section class="card finance-balance"{% if order_workspace %} data-workspace-section="finance"{% endif %} aria-label="尾款">
-  <dl class="money-list">
+  <div class="money-list">
     <div class="balance-equation">
       {% if receipt_summary and order.cash_receivable_v2 %}
       <div class="balance-equation__result"><span>尾款</span><strong>$<b data-receipt-value="delivery_due">{{ receipt_summary.delivery_due|number_with_commas }}</b></strong></div>
@@ -17,5 +17,5 @@
       <div class="balance-equation__result"><span>尾款</span><strong data-customer-balance>${{ order.customer_balance_due|number_with_commas }}</strong></div>
       {% endif %}
     </div>
-  </dl>
+  </div>
 </section>

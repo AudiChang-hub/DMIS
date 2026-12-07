@@ -43,7 +43,9 @@
     return null;
   };
   // 手機版在欄位下方補上完整文字（phone-full-text.js）的，不算被藏起來。
-  const hasFullText = (el) => { const anchor = el.closest(".searchable-select") || el; return anchor.nextElementSibling?.classList.contains("phone-full-text"); };
+  // 說明接在哪個外框後面要和 phone-full-text.js 的 BOXES 一致（T-440：搜尋外框內的欄位原本被誤判為截斷）。
+  const BOXES = ".searchable-select, .help-search__row, .inventory-search-box, .order-overview__search, .photo-board__search, .form-print__search, .model-index__search, .model-nav__search, .price-distribution-search-field";
+  const hasFullText = (el) => { const anchor = el.closest(BOXES) || el; return anchor.nextElementSibling?.classList.contains("phone-full-text"); };
   const all = [...document.querySelectorAll("body *")].filter((el) => !["SCRIPT", "STYLE", "SVG", "PATH", "svg", "path", "TEMPLATE", "OPTION", "BR"].includes(el.tagName));
 
   // 1. 水平溢出

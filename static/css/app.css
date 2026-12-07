@@ -448,7 +448,7 @@ html[data-theme="deep-blue"] {
   --blue-soft: #e3edf7;
   --gold: #c58f2e;
   --gold-soft: #f5e5bd;
-  --focus-ring: #d9a43a;
+  --focus-ring: #a97b21; /* T-440 A 案：原 #d9a43a 對淺底不到 3:1，同色相加深到 ≥3.3:1（對 navy 也 ≥3.4:1） */
   --shadow: 0 12px 34px rgba(22, 44, 74, .1);
 }
 
@@ -471,7 +471,7 @@ html[data-theme="graphite-gold"] {
   --blue-soft: #e8edf3;
   --gold: #a87612;
   --gold-soft: #f1dfb3;
-  --focus-ring: #c28b1c;
+  --focus-ring: #a77818; /* T-440 A 案：原 #c28b1c 對淺底不到 3:1，同色相加深到 ≥3.3:1（對 navy 也 ≥3.4:1） */
   --shadow: 0 12px 34px rgba(43, 46, 51, .1);
 }
 
@@ -494,7 +494,7 @@ html[data-theme="bright-indigo"] {
   --blue-soft: #e6eafb;
   --gold: #bc8426;
   --gold-soft: #f3e2bc;
-  --focus-ring: #d09a35;
+  --focus-ring: #a87b27; /* T-440 A 案：原 #d09a35 對淺底不到 3:1，同色相加深到 ≥3.3:1（對 navy 也 ≥3.4:1） */
   --shadow: 0 12px 34px rgba(37, 42, 87, .11);
 }
 
@@ -521,7 +521,7 @@ html[data-theme="high-contrast"] {
   --red-soft: #f9dfdf;
   --gold: #f0bd35;
   --gold-soft: #ffe8a3;
-  --focus-ring: #ffb300;
+  --focus-ring: #ab7800; /* T-440 A 案：原 #ffb300 對淺底不到 3:1，同色相加深到 ≥3.3:1（對 navy 也 ≥3.4:1） */
   --shadow: 0 8px 22px rgba(11, 31, 42, .16);
   --header-surface: #ffffff;
   --header-border: #7b8a91;
@@ -2579,7 +2579,8 @@ input[type="file"].form-control { padding: var(--space-3); }
   display: flex; padding-bottom: var(--space-3); align-items: start; justify-content: space-between;
   gap: var(--stack-gap); border-bottom: 1px solid var(--line-mid);
 }
-.registration-breakdown__header dt { color: var(--action-text); font-size: var(--text-sm-plus); font-weight: 900; }
+/* T-440：標題原本是包在兩層 div 裡的 dt（不合 dl 結構），改成 h3；外觀照舊。 */
+.registration-breakdown__title { margin: 0; color: var(--action-text); font-family: inherit; font-size: var(--text-sm-plus); font-weight: 900; line-height: inherit; letter-spacing: normal; }
 .registration-breakdown__header p { margin: var(--space-1) 0 0; color: var(--muted); font-size: var(--text-sm); font-weight: 700; }
 .registration-breakdown__total { display: grid; flex: 0 0 auto; justify-items: end; }
 .registration-breakdown__total span { color: var(--muted); font-size: var(--text-2xs); font-weight: 700; }
@@ -3411,6 +3412,8 @@ input.acquisition-choice { position: absolute; width: 1px; height: 1px; margin: 
   align-items: end; gap: var(--stack-gap-sm); border-bottom: 1px solid var(--line);
 }
 .master-color-row .field { padding: 0; }
+/* T-440：平板寬度四欄（名稱 200＋代碼 140＋啟用 160＋按鈕 220）放不下，改兩欄兩列；600 以下照舊一欄。 */
+@media (max-width: 960px) { .master-color-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .master-color-history-note {
   display: grid; min-height: 48px; padding: var(--space-2) var(--space-3); align-content: center;
   gap: 2px; color: var(--forest-2); background: var(--mint);
@@ -4516,6 +4519,8 @@ input.acquisition-choice { position: absolute; width: 1px; height: 1px; margin: 
 }
 .master-dynamic-row .remove-row-button { top: 10px; right: 12px; }
 .installment-option-row { grid-template-columns: repeat(4, minmax(180px, 1fr)); }
+/* T-440：平板寬度（約 700–960px）四欄放不下會超出畫面，改兩欄；更寬維持四欄，700 以下照舊一欄。 */
+@media (max-width: 960px) { .installment-option-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .installment-disbursement-summary {
   grid-column: 1 / -1;
   display: block;
@@ -5614,7 +5619,8 @@ html[aria-busy="true"], html[aria-busy="true"] body { cursor: progress; }
 .reception-confirmation .is-result {color:var(--action-text);font-weight:800;}
 /* T-401 A-31：兩顆列印鈕的差別寫在按鈕列下方，小字、和按鈕列同寬。 */
 .reception-confirmation .form-actions-note {margin:var(--space-3) 0 0;color:var(--muted);font-size:var(--text-xs);line-height:1.6;}
-.status-pill.status-deletion_pending { background: var(--amber-border-strong); color: var(--amber-ink); border: 2px solid var(--amber-strong); font-weight: 800; }
+/* T-440 B 案：底色往 surface 調淡（原本 3.98:1、夜藍 2.63:1，改後淺色 5.57、深色 5.26），保留粗框與粗體和其他琥珀色狀態區隔。 */
+.status-pill.status-deletion_pending { background: color-mix(in srgb, var(--amber-border-strong) 55%, var(--surface)); color: var(--amber-ink); border: 2px solid var(--amber-strong); font-weight: 800; }
 
 /* ===== 選車流程 ===== */
 .catalog-selected-color{display:grid;grid-template-columns:minmax(180px,320px) minmax(0,1fr);align-items:center;gap:var(--space-6);margin:var(--stack-gap) 0}

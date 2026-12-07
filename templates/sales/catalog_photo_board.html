@@ -58,7 +58,7 @@
         {% for item in row.cells %}{% with color=item.color %}
         <li class="photo-cell" data-photo-cell data-has-photo="{{ item.has_photo|yesno:'1,0' }}" data-state="idle"
             data-save-url="{% url 'catalog_photo_save' color.pk %}" data-expected="{{ color.catalog_image.name }}" data-name="{{ model.name }} · {{ color.label }}">
-          <div class="photo-cell__media" tabindex="0" data-photo-drop aria-label="{{ color.label }}：{% if item.has_photo %}已有圖片，拖入或貼上可換圖{% else %}缺圖，拖入圖片或貼上連結即可儲存{% endif %}">
+          <div class="photo-cell__media" role="button" tabindex="0" data-photo-drop aria-label="{{ color.label }}：{% if item.has_photo %}已有圖片，拖入或貼上可換圖{% else %}缺圖，拖入圖片或貼上連結即可儲存{% endif %}">
             {% if item.has_photo %}<img src="{{ item.thumb }}" alt="{{ model.name }} · {{ color.label }}" loading="lazy" decoding="async" data-photo-img>{% else %}<img alt="{{ model.name }} · {{ color.label }}" decoding="async" data-photo-img hidden>{% endif %}
             <span class="photo-cell__empty" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="photo-cell__hint-pointer">拖入或點此選圖</span><span class="photo-cell__hint-touch">點此選圖</span></span>
             <span class="photo-cell__progress" aria-hidden="true"></span>

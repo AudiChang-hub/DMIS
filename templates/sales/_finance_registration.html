@@ -2,11 +2,11 @@
 {# 收入與支出 ⑥ 領牌試算（使用者 2026-11-09 p7 重排）：內容與計算照舊，只從「成交金額與尾款試算」拆出。 #}
 {% if order.registration_calculated_total %}
 <section class="card finance-registration" data-finance-registration{% if order_workspace %} data-workspace-section="finance"{% endif %} aria-label="領牌試算">
-  <dl class="money-list">
+  <div class="money-list">
       <div class="registration-breakdown">
         <div class="registration-breakdown__header">
           <div>
-            <dt>領牌試算</dt>
+            <h3 class="registration-breakdown__title">領牌試算</h3>
             {% with rate_label=order.registration_rate_class|registration_rate_label:order.vehicle_model.displacement_cc %}
             <p>{{ order.registration_date|date:"Y/m/d" }}{% if rate_label %} · {{ rate_label }}{% endif %} · 強制險{{ order.get_compulsory_insurance_period_display }}</p>
             {% endwith %}
@@ -34,7 +34,7 @@
           <div><span>強制險</span><strong>${{ order.compulsory_insurance_fee|number_with_commas }}</strong></div>
         </div>
       </div>
-  </dl>
+  </div>
 </section>
 {% else %}
 {# 還沒有試算時留一個隱藏的位置，訂單頁改了強制險期間等計費條件後，自動儲存可原地換成試算卡（T-333）。 #}

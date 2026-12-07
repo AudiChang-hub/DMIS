@@ -1,9 +1,10 @@
 {% load screen_access %}{% comment %}T-428（使用者 2026-12-04）：「汰舊與舊車資料」卡裡每張文件的圖片側，右邊放它對應的文字。
 每張是獨立的 data-inplace-region：上傳、替換、刪除後只換這張圖，不會換掉正在輸入的欄位。上傳、刪除的網址與確認訊息跟「補助文件」清單相同。
-inactive＝新舊車主同一人時收起的列（勾「不同人」存好後原地換新），不輸出上傳表單，避免同一種文件在清單和卡片各有一個上傳鈕。{% endcomment %}
+inactive＝新舊車主同一人時收起的列（勾「不同人」存好後原地換新），不輸出上傳表單，避免同一種文件在清單和卡片各有一個上傳鈕。
+readonly＝T-447「新車主」區的身分證：只預覽下訂附件，不給上傳、刪除（在「車主與證件」換）。{% endcomment %}
 <div class="tradein-doc__image" id="tradein-doc-{{ side.type }}" data-inplace-region data-upload-row>
   {% if not side.inactive %}
-  <strong class="tradein-doc__title">{{ side.title }}{% if side.reused_label %} <span class="optional-badge">沿用下訂附件</span>{% endif %}</strong>
+  <strong class="tradein-doc__title">{{ side.title }}{% if side.reused_label %} <span class="optional-badge">{% if side.readonly %}下訂附件{% else %}沿用下訂附件{% endif %}</span>{% endif %}</strong>
   <div class="tradein-doc__media">
     {% if side.document %}
       {% if_access 'subsidy_document_file' side.document.pk %}<a class="button ghost compact" href="{% url 'subsidy_document_file' side.document.pk %}" data-preview-name="{{ side.document.file.name }}" target="_blank">查看</a>{% endif_access %}
@@ -13,20 +14,21 @@ inactive＝新舊車主同一人時收起的列（勾「不同人」存好後原
       </form>
       {% endif_access %}
     {% elif side.evidence %}
-      <a href="{{ side.evidence.url }}" data-preview-name="{{ side.evidence.name }}" target="_blank">已沿用下訂附件</a>
+      <a href="{{ side.evidence.url }}" data-preview-name="{{ side.evidence.name }}" target="_blank">{% if side.readonly %}下訂附件{% else %}已沿用下訂附件{% endif %}</a>
     {% else %}
       <span class="tradein-doc__empty">尚未上傳</span>
     {% endif %}
-    <form class="document-upload-form" data-document-upload data-auto-upload data-subsidy-upload-control method="post" enctype="multipart/form-data" action="{% url 'subsidy_document_upload' order.pk %}">
+    {% if not side.readonly %}<form class="document-upload-form" data-document-upload data-auto-upload data-subsidy-upload-control method="post" enctype="multipart/form-data" action="{% url 'subsidy_document_upload' order.pk %}">
       {% csrf_token %}
       <input type="hidden" name="document_type" value="{{ side.type }}">
       <label class="button secondary compact file-button">
         {% if side.document %}替換{% else %}拍照／上傳{% endif %}
         <input type="file" name="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.doc,.docx,.odt,.xls,.xlsx,.ods,.txt,.csv" capture="environment" required>
       </label>
-    </form>
+    </form>{% endif %}
   </div>
   {% if side.document %}<small class="tradein-doc__meta">由 {{ side.document.uploaded_by|default:"內部人員" }} 於 {{ side.document.created_at|date:"Y/m/d H:i" }} 上傳</small>
+  {% elif side.readonly %}<small class="tradein-doc__meta">{% if side.evidence %}建立訂單時上傳的「{{ side.reused_label }}」；{% endif %}要更換請到「車主與證件」</small>
   {% elif side.reused_label %}<small class="tradein-doc__meta">建立訂單時上傳的「{{ side.reused_label }}」；按「拍照／上傳」可另傳一份取代</small>{% endif %}
   {% endif %}
 </div>

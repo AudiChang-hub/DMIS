@@ -2551,7 +2551,10 @@ def _tradein_card_documents(order, rows, documents, evidence):
     - 有汰舊、新舊車主不同人：舊車主證件正反面、存摺、新車主存摺、行照、報廢證明、回收管制聯都搬進卡片，清單只剩聲明書。
     - 有汰舊、同一人：新舊存摺合成一列（顯示順序 舊車主存摺 → 新車主存摺 → 下訂附件，按「拍照／上傳」存成
       舊車主存摺封面，跟現行件數規則一致）；舊車主證件正反面照舊留在清單（沿用下訂附件）。
-    - 沒有汰舊：只有新車主存摺封面搬進卡片，其他照舊。
+    - 沒有汰舊（T-447）：跟同一人一樣排（系統固定新舊車主同一人），新車主存摺封面與行照、報廢證明、回收管制聯在卡片；
+      舊車主證件、存摺不再列在清單（沿用的其實是新車主的下訂附件），真的上傳過的才留在清單，檔案不會看不到。
+    T-447（使用者 2026-12-07）：卡片分「新車主」「舊車主與舊車」兩區；新車主區最上面兩列預覽新車主下訂時的身分證正反面
+    （new_owner_id_front／back，唯讀、不給上傳，在「車主與證件」換），三種情況都有。
     """
     T = SubsidyDocument.DocumentType
     by_type = {row["type"]: row for row in rows}
@@ -2567,8 +2570,20 @@ def _tradein_card_documents(order, rows, documents, evidence):
         return {"type": document_type, "title": title, "document": document, "evidence": found,
                 "reused_label": reused_label if found else "", "inactive": False}
 
+    def preview(field, title, label):
+        # T-447：新車主區的身分證只預覽下訂附件（同一人時「沿用下訂附件」用的同一個受保護網址），沒有上傳鈕。
+        file = getattr(order, field)
+        found = {"name": file.name, "url": reverse("protected_media", args=["order", order.pk, field])} if file else None
+        return {"type": f"new_owner_{field}", "title": title, "readonly": True, "document": None, "evidence": found,
+                "reused_label": label if found else "", "inactive": False}
+
     if not order.is_trade_in_subsidy:
-        cards = {T.NEW_OWNER_BANKBOOK: side(T.NEW_OWNER_BANKBOOK, "新車主存摺封面（選填）", reused_label="車主存摺封面")}
+        cards = {
+            T.OLD_OWNER_ID_FRONT: side(T.OLD_OWNER_ID_FRONT, "身分證正面", inactive=True),
+            T.OLD_OWNER_ID_BACK: side(T.OLD_OWNER_ID_BACK, "身分證反面", inactive=True),
+            T.OLD_OWNER_BANKBOOK: side(T.OLD_OWNER_BANKBOOK, "存摺封面", inactive=True),
+            T.NEW_OWNER_BANKBOOK: side(T.NEW_OWNER_BANKBOOK, "新車主存摺封面（選填）", reused_label="車主存摺封面"),
+        }
     elif order.old_owner_same_as_owner:
         merged = documents.get(T.OLD_OWNER_BANKBOOK) or documents.get(T.NEW_OWNER_BANKBOOK)
         cards = {
@@ -2586,12 +2601,15 @@ def _tradein_card_documents(order, rows, documents, evidence):
             # T-428 追加（使用者 2026-12-04 選 B）：撥款帳戶（新車主）搬到這一列，標題不再寫「選填」。
             T.NEW_OWNER_BANKBOOK: side(T.NEW_OWNER_BANKBOOK, "新車主存摺封面", reused_label="車主存摺封面"),
         }
-    if order.is_trade_in_subsidy:
-        for document_type in (T.OLD_VEHICLE_REGISTRATION, T.SCRAP_CERTIFICATE, T.RECYCLING_RECEIPT):
-            cards[document_type] = side(document_type, T(document_type).label)
-    moved = {key for key, card in cards.items() if not card["inactive"]} | (
-        {T.NEW_OWNER_BANKBOOK} if order.is_trade_in_subsidy else set())
-    return {str(key): card for key, card in cards.items()}, [row for row in rows if row["type"] not in moved]
+    for document_type in (T.OLD_VEHICLE_REGISTRATION, T.SCRAP_CERTIFICATE, T.RECYCLING_RECEIPT):
+        cards[document_type] = side(document_type, T(document_type).label)
+    moved = {key for key, card in cards.items() if not card["inactive"]} | {T.NEW_OWNER_BANKBOOK}
+    if not order.is_trade_in_subsidy:
+        moved |= {key for key in (T.OLD_OWNER_ID_FRONT, T.OLD_OWNER_ID_BACK, T.OLD_OWNER_BANKBOOK) if not documents.get(key)}
+    cards = {str(key): card for key, card in cards.items()}
+    cards["new_owner_id_front"] = preview("id_front", "身分證正面", "車主身分證正面")
+    cards["new_owner_id_back"] = preview("id_back", "身分證反面", "車主身分證反面")
+    return cards, [row for row in rows if row["type"] not in moved]
 
 
 @login_required
@@ -2784,6 +2802,8 @@ def order_detail(request, pk, *, commission_form=None, workspace_context_only=Fa
             "subsidy_document_rows": subsidy_document_rows,
             "subsidy_list_rows": subsidy_list_rows,
             "tradein_docs": tradein_docs,
+            # T-447：沒有汰舊時系統固定新舊車主同一人（sync_trade_in_from_subsidies），卡片照同一人排。
+            "tradein_same": order.old_owner_same_as_owner or not order.is_trade_in_subsidy,
             "other_subsidy_documents": order.subsidy_documents.filter(
                 document_type=SubsidyDocument.DocumentType.OTHER
             ),

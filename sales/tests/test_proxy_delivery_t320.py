@@ -519,7 +519,7 @@ class ReportTests(Base):
         self.assertEqual([restored[order.pk] for order in self.orders[5:8]], ["店內員工", "展場", "馭盛"])
 
     def test_filter_choices_and_fixed_colours(self):
-        self.assertEqual(SOURCE_CLASSIFICATIONS, ("馭盛", "網路平台", "店內員工", "展場", "車行", "代交車", "中獎車"))
+        self.assertEqual(SOURCE_CLASSIFICATIONS, ("馭盛", "網路平台", "店內員工", "展場", "車行", "代交車", "中獎車", "中古車"))
         form = FilterForm(config=self.config)
         for label in ("代交車", "中獎車"):
             self.assertIn((label, label), form.fields["legacy_source"].choices)
@@ -718,7 +718,7 @@ class CockpitTests(Base):
         for kind in new_orders["aside"]["items"]:
             self.assertEqual(self.listed(kind["url"]), kind["count"])
         self.assertIn("計入 3 張＋代交車 3 張＋中獎車 1 張＝本期成立 7 張", page)
-        self.assertIn("交易類型「計入業績的訂單（不含代交車、中獎車）」", self.client.get(new_orders["url"]).content.decode())
+        self.assertIn("交易類型「計入台數的訂單（不含代交車、中獎車、中古車）」", self.client.get(new_orders["url"]).content.decode())
 
     def test_flow_and_pending_registration_count_them_with_a_note(self):
         self.seed()

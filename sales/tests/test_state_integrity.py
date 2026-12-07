@@ -7,7 +7,8 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from sales.forms import AllocationForm, VehicleInventoryForm
+from sales.forms import AllocationForm
+from sales.inventory_forms import VehicleInventoryForm
 from sales.models import OrderEvent, PaymentRecord, SalesOrder, VehicleInventory, VehicleInventoryHistory
 from sales.services.order_next_actions import build_order_next_actions
 from sales.services.sales_metrics import filter_payment_risk

@@ -21,7 +21,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_http_methods
 
 from .access.services import is_root
-from .forms import QuickInventoryEntryFormSet, VehicleInventoryForm
+from .inventory_forms import QuickInventoryEntryFormSet, VehicleInventoryForm
 from .models import (
     allocation_priority_age_months,
     allocation_priority_cutoff,

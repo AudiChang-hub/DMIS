@@ -7,9 +7,9 @@ from django.urls import reverse
 from sales.forms import (
     BrandRegistrationFeeRuleForm,
     DealerVolumeBonusRuleForm,
-    SalesSourceBrandPolicyForm,
-    VehicleModelMasterForm,
 )
+from sales.sales_source_forms import SalesSourceBrandPolicyForm
+from sales.vehicle_model_forms import VehicleModelMasterForm
 from sales.models import SalesSourceBrandPolicy, VehicleBrand, VehicleModel
 from sales.services.vehicle_brands import (
     canonical_vehicle_brand_name,

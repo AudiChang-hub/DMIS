@@ -51,7 +51,7 @@ class PlatformHolidayGiftFieldTests(TestCase):
         self.assertContains(page, 'name="holiday_gift"')
 
     def test_saving_platform_keeps_existing_holiday_gift_value(self):
-        from sales.forms import SalesSourceForm
+        from sales.sales_source_forms import SalesSourceForm
         platform = SalesSource.objects.create(source_type="platform", name="示範網路平台", holiday_gift=True)
         form = SalesSourceForm(instance=platform)
         self.assertNotIn("holiday_gift", form.fields)

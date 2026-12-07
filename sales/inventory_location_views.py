@@ -15,7 +15,7 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_http_methods
 
-from sales.forms import VehicleInventoryForm
+from sales.inventory_forms import VehicleInventoryForm
 from sales.models import SalesSource, VehicleInventory, VehicleInventoryHistory
 from sales.services.inventory_location import (
     current_location_option_label, current_location_value, home_location_map, resolve_location,

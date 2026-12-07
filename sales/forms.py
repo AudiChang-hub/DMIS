@@ -83,6 +83,7 @@ from .services.price_version import (
 )
 from .services.positioned_template_pdf import PRINT_FIELD_CHOICES
 from .services.vehicle_brands import brand_tree_sort_key
+from .services.vehicle_control import default_vehicle_control_account
 from .services.upload_validation import (
     validate_document_upload,
     validate_image_upload,
@@ -2442,11 +2443,10 @@ class OrderOperationsForm(forms.ModelForm):
         order = getattr(self.instance, "order", None)
         if field is None or order is None or self.is_bound or self.instance.vehicle_control_account:
             return
-        local, at, _domain = (order.owner_email or "").strip().partition("@")
-        local = local.strip()
-        if not at or not local:
+        account = default_vehicle_control_account(order.owner_email)
+        if not account:
             return
-        self.initial["vehicle_control_account"] = local[: field.max_length] if field.max_length else local
+        self.initial["vehicle_control_account"] = account
         field.help_text = "預設為新車主 Email 中 @ 之前的部分，可直接修改。"
 
     def clean(self):

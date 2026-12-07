@@ -23,6 +23,7 @@ from reportlab.pdfgen import canvas
 # 匯入即註冊黑體 MSJH（正式站為文泉驛正黑）；聲明書原稿為黑體。
 from sales.services import order_contract_pdf  # noqa: F401
 from sales.services.money import fmt
+from sales.services.vehicle_control import default_vehicle_control_account
 
 SANS = "MSJH"
 KAI = "FormKai"
@@ -69,7 +70,7 @@ FORM_FIELD_SOURCES = {
     "顏色": "訂單車色",
     "油：引擎號碼_電：車身號碼": "配車的引擎號碼（油車）或車身號碼（電車）；匯入舊單用歷史號碼",
     "車牌號碼": "最終車牌號碼",
-    "車控帳號": "營運資料的車控帳號",
+    "車控帳號": "營運資料的車控帳號；沒存時印新車主 Email 中 @ 之前的部分",
     "手機": "車主電話",
     "車控密碼": "營運資料的車控密碼（列印需本人密碼驗證並記入處理紀錄）；沒存密碼時印車主電話",
     "分期資訊": "營運資料的分期資訊；空白時由分期公司、期數、月付自動組成",
@@ -225,7 +226,7 @@ def form_values(order, *, reveal_secrets=False):
         "identifier": _identifier(order),
         "identifier_label": "車身號碼" if order.is_electric_vehicle else "引擎號碼",
         "plate": _text(order.final_plate_number),
-        "vehicle_control_account": _text(getattr(profile, "vehicle_control_account", "")),
+        "vehicle_control_account": _control_account(order, profile),
         "installment_info": installment_info,
         "customer_service_phone": service_phone,
         "vehicle_control_password": _control_password(order, profile, reveal_secrets),
@@ -240,6 +241,11 @@ def form_values(order, *, reveal_secrets=False):
         "company": _company_name(order),
         "delivery_address": _text(order.delivery_destination),
     }
+
+
+def _control_account(order, profile):
+    """已存的車控帳號照印；沒存時印新車主 Email 中 @ 之前的部分（同訂單頁的預設，T-448）。"""
+    return _text(getattr(profile, "vehicle_control_account", "")) or default_vehicle_control_account(order.owner_email)
 
 
 def _control_password(order, profile, reveal):

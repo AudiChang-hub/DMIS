@@ -8,7 +8,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("sales", "0235_t436_clear_accessory_system_notes"),
+        ("sales", "0236_t443_used_vehicle_identifier"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

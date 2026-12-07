@@ -59,7 +59,7 @@ test('打字不算按下功能，只有在按鈕、連結、開關上按 Enter�
 });
 
 test('定時輪詢、上線狀態與自動儲存不顯示操作中提示', () => {
-  const order = fs.readFileSync('templates/sales/_order_form_scripts.html', 'utf8');
+  const order = fs.readFileSync('static/js/order-form.js', 'utf8');
   for (const endpoint of ['/api/id-card-ocr/${jobId}/`', '/edit/presence/`', '/presence/`', 'fetch(draftUrl, {']) {
     const at = order.indexOf(endpoint);
     assert.ok(at > 0, endpoint);
@@ -87,11 +87,11 @@ test('伺服器回傳下載檔時帶短效 cookie，看到就收起換頁提示'
 });
 
 test('建單附件只隨草稿上傳一次：未變更的檔案不重送，送出這一步前先上傳並顯示進度', () => {
-  const order = fs.readFileSync('templates/sales/_order_form_scripts.html', 'utf8');
+  const order = fs.readFileSync('static/js/order-form.js', 'utf8');
   assert.match(order, /if \(!\(input\.name in photoDirty\) && !intakeFileVersion\.has\(input\.name\)\) payload\.delete\(input\.name\)/);
   assert.match(order, /hasFiles && window\.dmisBusy\s*\? await window\.dmisBusy\.upload\(draftUrl, payload, \{headers\}\)/);
   assert.match(order, /window\.addEventListener\("submit", async event => \{[\s\S]*?flushDraftUploads\(\)[\s\S]*?orderForm\.requestSubmit\(submitter\)/);
-  assert.match(order, /window\.dmisBusy\.upload\("\{% url 'id_card_ocr' %\}"/);
+  assert.match(order, /window\.dmisBusy\.upload\(orderFormConfig\.urls\.id_card_ocr,/);
 });
 
 // T-253（使用者 2026-11-20）：建立訂單時「正在上傳 39%（2.0／5.1 MB）」蓋住底部「刪除草稿／上一步／下一步」。

@@ -10,6 +10,7 @@ from sales.models import PaymentRecord
 from sales.services.order_next_actions import build_order_next_actions
 from sales.services.order_steps import EXTRA_STEPS, STEP_ORDER, build_order_steps, order_step_url
 from sales.tests import test_order_lifecycle as lifecycle
+from sales.tests.order_form_page import order_form_text
 
 ALL_STEPS = STEP_ORDER + EXTRA_STEPS
 
@@ -154,8 +155,8 @@ class OrderDetailTabTests(TestCase):
         order, _vehicle = self.make_order()
         self.client.force_login(self.user)
         page = self.client.get(reverse("order_detail", args=[order.pk])).content.decode()
-        self.assertNotIn('class="next-actions', page)  # 1.86.29 起不再列下一步建議區塊
-        self.assertNotIn('id="order-acceptance"', page)
+        self.assertNotIn('class="next-actions', order_form_text(page))  # 1.86.29 起不再列下一步建議區塊
+        self.assertNotIn('id="order-acceptance"', order_form_text(page))
         self.assertLess(page.index('id="commission-attribution"'), page.index("data-order-stage-start"))
         script = Path("static/js/order-workspace.js").read_text(encoding="utf-8")
         # html 設了 scroll-behavior: smooth，'auto' 仍會平滑捲動；進頁定位必須用 'instant'，否則載入中被打斷而停在半路。

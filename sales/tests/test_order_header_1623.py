@@ -6,6 +6,7 @@ from django.urls import reverse
 from sales.templatetags.sales_format import roc_date
 from sales.tests import test_completed_order_corrections as correction_tests
 from django.test import TestCase, SimpleTestCase
+from sales.tests.order_form_page import order_form_text
 
 
 class RocDateTests(SimpleTestCase):
@@ -56,17 +57,17 @@ class OrderHeaderTests(TestCase):
         response = self.client.get(reverse("order_detail", args=[order.pk]))
         self.assertContains(response, "data-order-hero")
         self.assertContains(response, "data-order-compact-bar")
-        self.assertNotContains(response, "data-sticky-hero")
+        self.assertNotIn("data-sticky-hero", order_form_text(response))
         # 頁首只留電話（使用者 2026-10-21 T-42）；證號與生日在「新車主資料」，證號不遮罩。
         self.assertContains(response, '<span>電話</span><strong class="order-hero-facts__mono">0912345678</strong>', html=False)
-        self.assertNotContains(response, "民國 81 年 1 月 21 日")
+        self.assertNotIn("民國 81 年 1 月 21 日", order_form_text(response))
         self.assertContains(response, "A123456789")
-        self.assertNotContains(response, "A1＊")
+        self.assertNotIn("A1＊", order_form_text(response))
 
     def test_order_page_edits_inline_without_finish_button(self):
         # 1.82.0：不另開編輯頁，訂單內容在訂單頁自動儲存，不需要「完成編輯」。
         order = self.order()
         response = self.client.get(reverse("order_detail", args=[order.pk]), {"tab": "order"})
         self.assertContains(response, "data-inline-order")
-        self.assertNotContains(response, "完成編輯")
-        self.assertNotContains(response, f'href="{reverse("order_edit", args=[order.pk])}"')
+        self.assertNotIn("完成編輯", order_form_text(response))
+        self.assertNotIn(f'href="{reverse("order_edit", args=[order.pk])}"', order_form_text(response))

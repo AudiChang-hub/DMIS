@@ -8,6 +8,7 @@ from sales.models import OrderDraft, OrderIntakeAttachment, SalesOrder, SubsidyD
 from sales.tests import test_drafts as drafts
 from sales.tests import test_inplace_uploads as inplace
 from sales.tests.test_inplace_uploads import png
+from sales.tests.order_form_page import order_form_text
 
 
 class IntakeUploadCardTests(drafts.OrderDraftTests.__bases__[0]):
@@ -48,7 +49,7 @@ class IntakeUploadCardTests(drafts.OrderDraftTests.__bases__[0]):
         self.assertIn("data-intake-delete", page)
         self.assertIn("data-intake-replace", page)
         self.assertIn("js/intake-upload.js", page)
-        self.assertNotIn("移除此附件", page)
+        self.assertNotIn("移除此附件", order_form_text(page))
 
 
 class ReplacePreviewAndSubsidyUploadTests(inplace.InplaceUploadTests.__bases__[0]):

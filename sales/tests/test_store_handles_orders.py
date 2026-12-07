@@ -5,6 +5,7 @@ from django.test import TestCase
 
 from sales.models import AccessoryCategory, SalesOrder
 from sales.tests import test_order_intake as intake_fixtures
+from sales.tests.order_form_page import order_form_text
 
 
 class StoreHandlesOrdersTests(TestCase):
@@ -20,7 +21,7 @@ class StoreHandlesOrdersTests(TestCase):
 
     def test_creator_accepts_order_immediately(self):
         page = self.client.get(reverse("order_create")).content.decode()
-        self.assertNotIn("intake-accept-card", page)
+        self.assertNotIn("intake-accept-card", order_form_text(page))
         response = self.submit()
         self.assertEqual(response.status_code, 302, getattr(response, "context", None) and response.context["form"].errors)
         order = SalesOrder.objects.get()
@@ -32,8 +33,8 @@ class StoreHandlesOrdersTests(TestCase):
     def test_dealer_source_needs_no_company_confirmation_and_uses_store_company(self):
         self.client.force_login(self.root)
         page = self.client.get(reverse("order_start")).content.decode()
-        self.assertNotIn("data-assisted-company", page)
-        self.assertNotIn("assisted-companies", page)
+        self.assertNotIn("data-assisted-company", order_form_text(page))
+        self.assertNotIn("assisted-companies", order_form_text(page))
         response = self.submit("order_start", source_type="dealer", source=str(self.dealer.pk))
         self.assertEqual(response.status_code, 302, getattr(response, "context", None) and response.context["form"].errors)
         order = SalesOrder.objects.get()
@@ -132,15 +133,15 @@ class StoreHandlesOrdersTests(TestCase):
         self.assertIn('name="part" value="privacy" checked', panel)
         self.assertNotIn('value="contract_store"', panel)
         self.assertNotIn('value="contract_customer"', panel)
-        self.assertNotIn("在行動裝置上簽名", page)
-        self.assertNotIn(reverse("order_sign", args=[dealer.pk]), page)
-        self.assertNotIn('id="signed-documents"', page)
-        self.assertNotIn("簽署與列印文件", page)
-        self.assertNotIn('id="print-contract-dialog"', page)
+        self.assertNotIn("在行動裝置上簽名", order_form_text(page))
+        self.assertNotIn(reverse("order_sign", args=[dealer.pk]), order_form_text(page))
+        self.assertNotIn('id="signed-documents"', order_form_text(page))
+        self.assertNotIn("簽署與列印文件", order_form_text(page))
+        self.assertNotIn('id="print-contract-dialog"', order_form_text(page))
         store_page = self.client.get(reverse("order_detail", args=[store.pk]), {"created": "1"}).content.decode()
         self.assertIn('id="panel-documents"', store_page)
         self.assertIn('id="signed-documents"', store_page)
-        self.assertNotIn('id="print-documents"', store_page)
+        self.assertNotIn('id="print-documents"', order_form_text(store_page))
         self.assertIn('id="print-contract-dialog"', store_page)
         done = self.client.get(reverse("order_submitted", args=[dealer.pk])).content.decode()
         self.assertNotIn("這次要怎麼簽", done)

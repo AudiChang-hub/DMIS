@@ -26,6 +26,7 @@ from sales.services.order_steps import _subsidy_step
 from sales.services.order_workspace import receipt_status
 from sales.services.payment_summary import payment_summary
 from sales.tests.test_finance_ledger import FinanceLedgerTestBase
+from sales.tests.order_form_page import order_form_text
 
 UNCHANGED_KEYS = ("customer_expected", "lender_expected", "customer_due", "lender_due", "delivery_due",
                   "legacy_settled", "customer_overpaid", "unconfirmed_received")
@@ -92,7 +93,7 @@ class LegacySettledTests(FinanceLedgerTestBase):
         self.client.force_login(self.admin)
         page = self.client.get(reverse("order_detail", args=[imported.pk]) + "?tab=finance").content.decode()
         self.assertIn("款項已全部收清", page)
-        self.assertNotIn("這張單目前沒有應收金額", page)
+        self.assertNotIn("這張單目前沒有應收金額", order_form_text(page))
         page = self.client.get(reverse("order_detail", args=[system.pk]) + "?tab=finance").content.decode()
         self.assertIn("款項還沒收清", page)
 
@@ -173,7 +174,7 @@ class LegacySettledTests(FinanceLedgerTestBase):
         response = self.client.get(reverse("order_detail", args=[imported.pk]))
         self.assertNotEqual(response.context["open_step"], "subsidy")
         self.assertEqual(response.context["subsidy_missing"], [])
-        self.assertNotContains(response, "補助資料尚缺")
+        self.assertNotIn("補助資料尚缺", order_form_text(response))
         self.assertContains(response, "Excel 匯入單不追蹤補助資料")
 
     def test_imported_order_subsidy_items_still_track_application(self):

@@ -43,7 +43,7 @@ class ZeroDueDeliveryTests(TestCase):
     def test_zero_due_completes_without_received_amount(self):
         order = self.settled_order()
         response = self.post(order, received_amount="", received_on="", payment_method="現金")
-        self.assertNotContains(response, "請填寫實收金額")
+        self.assertNotIn("請填寫實收金額", order_form_text(response))
         self.assert_delivered_without_zero_receipt(order)
 
     def test_zero_due_with_zero_typed_does_not_record_zero_receipt(self):
@@ -79,6 +79,7 @@ from sales.forms import OrderEditForm  # noqa: E402
 from sales.models import VehicleColor, VehicleModel  # noqa: E402
 from sales.tests import test_drafts  # noqa: E402
 from sales.tests import test_order_wizard as wizard_tests  # noqa: E402
+from sales.tests.order_form_page import order_form_text
 
 
 @override_settings(MEDIA_ROOT=wizard_tests.MEDIA)

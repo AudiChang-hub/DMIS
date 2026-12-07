@@ -8,6 +8,7 @@ from sales.forms import OrderOperationsForm
 from sales.models import OrderOperationsProfile, SalesOrder, SubsidyItem, VehicleColor, VehicleModel
 from sales.services.subsidy_summary import agency_summary
 from sales.tests.profit_helpers import unlock_profit
+from sales.tests.order_form_page import order_form_text
 
 Status = SubsidyItem.Status
 Category = SubsidyItem.Category
@@ -73,11 +74,11 @@ class AgencySummaryPageTests(TestCase):
     def test_subsidy_tab_shows_summary_instead_of_dropdowns(self):
         page = self.client.get(reverse("order_detail", args=[self.order.pk]), {"tab": "subsidy"})
         # 補助撥款追蹤整區拿掉（使用者 2026-10-22 T-82）：各單位進度不再另外顯示，補助項目各列已有狀態。
-        self.assertNotContains(page, 'id="subsidy-agency-summary"')
-        self.assertNotContains(page, "補助撥款追蹤")
+        self.assertNotIn('id="subsidy-agency-summary"', order_form_text(page))
+        self.assertNotIn("補助撥款追蹤", order_form_text(page))
         self.assertContains(page, "工業局購車補助")
-        self.assertNotContains(page, 'name="operations-industry_bureau_status"')
-        self.assertNotContains(page, 'name="operations-local_government_status"')
+        self.assertNotIn('name="operations-industry_bureau_status"', order_form_text(page))
+        self.assertNotIn('name="operations-local_government_status"', order_form_text(page))
 
     def test_saving_items_returns_refreshed_summary(self):
         post = {

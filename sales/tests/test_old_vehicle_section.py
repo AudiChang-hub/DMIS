@@ -2,6 +2,7 @@ from django.contrib.auth import get_user_model
 from django.urls import reverse
 
 from sales.tests import test_order_lifecycle as lifecycle
+from sales.tests.order_form_page import order_form_text
 
 
 class OldVehicleSectionTests(lifecycle.OrderLifecycleTests.__bases__[0]):
@@ -16,13 +17,13 @@ class OldVehicleSectionTests(lifecycle.OrderLifecycleTests.__bases__[0]):
         self.login_admin()
         order, _vehicle = self.make_order()
         html = self.client.get(reverse("order_detail", args=[order.pk])).content.decode()
-        self.assertNotIn("僅供查看", html)
+        self.assertNotIn("僅供查看", order_form_text(html))
         self.assertIn('value="old_vehicle"', html)
         self.assertIn('id="ops_old_vehicle_operations-old_vehicle_engine_number"', html)
         # 舊車與報廢資料併入「汰舊與舊車資料」卡、只出現一次；補助撥款追蹤整區拿掉（2026-10-22 T-81、T-82）。
         self.assertEqual(html.count("<h4>舊車與報廢</h4>"), 1)
         self.assertLess(html.index('id="tradein-card-title"'), html.index("<h4>舊車與報廢</h4>"))
-        self.assertNotIn("補助撥款追蹤", html)
+        self.assertNotIn("補助撥款追蹤", order_form_text(html))
         self.assertIn('form="ops-old-vehicle-form"', html)
 
     def test_old_vehicle_section_saves_without_touching_subsidy_tracking(self):

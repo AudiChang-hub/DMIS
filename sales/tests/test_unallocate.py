@@ -13,6 +13,7 @@ from sales.models import OrderChange, OrderEvent, SalesOrder, VehicleColor, Vehi
 from sales.services.payment_summary import payment_summary
 from sales.tests import test_order_lifecycle as lifecycle
 from sales.tests.test_order_workspace import form_data, formset_data
+from sales.tests.order_form_page import order_form_text
 
 RESERVED, AVAILABLE = VehicleInventory.Status.RESERVED, VehicleInventory.Status.AVAILABLE
 
@@ -123,7 +124,7 @@ class UnallocateTests(TestCase):
         )
         order.refresh_from_db()
         page, response = self._edit(order, color=str(cream.pk))
-        self.assertNotContains(page, "data-unallocate-confirm", msg_prefix="未配車不跳換車警告")
+        self.assertNotIn("data-unallocate-confirm", order_form_text(page), "未配車不跳換車警告")
         self.assertEqual(response.status_code, 200, response.content)
         self.assertTrue(response.json()["reload"], "改車色後要重新載入，頁首與配車清單才會更新")
         order.refresh_from_db()

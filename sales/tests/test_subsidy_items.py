@@ -14,6 +14,7 @@ from sales.models import (
     VehicleColor,
     VehicleModel,
 )
+from sales.tests.order_form_page import order_form_text
 
 
 class SubsidyItemTests(TestCase):
@@ -119,7 +120,7 @@ class SubsidyItemTests(TestCase):
         page = self.client.get(order_step_url(self.order.pk, "subsidy"))
         self.assertContains(page, '<datalist id="subsidy-name-suggestions">')
         self.assertContains(page, '<option value="環境部汰舊補助">')
-        self.assertNotContains(page, "已刪除訂單的補助")
+        self.assertNotIn("已刪除訂單的補助", order_form_text(page))
         self.assertContains(page, 'list="subsidy-name-suggestions"')
 
     def test_deleting_all_items_clears_operations_aggregate(self):

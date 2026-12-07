@@ -13,6 +13,7 @@ from sales.services.order_overview import build_order_overview
 from sales.services.order_steps import build_order_steps
 from sales.services.sales_metrics import filter_payment_risk
 from sales.tests import test_order_lifecycle as lifecycle
+from sales.tests.order_form_page import order_form_text
 
 
 class BlankDeliveryTimeTests(TestCase):
@@ -63,7 +64,7 @@ class BlankDeliveryTimeTests(TestCase):
         page = self.client.get(reverse("order_detail", args=[order.pk])).content.decode()
         self.assertRegex(page, r'<label for="id_delivered_at">實際交付時間</label>')
         self.assertIn('data-lock-required="recipient_name handover_location', page)
-        self.assertNotIn('data-lock-required="delivered_at', page)
+        self.assertNotIn('data-lock-required="delivered_at', order_form_text(page))
 
     def test_reports_and_export_filter_by_delivery_date_skip_blank(self):
         order = self.deliver_blank()

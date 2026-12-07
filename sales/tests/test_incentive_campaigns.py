@@ -39,6 +39,7 @@ from sales.services.dealer_reward_campaign import apply_order_dealer_rewards
 from sales.services.incentive_rule import apply_order_incentive_rule, incentive_totals
 from sales.signals import _refresh_campaign_orders
 from sales.tests.campaign_helpers import convert_legacy_versions, make_campaign
+from sales.tests.order_form_page import order_form_text
 
 GAS = VehicleModel.EnergyType.GAS
 ELECTRIC = VehicleModel.EnergyType.ELECTRIC
@@ -659,7 +660,7 @@ class RegistrationFlowTests(CampaignFixtureMixin, TestCase):
         self.assertContains(page, "車行獎勵")
         self.assertContains(page, "給 甲車行")
         self.assertContains(page, "SUZUKI 常態：實銷 $2,000／促銷 $0／分期 $0")
-        self.assertNotContains(page, "11 月油車加碼：實銷")
+        self.assertNotIn("11 月油車加碼：實銷", order_form_text(page))
         # 改到 12 月後撤銷的活動留在處理紀錄（T-176）。
         self.assertTrue(order.events.filter(event_type="incentive_campaign_revoked",
                                             description__contains="11 月油車加碼").exists())

@@ -13,6 +13,7 @@ from sales.forms import OrderEditForm, SalesOrderForm
 from sales.models import SalesOrder
 from sales.tests import test_order_lifecycle as lifecycle
 from sales.tests.test_order_workspace import form_data
+from sales.tests.order_form_page import order_form_text
 
 
 class OrderPageRegistrationCardTests(TestCase):
@@ -30,7 +31,7 @@ class OrderPageRegistrationCardTests(TestCase):
         opening = card.split(">", 1)[0]
         self.assertIn("open", opening)
         self.assertIn("<summary>領牌規費與強制險</summary>", card)
-        self.assertNotIn("店內財務", page)
+        self.assertNotIn("店內財務", order_form_text(page))
         self.assertNotIn("registration-fee-subsection", card)
         hidden, visible = card.split('<div class="form-grid registration-fee-card__fields">', 1)
         for name in ("registration_plate_fee", "registration_license_fee", "registration_inspection_fee",
@@ -45,7 +46,7 @@ class OrderPageRegistrationCardTests(TestCase):
             self.assertIn(f'name="{name}"', visible)
         self.assertRegex(visible, r'name="registration_calculated_total"[^>]*readonly')
         for gone in ("registration_manual", "registration_adjustment_reason", "自行調整牌險明細", "牌險調整原因"):
-            self.assertNotIn(gone, page)
+            self.assertNotIn(gone, order_form_text(page))
 
     def test_manual_detail_and_reason_are_not_form_fields(self):
         for form_class in (SalesOrderForm, OrderEditForm):
@@ -53,7 +54,7 @@ class OrderPageRegistrationCardTests(TestCase):
             self.assertNotIn("registration_adjustment_reason", form_class.base_fields)
 
     def test_custom_installment_monthly_follows_installment_price(self):
-        page = self.page()
+        page = order_form_text(self.page())
         self.assertIn("function installmentPrice()", page)
         self.assertIn("installmentPrice,", page)
         self.assertRegex(page, re.escape("installmentPicker.syncCustomMonthly();"))

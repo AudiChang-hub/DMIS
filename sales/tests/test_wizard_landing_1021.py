@@ -6,6 +6,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from sales.tests import test_order_wizard as wizard_tests
+from sales.tests.order_form_page import order_form_text
 
 SEARCHABLE = Path("static/js/searchable-select.js").read_text(encoding="utf-8")
 CATALOG_JS = Path("static/js/catalog-manage.js").read_text(encoding="utf-8")
@@ -42,6 +43,7 @@ class WizardLandingTests(TestCase):
     # 所以進頁核對已選車色時不可停用或清空車色（停用的欄位不會送出）；讀取失敗也保留伺服器帶好的選項。
     def test_colour_refresh_keeps_current_colour_submittable(self):
         _draft, page = self.step_page("tradein")
+        page = order_form_text(page)
         loader = page.split("async function loadVehicleColors", 1)[1].split("vehicleModel.addEventListener", 1)[0]
         self.assertIn("const refreshing = Boolean(previousColor);", loader)
         guarded = loader.split("if (!refreshing) {", 1)[1].split("}", 1)[0]
@@ -52,6 +54,7 @@ class WizardLandingTests(TestCase):
     # 換步後停在這一步區塊頂端，瞬間定位（全站 html 是 smooth）；只有驗證失敗才定位到錯誤欄位。
     def test_next_step_lands_on_step_panel_top(self):
         _draft, page = self.step_page("owner")
+        page = order_form_text(page)
         landing = page.split("const landOnStep = () => {", 1)[1].split("const settle", 1)[0]
         self.assertIn('stepPanel.getBoundingClientRect().top - headerHeight - 16', landing)
         self.assertIn('behavior: "instant"', landing)

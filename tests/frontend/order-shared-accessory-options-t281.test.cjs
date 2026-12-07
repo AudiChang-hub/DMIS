@@ -51,7 +51,7 @@ function run(rows) {
 
 test('訂單頁的配件名稱下拉在其他配件程式之前還原完整清單', () => {
   assert.ok(block, '找不到 T-281 h 的還原程式');
-  assert.ok(scripts.indexOf('訂單頁配件列（T-281 h）') < scripts.indexOf('function filterAccessoryProducts'));
+  assert.ok(scripts.indexOf('訂單頁配件列（T-281 h）') < scripts.indexOf(`<script src="{% static 'js/order-form.js' %}"></script>`));
 });
 
 test('還原後與伺服器原本輸出的完整下拉相同，送出的值不變', () => {

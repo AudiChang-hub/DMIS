@@ -12,6 +12,7 @@ from sales.access.registry import SCREENS
 from sales.models import OrderAttachment, OrderEvent, OrderIntakeAttachment, RegistrationDocument, SalesOrder, SubsidyDocument
 from sales.tests import test_inplace_uploads as inplace
 from sales.tests.test_inplace_uploads import png
+from sales.tests.order_form_page import order_form_text
 
 
 class UploadDeleteTests(inplace.InplaceUploadTests.__bases__[0]):
@@ -108,8 +109,8 @@ class UploadDeleteTests(inplace.InplaceUploadTests.__bases__[0]):
         intake = OrderIntakeAttachment.objects.create(order=self.order, uploaded_by=self.user, kind="supplement", name="y.png", file=png("y.png"))
         self.client.force_login(viewer)
         html = self.detail()
-        self.assertNotIn(self.delete_url(document), html)
-        self.assertNotIn(reverse("order_intake_attachment_delete", args=[self.order.pk, intake.pk]), html)
+        self.assertNotIn(self.delete_url(document), order_form_text(html))
+        self.assertNotIn(reverse("order_intake_attachment_delete", args=[self.order.pk, intake.pk]), order_form_text(html))
         self.client.post(self.delete_url(document))
         self.client.post(reverse("order_intake_attachment_delete", args=[self.order.pk, intake.pk]))
         self.assertTrue(RegistrationDocument.objects.filter(pk=document.pk).exists())

@@ -9,6 +9,7 @@ from sales.services.operations_sync import sync_order_operations
 from sales.services.order_workspace import receipt_status
 from sales.services.payment_summary import payment_summary
 from sales.tests import test_order_flow as flow
+from sales.tests.order_form_page import order_form_text
 
 
 class ReceiptStatusTests(TestCase):
@@ -36,9 +37,9 @@ class ReceiptStatusTests(TestCase):
         self.assertIn("data-receipt-status", page)
         self.assertIn("款項還沒收清", page)
         self.assertIn("收清後系統會自動標成「已收清」，不用手動勾。", page)
-        self.assertNotIn('name="operations-payment_confirmed"', page)
+        self.assertNotIn('name="operations-payment_confirmed"', order_form_text(page))
         self.assertIn("跟著訂單的車行；要改請按頁首「變更車行」。", page)
-        self.assertNotIn("由訂單或收款紀錄自動同步。", page)
+        self.assertNotIn("由訂單或收款紀錄自動同步。", order_form_text(page))
 
     def test_settled_when_all_receivables_confirmed(self):
         order = self.dealer_order()

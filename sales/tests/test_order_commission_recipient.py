@@ -20,6 +20,7 @@ from sales.services.dealer_commission import (
     preview_volume_bonus, revise_volume_bonus_settlement,
 )
 from sales.services.order_commission_attribution import change_order_commission_recipient
+from sales.tests.order_form_page import order_form_text
 
 
 class OrderCommissionRecipientTests(TestCase):
@@ -119,7 +120,7 @@ class OrderCommissionRecipientTests(TestCase):
             order = self.make_order(source_type=source_type, status=SalesOrder.Status.COMPLETED)
             page = self.client.get(reverse("order_detail", args=[order.pk]), {"attribution": "1"})
             # 台數歸屬小卡在頁首右上角，頂部不再有重複的「調整台數歸屬」按鈕（使用者 2026-10-20）。
-            self.assertNotContains(page, "data-open-attribution")
+            self.assertNotIn("data-open-attribution", order_form_text(page))
             self.assertContains(page, 'class="detail-hero__side"')
             self.assertContains(page, 'class="commission-attribution__editor" open')
             self.assertContains(page, "data-commission-attribution-form")
@@ -478,7 +479,7 @@ class OrderCommissionRecipientTests(TestCase):
         self.assertEqual(self.client.post(url, self.attribution_data(settled)).status_code, 302)
         settled.refresh_from_db()
         self.assertEqual(settled.commission_recipient_id, self.a.pk)
-        self.assertNotContains(self.client.get(reverse("order_detail", args=[settled.pk])), "data-commission-attribution-form")
+        self.assertNotIn("data-commission-attribution-form", order_form_text(self.client.get(reverse("order_detail", args=[settled.pk]))))
 
     def test_dedicated_action_blocks_other_editor_and_replayed_post(self):
         order = self.make_order()

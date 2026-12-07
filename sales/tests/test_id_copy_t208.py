@@ -14,6 +14,7 @@ from sales.models import OrderEvent, SalesSource, UserAccessState
 from sales.services import form_print, id_copy_note
 from sales.tests import test_order_lifecycle as lifecycle
 from sales.tests.test_form_print_id_copy import pdf_text, photo
+from sales.tests.order_form_page import order_form_text
 
 NOTE_W, NOTE_H = form_print.id_note_rect(0)[2:]
 
@@ -144,7 +145,7 @@ class IdCopyNoteAndPageTests(TestCase):
         other, _vehicle = self.make_order()
         self.assertEqual(self.client.get(reverse("order_id_copy", args=[other.pk])).status_code, 404)
         self.assertNotIn(reverse("order_id_copy", args=[other.pk]),
-                         self.client.get(reverse("order_detail", args=[other.pk])).content.decode())
+                         order_form_text(self.client.get(reverse("order_detail", args=[other.pk])).content.decode()))
 
     def test_single_page_requires_permission(self):
         url = reverse("order_id_copy", args=[self.order.pk])

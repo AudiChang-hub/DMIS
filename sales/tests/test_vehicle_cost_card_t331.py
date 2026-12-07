@@ -12,6 +12,7 @@ from sales.forms import OrderOperationsForm, PaymentRecordFormSet
 from sales.models import OrderOperationsProfile
 from sales.tests import test_order_flow as flow
 from sales.tests.test_order_workspace import form_data, formset_data
+from sales.tests.order_form_page import order_form_text
 
 MANUAL_NOTE = "已有適用的成本規則；這筆是人工輸入，不依規則覆蓋。"
 MANUAL_TAG = '<span class="ledger-tag ledger-tag--manual">人工輸入</span>'
@@ -97,7 +98,7 @@ class VehicleCostCardAutosaveTests(TestCase):
                              manual_financial_fields=[])
         page = self.client.get(reverse("order_detail", args=[order.pk])).content.decode()
         self.assertIn('<template data-vehicle-cost-card></template>', page)
-        self.assertNotIn('id="figure-vehicle-cost"', page)
+        self.assertNotIn('id="figure-vehicle-cost"', order_form_text(page))
         response = self.operations_post(order, vehicle_cost="59980")
         html = response.json()["vehicle_cost_card_html"]
         self.assertIn("<dd>$59,980</dd>", html)

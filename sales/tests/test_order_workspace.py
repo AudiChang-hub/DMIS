@@ -8,6 +8,7 @@ from django.urls import reverse
 from sales.access.models import ScreenAccessGrant, UserAccessState
 from sales.forms import OrderOperationsForm, PaymentRecordFormSet, SubsidyDataForm, SubsidyItemFormSet
 from sales.models import SalesOrder, VehicleModel, VehicleColor, SalesSource, OrderChange
+from sales.tests.order_form_page import order_form_text
 
 
 def form_data(form):
@@ -68,7 +69,7 @@ class OrderWorkspaceTests(TestCase):
         for name in ('訂車與配件', '收入與支出', '補助', 'data-order-step-bar', 'data-workspace-save="operations"'):
             self.assertContains(response, name)
         self.assertContains(response, 'data-profit-value')  # 2026-10-15 起淨利不再需要解鎖
-        self.assertNotContains(response, '<iframe')
+        self.assertNotIn('<iframe', order_form_text(response))
 
     def test_edit_uses_same_workspace_and_keeps_distinct_forms(self):
         response = self.client.get(reverse('order_detail', args=[self.order.pk]), {"tab": "order"})

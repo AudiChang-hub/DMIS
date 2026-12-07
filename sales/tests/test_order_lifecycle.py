@@ -23,6 +23,7 @@ from sales.models import (
     VehicleModel,
 )
 from sales.services.business_days import add_business_days, build_dealer_reminders
+from sales.tests.order_form_page import order_form_text
 
 
 
@@ -340,7 +341,7 @@ class OrderLifecycleTests(TestCase):
                 SalesOrder.objects.filter(pk=order.pk).update(**updates)
                 response = self.client.get(reverse("order_detail", args=[order.pk]))
                 # 領牌後改由例外結案處理，不再提供一般取消。
-                self.assertNotContains(response, reverse("cancellation_request", args=[order.pk]))
+                self.assertNotIn(reverse("cancellation_request", args=[order.pk]), order_form_text(response))
 
     def test_cancellation_states_show_refund_or_history_not_new_request(self):
         self.client.force_login(self.user)
@@ -454,19 +455,19 @@ class OrderLifecycleTests(TestCase):
         )
 
         # 交付車況與交付核對拿掉（T-74）。
-        self.assertNotContains(response, 'delivery-condition-field')
-        self.assertNotContains(response, 'name="vehicle_condition_note"')
-        self.assertNotContains(response, 'data-delivery-check-all')
-        self.assertNotContains(response, 'name="handover_photo"')
+        self.assertNotIn('delivery-condition-field', order_form_text(response))
+        self.assertNotIn('name="vehicle_condition_note"', order_form_text(response))
+        self.assertNotIn('data-delivery-check-all', order_form_text(response))
+        self.assertNotIn('name="handover_photo"', order_form_text(response))
         self.assertContains(response, 'class="delivery-completion-actions"')
         # 交車按鈕改用鎖定前確認卡（T-130），不再用瀏覽器確認框的「確認完成交付嗎？」。
         self.assertContains(response, "確認完成交付", count=1)
         self.assertContains(response, 'data-lock-confirm="確認完成交車"')
         # 沒有明確目的的「前往收入與支出」導向框拿掉（T-102）。
-        self.assertNotContains(response, "尾款已收清或由車行掛帳")
-        self.assertNotContains(response, 'data-workspace-go="finance"')
-        self.assertNotContains(response, "儲存收款資料")
-        self.assertNotContains(response, 'name="payment_checked"')
+        self.assertNotIn("尾款已收清或由車行掛帳", order_form_text(response))
+        self.assertNotIn('data-workspace-go="finance"', order_form_text(response))
+        self.assertNotIn("儲存收款資料", order_form_text(response))
+        self.assertNotIn('name="payment_checked"', order_form_text(response))
 
     def test_store_order_must_confirm_balance_before_delivery(self):
         order, vehicle = self.make_order()
@@ -654,9 +655,9 @@ class OrderLifecycleTests(TestCase):
         self.assertContains(response, "安心託運")
         self.assertContains(response, "送達前請先聯絡收車人")
         # 新紀錄沒有交付車況，不顯示車況卡（T-74）。
-        self.assertNotContains(response, "<span>交付車況</span>")
+        self.assertNotIn("<span>交付車況</span>", order_form_text(response))
         self.assertContains(response, "交付備註")
-        self.assertNotContains(response, 'class="data-list delivery-summary"')
+        self.assertNotIn('class="data-list delivery-summary"', order_form_text(response))
 
     def test_completed_delivery_does_not_present_other_condition_as_normal(self):
         # 舊交付紀錄仍保留並顯示當時的車況（T-74 後新紀錄不再填）。
@@ -674,7 +675,7 @@ class OrderLifecycleTests(TestCase):
         self.assertContains(response, "其他狀況")
         self.assertContains(response, "詳見下方交付備註")
         self.assertContains(response, "車主要求交車後自行調整後照鏡")
-        self.assertNotContains(response, "交付核對已完成")
+        self.assertNotIn("交付核對已完成", order_form_text(response))
 
     def test_delivered_legacy_order_without_record_has_safe_summary(self):
         order, _vehicle = self.make_order(dealer=True)

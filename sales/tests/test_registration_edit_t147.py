@@ -30,6 +30,7 @@ from sales.services.dealer_commission import create_volume_bonus_settlement
 from sales.services.order_steps import order_step_url
 from sales.tests import test_volume_bonus_conditions as bonus_fixtures
 from sales.tests.campaign_helpers import legacy_incentive_rule
+from sales.tests.order_form_page import order_form_text
 
 STATIC = Path(settings.BASE_DIR) / "static"
 
@@ -96,8 +97,8 @@ class RegistrationEditTests(TestCase):
         self.assertEqual(profile.sales_bonus, Decimal("1000"))
         self.assertFalse(self.order.registration_documents.exists(), "文件選填")
         page = self.client.get(order_step_url(self.order.pk, "registration")).content.decode()
-        self.assertNotIn("data-lock-auto", page)
-        self.assertNotIn('data-lock-confirm="確認領牌完成"', page, "確認後不再顯示確認按鈕")
+        self.assertNotIn("data-lock-auto", order_form_text(page))
+        self.assertNotIn('data-lock-confirm="確認領牌完成"', order_form_text(page), "確認後不再顯示確認按鈕")
 
     def test_date_only_saves_as_planned_and_does_not_complete(self):
         payload = self.autosave(registration_date="2026-10-29", final_plate_number="")

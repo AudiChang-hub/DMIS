@@ -9,6 +9,7 @@ from django.urls import reverse
 
 from sales.forms import SubsidyItemForm
 from sales.models import SalesOrder, SubsidyItem, VehicleColor, VehicleModel
+from sales.tests.order_form_page import order_form_text
 
 
 class SubsidyStatusSelectTests(TestCase):
@@ -87,7 +88,7 @@ class SubsidyStatusSelectTests(TestCase):
         self.assertLess(response.status_code, 400, response.content[:300])
         self.unsubmitted.refresh_from_db()
         self.assertEqual(self.unsubmitted.status, SubsidyItem.Status.SUBMITTED)
-        self.assertNotIn("is-unsubmitted", re.sub(r"<template data-empty-form>.*?</template>", "", self.subsidy_tab(), flags=re.S))
+        self.assertNotIn("is-unsubmitted", order_form_text(re.sub(r"<template data-empty-form>.*?</template>", "", self.subsidy_tab(), flags=re.S)))
 
 
 class SubsidyStatusCssTests(SimpleTestCase):

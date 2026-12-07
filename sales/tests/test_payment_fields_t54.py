@@ -17,6 +17,7 @@ from sales.forms import DeliveryPaymentForm, PaymentRecordForm
 from sales.models import OrderOperationsProfile, PaymentRecord
 from sales.services.order_workspace import payment_formset_for
 from sales.tests import test_payment_ledger as ledger
+from sales.tests.order_form_page import order_form_text
 
 REMOVED = ("card_principal", "bank_card_fee", "receiving_account", "proof", "note")
 
@@ -85,10 +86,10 @@ class PaymentRowTests(TestCase):
         self.card_payment(confirmed=True, confirmed_by="店員", confirmed_at=timezone.now())
         page = self.page()
         rows = page.split('id="payment-records"', 1)[1]
-        self.assertNotIn("更多資料", page)
-        self.assertNotIn("receipt-more", page)
+        self.assertNotIn("更多資料", order_form_text(page))
+        self.assertNotIn("receipt-more", order_form_text(page))
         for name in REMOVED:
-            self.assertNotRegex(rows, rf'name="payments-\d+-{name}"')
+            self.assertNotRegex(order_form_text(rows), rf'name="payments-\d+-{name}"')
         # 刷卡列顯示手續費；其他方式（含新增列範本）收起來。
         fees = re.findall(r'<div class="receipt-card-fee" data-card-fee( hidden)?>', rows)
         self.assertIn("", fees)
@@ -99,4 +100,4 @@ class PaymentRowTests(TestCase):
         self.assertRegex(rows, r'<p class="receipt-meta">\s*<span>確認：')
         self.assertIn("查看收款附件", rows)
         # 收款區上方說明拿掉（T-61），刪除鈕在列尾即可。
-        self.assertNotIn("登記錯的可按列尾「刪除」", page)
+        self.assertNotIn("登記錯的可按列尾「刪除」", order_form_text(page))

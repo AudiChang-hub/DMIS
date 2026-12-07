@@ -16,6 +16,7 @@ from sales.models import SalesOrder, SubsidyItem, SubsidyProgram
 from sales.services.subsidy_programs import sync_trade_in_from_subsidies
 from sales.tests import test_order_intake as intake_fixtures
 from sales.tests import test_order_lifecycle as lifecycle
+from sales.tests.order_form_page import order_form_text
 
 
 def trade_in_program():
@@ -38,10 +39,10 @@ class IntakeTradeInTests(TestCase):
         trade_in_program()
         self.client.force_login(self.user)
         page = self.client.get(reverse("order_create")).content.decode()
-        self.assertNotIn('name="trade_in_intent"', page)
-        self.assertNotIn('name="is_trade_in_subsidy"', page)
+        self.assertNotIn('name="trade_in_intent"', order_form_text(page))
+        self.assertNotIn('name="is_trade_in_subsidy"', order_form_text(page))
         for name in ("old_id_front", "old_id_back", "old_bankbook"):
-            self.assertNotIn(f'name="{name}"', page)
+            self.assertNotIn(f'name="{name}"', order_form_text(page))
         self.assertIn('name="owner_bankbook"', page)
         self.assertRegex(page, r'data-subsidy-trade-in>[^<]*<input[^>]*name="subsidy_programs"')
 
@@ -109,7 +110,7 @@ class SubsidyStepTests(lifecycle.OrderLifecycleTests.__bases__[0]):
         html = self.page(order)
         for gone in ("申請汰舊／政府補助", 'name="is_trade_in_subsidy"', 'name="old_owner_household_address"',
                      'name="old_vehicle_valuation"', 'name="old_vehicle_tax"', "補助撥款追蹤", 'id="subsidy-agency-summary"'):
-            self.assertNotIn(gone, html)
+            self.assertNotIn(gone, order_form_text(html))
         # T-428（使用者 2026-12-04）：撥款銀行與匯款帳戶從標題列搬到存摺封面旁，歸屬照舊是營運表單。
         head = html.split('<div class="subsidy-items__head">', 1)[1].split("{{", 1)[0].split('data-form-list', 1)[0]
         self.assertNotIn('name="operations-bank_name"', head)
@@ -120,7 +121,7 @@ class SubsidyStepTests(lifecycle.OrderLifecycleTests.__bases__[0]):
         self.assertIn('id="ops-subsidy-form"', html)
         self.assertIn('id="ops-old-vehicle-form"', html)
         # 沒有汰舊時不顯示「新舊車主不同人」，其他補助文件仍可直接上傳。
-        self.assertNotIn('name="old_owner_different"', html)
+        self.assertNotIn('name="old_owner_different"', order_form_text(html))
         other = html.split('class="other-subsidy-documents"', 1)[1].split("</section>", 1)[0]
         form_tag = re.search(r'<form class="other-subsidy-documents__form"[^>]*>', other).group(0)
         self.assertNotIn("hidden", form_tag)

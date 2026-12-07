@@ -10,6 +10,7 @@ from sales.models import OtherFeeLine, SalesOrder
 from sales.services.customer_receivable import default_customer_balance
 from sales.services.order_contract_pdf import build_order_contract_pdf
 from sales.tests import test_completed_order_corrections as correction_tests
+from sales.tests.order_form_page import order_form_text
 
 
 def pdf_text(pdf_bytes):
@@ -92,4 +93,4 @@ class OrderFixes1622Tests(TestCase):
         self.assertEqual(order.note, "不寫說明也能存")
         page = self.client.get(reverse("order_detail", args=[order.pk]), {"tab": "order"})
         # 1.82.0：自動儲存不再顯示變更說明欄，修改照常記入處理紀錄。
-        self.assertNotContains(page, "變更說明（選填）")
+        self.assertNotIn("變更說明（選填）", order_form_text(page))

@@ -15,6 +15,7 @@ from sales.services.dealer_credit import dealer_outstanding
 from sales.services.order_exception import close_after_registration
 from sales.services.sales_metrics import CANCELLED_STATUSES
 from sales.tests import test_order_lifecycle as lifecycle
+from sales.tests.order_form_page import order_form_text
 
 
 class BusinessGateTests(TestCase):
@@ -48,8 +49,8 @@ class BusinessGateTests(TestCase):
         self.assertFalse(any("分期" in item for item in order.delivery_blockers()))
         self.client.force_login(self.user)
         response = self.client.get(reverse("order_detail", args=[order.pk]))
-        self.assertNotContains(response, "installment-decision")
-        self.assertNotContains(response, "分期核貸")
+        self.assertNotIn("installment-decision", order_form_text(response))
+        self.assertNotIn("分期核貸", order_form_text(response))
 
     def test_invoice_photo_is_optional_for_registration(self):
         from sales.models import RegistrationDocument

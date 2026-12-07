@@ -21,6 +21,7 @@ from django.urls import reverse
 from sales.access.models import ScreenAccessGrant, UserAccessState
 from sales.models import OrderIntakeAttachment, OrderOperationsProfile, SalesOrder, SubsidyDocument
 from sales.tests.test_subsidy_layout_t85_88 import SubsidyPageHelpers
+from sales.tests.order_form_page import order_form_text
 
 CARD_TYPES_DIFFERENT = [
     "old_owner_id_front", "old_owner_id_back", "old_owner_bankbook", "new_owner_bankbook",
@@ -210,7 +211,7 @@ class NoTradeInLayoutTests(T428Helpers):
         self.add_intake(order, "owner_bankbook")
         html = self.page(order)
         self.assertIn("沒有汰舊類時，舊車主與舊車可以留空；撥款帳戶照常填寫", html)
-        self.assertNotIn("補助項目沒有汰舊類時，這裡可以留空", html)
+        self.assertNotIn("補助項目沒有汰舊類時，這裡可以留空", order_form_text(html))
         self.assertEqual(self.card_types(html), ["new_owner_bankbook"])
         bankbook = self.pair(html, "new_owner_bankbook")
         self.assertIn("新車主存摺封面（選填）", bankbook)

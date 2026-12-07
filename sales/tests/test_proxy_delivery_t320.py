@@ -51,6 +51,7 @@ from sales.services.finance_ledger import finance_ledger
 from sales.services.operations_sync import sync_order_operations
 from sales.services.order_filters import filter_order_analysis, performance_orders
 from sales.services.settlement_cost import apply_order_settlement_cost
+from sales.tests.order_form_page import order_form_text
 
 PROXY = SalesOrder.TransactionType.PROXY_DELIVERY
 PRIZE = SalesOrder.TransactionType.PRIZE
@@ -320,7 +321,7 @@ class FinanceTests(Base):
         self.client.force_login(self.admin)
         order = self.make_order()
         page = self.client.get(reverse("order_detail", args=[order.pk])).content.decode()
-        self.assertNotIn("data-ledger-na", page)
+        self.assertNotIn("data-ledger-na", order_form_text(page))
         self.assertIn('name="operations-vehicle_cost"', page)
         profile = self.profile(order)
         blocks = finance_ledger(OrderOperationsForm(instance=profile), profile)

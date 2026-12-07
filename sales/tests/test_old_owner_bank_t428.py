@@ -16,6 +16,7 @@ from sales.forms import OrderOperationsForm
 from sales.models import OrderEvent, OrderExportRecord, OrderOperationsProfile
 from sales.order_exchange import columns as cols
 from sales.tests.test_subsidy_doc_layout_t428 import PermissionLayoutTests, T428Helpers
+from sales.tests.order_form_page import order_form_text
 
 OLD_BANK = "舊車示範銀行"
 OLD_ACCOUNT = "000000000222"
@@ -103,7 +104,7 @@ class DifferentOwnerBankLayoutTests(OldOwnerBankHelpers):
         self.assertRegex(new, r"撥款銀行與匯款帳戶<span data-payout-owner-suffix>（新車主）</span>")
         self.assertIn('name="operations-bank_name"', new)
         self.assertIn('name="operations-remittance_account"', new)
-        self.assertNotIn("撥款帳戶登記在上一列", html)
+        self.assertNotIn("撥款帳戶登記在上一列", order_form_text(html))
         self.assertIn("新車主存摺封面</strong>", new)
         for name in ("operations-old_owner_bank_name", "operations-old_owner_remittance_account",
                      "operations-bank_name", "operations-remittance_account"):
@@ -143,10 +144,10 @@ class SameOwnerAndNoTradeInTests(OldOwnerBankHelpers):
     def test_no_trade_in_unchanged(self):
         self.login_admin()
         html = self.page(self.trade_in_order(different=False, trade_in=False))
-        self.assertNotIn("old_owner_bank_name", html)
-        self.assertNotIn("old_owner_remittance_account", html)
-        self.assertNotIn("（新車主）", html)
-        self.assertNotIn("data-payout-owner-suffix", html)
+        self.assertNotIn("old_owner_bank_name", order_form_text(html))
+        self.assertNotIn("old_owner_remittance_account", order_form_text(html))
+        self.assertNotIn("（新車主）", order_form_text(html))
+        self.assertNotIn("data-payout-owner-suffix", order_form_text(html))
         new = self.pair(html, "new_owner_bankbook")
         self.assertIn('name="operations-bank_name"', new)
         self.assertIn("新車主存摺封面（選填）", new)

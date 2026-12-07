@@ -12,6 +12,7 @@ from sales.models import SalesOrder, SubsidyDocument
 from sales.services.subsidy_programs import sync_trade_in_from_subsidies
 from sales.tests import test_order_intake as intake_fixtures
 from sales.tests import test_subsidy_tradein_t80 as t80
+from sales.tests.order_form_page import order_form_text
 
 
 class IntakeOwnerDifferentTests(TestCase):
@@ -44,8 +45,8 @@ class IntakeOwnerDifferentTests(TestCase):
         page = self.client.get(reverse("order_create")).content.decode()
         self.assertIn("新舊車主不同人", page)
         self.assertRegex(page, r'<input type="checkbox" name="old_owner_different"(?![^>]*checked)')
-        self.assertNotIn('name="old_owner_same_as_owner"', page)
-        self.assertNotIn("新舊車主為同一人", page)
+        self.assertNotIn('name="old_owner_same_as_owner"', order_form_text(page))
+        self.assertNotIn("新舊車主為同一人", order_form_text(page))
 
 
 class SubsidyPageHelpers(t80.lifecycle.OrderLifecycleTests.__bases__[0]):
@@ -75,7 +76,7 @@ class SubsidyOwnerDifferentTests(SubsidyPageHelpers):
         same = self.trade_in_order(True)
         html = self.page(same)
         self.assertIn("<strong>新舊車主不同人</strong>", html)
-        self.assertNotIn("新舊車主為同一人", html)
+        self.assertNotIn("新舊車主為同一人", order_form_text(html))
         self.assertRegex(html, r'<input type="checkbox" name="old_owner_different"(?![^>]*checked)')
         self.assertRegex(html, r'data-old-owner-same>')
         # 舊車主姓名、證號、電話三格，加上「列印聲明書」（2026-11-03）都跟著勾選框收起。
@@ -84,7 +85,7 @@ class SubsidyOwnerDifferentTests(SubsidyPageHelpers):
         html = self.page(different)
         self.assertRegex(html, r'<input type="checkbox" name="old_owner_different"[^>]*checked')
         self.assertIn("data-old-owner-same hidden", html)
-        self.assertNotIn("data-old-owner-field hidden", html)
+        self.assertNotIn("data-old-owner-field hidden", order_form_text(html))
 
     def test_requirements_follow_stored_value_unchanged(self):
         same, different = self.trade_in_order(True), self.trade_in_order(False)
@@ -115,7 +116,7 @@ class SubsidyOwnerDifferentTests(SubsidyPageHelpers):
         order, _vehicle = self.make_order()
         SalesOrder.objects.filter(pk=order.pk).update(is_trade_in_subsidy=False, old_owner_same_as_owner=False)
         order.refresh_from_db()
-        self.assertNotIn('name="old_owner_different"', self.page(order))
+        self.assertNotIn('name="old_owner_different"', order_form_text(self.page(order)))
         self.post_owner(order)
         order.refresh_from_db()
         self.assertFalse(order.old_owner_same_as_owner)

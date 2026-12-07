@@ -78,7 +78,8 @@ test('建單與訂單頁都載入模組，自動儲存會換新領牌試算卡',
   const root = path.join(__dirname, '..', '..');
   const scripts = fs.readFileSync(path.join(root, 'templates/sales/_order_form_scripts.html'), 'utf8');
   assert.match(scripts, /js\/order-insurance-period\.js/);
-  assert.match(scripts, /DmisInsurancePeriod\.apply\(insurancePeriod/);
+  const formScript = fs.readFileSync(path.join(root, 'static/js/order-form.js'), 'utf8');
+  assert.match(formScript, /DmisInsurancePeriod\.apply\(insurancePeriod/);
   const workspace = fs.readFileSync(path.join(root, 'static/js/order-workspace.js'), 'utf8');
   assert.match(workspace, /payload\.finance_registration_html/);
   assert.match(workspace, /\[data-finance-registration\]/);

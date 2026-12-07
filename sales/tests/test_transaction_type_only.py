@@ -15,6 +15,7 @@ from sales.services.document_signing import contract_terms
 from sales.services.order_contract_pdf import build_order_contract_pdf
 from sales.tests import test_document_signing as signing
 from sales.tests import test_order_flow as flow
+from sales.tests.order_form_page import order_form_text
 
 
 def pdf_lines(content):
@@ -38,8 +39,8 @@ class TransactionTypeOnlyTests(TestCase):
         self.client.force_login(admin)
         response = self.client.get(reverse("order_create"))
         self.assertEqual(response.status_code, 200)
-        self.assertNotContains(response, "車輛類別")
-        self.assertNotContains(response, 'name="vehicle_category"')
+        self.assertNotIn("車輛類別", order_form_text(response))
+        self.assertNotIn('name="vehicle_category"', order_form_text(response))
         self.assertContains(response, 'name="transaction_type"')
 
     def test_used_transaction_is_derived_from_transaction_type(self):
@@ -97,7 +98,7 @@ class TransactionTypeOnlyTests(TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(response, "交易類型")
                 self.assertContains(response, "中獎車")
-                self.assertNotContains(response, "車輛類別")
+                self.assertNotIn("車輛類別", order_form_text(response))
 
 
 @tag("migration")

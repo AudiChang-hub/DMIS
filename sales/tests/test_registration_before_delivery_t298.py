@@ -17,6 +17,7 @@ from sales.services.business_days import build_dealer_reminders
 from sales.services.order_next_actions import build_order_next_actions
 from sales.tests import test_order_lifecycle as lifecycle
 from sales.tests.test_money_card_t278 import MoneyCardTestBase
+from sales.tests.order_form_page import order_form_text
 
 GENERIC_BLOCKER = "須先完成領牌確認才能交付。"
 
@@ -76,8 +77,8 @@ class DeliveryRequiresRegistrationTests(TestCase):
         order, _vehicle = self.make_order(dealer=True)
         self.client.force_login(self.user)
         page = self.client.get(f"{reverse('order_detail', args=[order.pk])}?tab=delivery").content.decode()
-        self.assertNotIn('id="delivery-completion-form"', page)
-        self.assertNotIn("可先交付車輛", page)
+        self.assertNotIn('id="delivery-completion-form"', order_form_text(page))
+        self.assertNotIn("可先交付車輛", order_form_text(page))
         self.assertIn(GENERIC_BLOCKER, page)
 
 

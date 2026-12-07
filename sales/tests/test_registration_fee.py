@@ -20,6 +20,7 @@ from sales.services.registration_fee import (
     registration_rate_label,
 )
 from sales.forms import BrandRegistrationFeeRuleForm, RegistrationStageForm
+from sales.tests.order_form_page import order_form_text
 
 
 class RegistrationFeeCalculatorTests(SimpleTestCase):
@@ -149,15 +150,15 @@ class RegistrationFeeOrderIntegrationTests(TestCase):
         self.assertContains(response, 'class="registration-breakdown"')
         self.assertContains(response, "領牌試算")
         self.assertContains(response, "51～125 c.c.")
-        self.assertNotContains(response, " · M2 · ")
+        self.assertNotIn(" · M2 · ", order_form_text(response))
         self.assertContains(response, "公路養管")
         self.assertContains(response, "$190")
         # 合計改標「稅金總額＋強制險費用」並列出拆解（T-155，使用者 2026-11-12 p5）。
         self.assertContains(response, "稅金總額＋強制險費用")
         self.assertContains(response, "稅金 $840 ＋ 強制險 $658 ＝</small> $1,498")
         # 「尾款計算」那一列與「成交金額與尾款試算」已拿掉（2026-11-09 p7），尾款改在收入與支出的 ④。
-        self.assertNotContains(response, "尾款計算")
-        self.assertNotContains(response, "成交金額與尾款試算")
+        self.assertNotIn("尾款計算", order_form_text(response))
+        self.assertNotIn("成交金額與尾款試算", order_form_text(response))
         self.assertContains(response, 'aria-label="尾款"')
         # 1.82.0：配件改在訂單頁的訂單表單直接編輯，原本的唯讀配件卡由表單取代。
         self.assertContains(response, 'id="order-form"')

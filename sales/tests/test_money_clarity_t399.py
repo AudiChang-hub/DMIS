@@ -28,6 +28,7 @@ from sales.services.sales_metrics import money_summary
 from sales.tests import test_order_lifecycle as lifecycle
 from sales.tests import test_order_wizard
 from sales.tests.test_order_wizard import MEDIA
+from sales.tests.order_form_page import order_form_text
 
 BASE = Path(settings.BASE_DIR)
 
@@ -74,7 +75,7 @@ class MoneyFixtures(TestCase):
         response = self.client.get(reverse("order_detail", args=[order.pk]))
         self.assertEqual(response.status_code, 200)
         page = response.content.decode()
-        self.assertNotIn("{#", page)  # 樣板註解不可露到畫面（多行註解要用 comment 標籤）
+        self.assertNotIn("{#", order_form_text(page))  # 樣板註解不可露到畫面（多行註解要用 comment 標籤）
         return page
 
 
@@ -206,7 +207,7 @@ class IntakeBalanceA06Tests(TestCase):
 
     def test_step6_lists_total_deposit_and_balance_with_plate_pending(self):
         draft = self.walk_to("deposit", plate_insurance_fee="")
-        page = self.client.get(reverse("order_create"), {"draft": draft.pk, "step": "deposit"}).content.decode()
+        page = order_form_text(self.client.get(reverse("order_create"), {"draft": draft.pk, "step": "deposit"}))
         panel = page.split('id="deposit"', 1)[1].split("</details>", 1)[0]
         for key in ("sum", "deposit", "balance"):
             self.assertIn(f'data-intake-balance="{key}"', panel)
@@ -301,7 +302,7 @@ class RefundPreviewA08Tests(MoneyFixtures):
         self.assertIn("js/refund-preview.js", page)
         self.assertIn("確認後會鎖定", read("static/js/lock-confirm.js"))
         # 其他狀態的訂單不載入這支。
-        self.assertNotIn("js/refund-preview.js", self.detail(self.order()))
+        self.assertNotIn("js/refund-preview.js", order_form_text(self.detail(self.order())))
 
     def test_preview_message_matches_server_and_server_still_validates(self):
         from sales.forms import RefundCompletionForm
@@ -332,7 +333,7 @@ class FinanceStepA17Tests(MoneyFixtures):
         self.assertIn(catalog()["order_operations.5581c6988866"]["default"], toolbar)
         self.assertIn('data-add-payment-shortcut aria-controls="payment-records">＋ 新增收款</button>', toolbar)
         self.assertIn('<details class="finance-strip__disclosure">', step)
-        self.assertNotIn('<details class="finance-strip__disclosure" open>', step)
+        self.assertNotIn('<details class="finance-strip__disclosure" open>', order_form_text(step))
         # 優惠備註照舊顯示、收款區的「＋ 新增收款」照舊在；①～⑦順序不動：內部折扣在收款之前。
         self.assertIn("discount_internal_note", step)
         self.assertIn('id="add-payment">＋ 新增收款</button>', step)
@@ -372,7 +373,7 @@ class DealerWordingB10Tests(MoneyFixtures):
         self.assertNotIn("客戶應收 ", step)
         finance = page.split('class="finance-step"', 1)[1]
         self.assertIn("<span>車行應付合計</span>", finance)
-        self.assertNotIn("<span>客戶應收合計</span>", finance)
+        self.assertNotIn("<span>客戶應收合計</span>", order_form_text(finance))
         # 收款狀態的「車行未付」保留（T-288 全系統用語）。
         self.assertIn("車行未付（已扣傭金）還差", finance)
 

@@ -9,6 +9,7 @@ from django.urls import reverse
 from sales.forms import AccessoryLineForm
 from sales.models import AccessoryCategory, AccessoryProduct
 from sales.tests import test_completed_order_corrections as correction_tests
+from sales.tests.order_form_page import order_form_text
 
 WORKSPACE = {"HTTP_X_ORDER_WORKSPACE": "1", "HTTP_ACCEPT": "application/json"}
 ROW = {"accessory_category": "", "accessory_product": "other", "custom_name": "", "quantity": "1",
@@ -45,7 +46,7 @@ class OrderPageLearnedAccessoryTests(TestCase):
         page = self.client.get(reverse("order_detail", args=[self.order().pk])).content.decode()
         self.assertIn("加購的自填名稱存檔後會加進該類別", page)
         self.assertIn("贈送不會加進清單", page)
-        self.assertNotIn("存檔後會自動加進該類別，下次直接選", page)
+        self.assertNotIn("存檔後會自動加進該類別，下次直接選", order_form_text(page))
 
     def test_autosave_returns_learned_purchase_name_for_the_next_row(self):
         category = AccessoryCategory.objects.get(name="原廠配件")

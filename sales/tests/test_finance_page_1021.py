@@ -11,6 +11,7 @@ from sales.services.deposit_step import confirm_intake_deposit, deposit_summary
 from sales.services.operations_sync import sync_order_operations, sync_payment_financials
 from sales.services.order_workspace import payment_formset_for
 from sales.tests import test_payment_ledger as ledger
+from sales.tests.order_form_page import order_form_text
 
 
 class FinancePageDeletionTests(TestCase):
@@ -44,8 +45,8 @@ class FinancePageDeletionTests(TestCase):
         balance.refresh_from_db()
         self.assertEqual((balance.expected_amount, balance.expected_amount_overridden), (before, False))
         page = self.client.get(reverse("order_detail", args=[self.order.pk]), {"tab": "finance"}).content.decode()
-        self.assertNotIn("應收設定", page)
-        self.assertNotIn("應收金額</label>", page)
+        self.assertNotIn("應收設定", order_form_text(page))
+        self.assertNotIn("應收金額</label>", order_form_text(page))
 
     def test_deleting_received_deposit_returns_it_to_pending(self):
         SalesOrder.objects.filter(pk=self.order.pk).update(deposit_amount=5000, deposit_method="cash", deposit_date=date(2026, 9, 20))

@@ -26,6 +26,7 @@ from sales.models import AccessoryLine, AccessoryProduct, OrderOperationsProfile
 from sales.services.order_filters import plate_fee_variance_q
 from sales.tests import test_order_wizard
 from sales.tests.test_order_workspace import form_data
+from sales.tests.order_form_page import order_form_text
 
 MEDIA = tempfile.mkdtemp()
 ZERO = Decimal("0")
@@ -455,7 +456,7 @@ class CompulsoryGiftTests(TestCase):
         draft = self.walk_to("deposit", plate_insurance_fee="", **lines)
         response = self.client.get(reverse("order_create"), {"draft": draft.pk, "step": "accessories"})
         self.assertEqual(response.status_code, 200)
-        page = response.content.decode()
+        page = order_form_text(response)
         self.assertIn("訂單精靈・第 5／7 步", page)
         self.assertTrue(any(str(form["accessory_product"].value()) == str(self.compulsory.pk)
                             for form in response.context["formset"].forms))
@@ -469,4 +470,4 @@ class CompulsoryGiftTests(TestCase):
         page = self.client.get(reverse("order_detail", args=[order.pk]), {"tab": "order"}).content.decode()
         self.assertIn(f'value="{self.compulsory.pk}" selected', page)
         self.assertNotIn(self.PLATE_RULE_HINT, self.visible(page))
-        self.assertNotIn("data-accessory-compulsory-note", page)
+        self.assertNotIn("data-accessory-compulsory-note", order_form_text(page))

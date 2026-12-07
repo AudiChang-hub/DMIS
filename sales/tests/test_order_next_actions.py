@@ -23,6 +23,7 @@ from sales.services.order_next_actions import (
     _state_key,
     build_order_next_actions,
 )
+from sales.tests.order_form_page import order_form_text
 
 
 class OrderNextActionTests(TestCase):
@@ -255,8 +256,8 @@ class OrderNextActionTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["active_tab"], "delivery")
         self.assertNotIn("next_actions", response.context)
-        self.assertNotContains(response, "data-next-actions")
-        self.assertNotContains(response, "目前作業")
+        self.assertNotIn("data-next-actions", order_form_text(response))
+        self.assertNotIn("目前作業", order_form_text(response))
 
     def test_signed_document_action_targets_documents_step(self):
         order = self.make_order()
@@ -354,7 +355,7 @@ class OrderNextActionTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         for marker in ("data-next-actions", "next-actions", "另外可處理", "next-actions.js"):
-            self.assertNotContains(response, marker)
+            self.assertNotIn(marker, order_form_text(response))
         self.assertContains(response, "目前步驟")
         self.assertFalse(Path("templates/sales/_next_actions.html").exists())
         self.assertFalse(Path("static/js/next-actions.js").exists())

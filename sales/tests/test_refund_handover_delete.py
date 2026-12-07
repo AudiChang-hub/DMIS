@@ -7,6 +7,7 @@ from sales.access.registry import SCREENS
 from sales.models import DeliveryRecord, OrderEvent, SalesOrder
 from sales.tests import test_inplace_uploads as inplace
 from sales.tests.test_inplace_uploads import png
+from sales.tests.order_form_page import order_form_text
 
 
 class RefundHandoverDeleteTests(inplace.InplaceUploadTests.__bases__[0]):
@@ -64,7 +65,7 @@ class RefundHandoverDeleteTests(inplace.InplaceUploadTests.__bases__[0]):
             ScreenAccessGrant(user=viewer, screen_key=screen.key, view=True, operate=screen.key != "work" and screen.operate)
             for screen in SCREENS)
         self.client.force_login(viewer)
-        self.assertNotIn(self.url("refund_proof"), self.detail())
+        self.assertNotIn(self.url("refund_proof"), order_form_text(self.detail()))
         self.client.post(self.url("refund_proof"))
         self.order.refresh_from_db()
         self.assertTrue(self.order.refund_proof)

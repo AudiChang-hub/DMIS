@@ -105,7 +105,10 @@ class DifferentOwnerLayoutTests(T428Helpers):
         self.login_admin()
         order = self.trade_in_order(different=True)
         html = self.page(order)
-        self.assertEqual(self.card_types(html), CARD_TYPES_DIFFERENT)
+        # T-447（使用者 2026-12-07）：卡片分兩區，新車主區（身分證預覽、新車主存摺）在上，舊車主與舊車在下。
+        self.assertEqual(self.card_types(html), ["new_owner_id_front", "new_owner_id_back", "new_owner_bankbook",
+                                                 "old_owner_id_front", "old_owner_id_back", "old_owner_bankbook",
+                                                 "old_vehicle_registration", "scrap_certificate", "recycling_receipt"])
         front = self.pair(html, "old_owner_id_front")
         self.assertIn('name="old_owner_name"', front)
         self.assertIn('name="old_owner_id_number"', front)

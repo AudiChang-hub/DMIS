@@ -180,7 +180,19 @@ function reportLineDraw(all, rows, host) {
   });
   addLine(segment);
   const label = document.createElementNS(svg.namespaceURI, "text"); label.setAttribute("x", "20"); label.setAttribute("y", "183"); label.setAttribute("class", "report-plot-tick");
-  label.textContent = `${rows[0].dataset.pointLabel} → ${rows.at(-1).dataset.pointLabel}（逐群數值詳見下表）`; svg.append(label);
+  const span = `${rows[0].dataset.pointLabel} → ${rows.at(-1).dataset.pointLabel}`, hint = "（逐群數值詳見下表）";
+  // T-442 修正（375 寬被 SVG 切掉）：窄卡片 1:1 繪製後，期間說明一行放不下時拆成「起 → 迄」和「（逐群數值詳見下表）」兩行，
+  // 放在 x 軸下方原本那一段（y 172／186，仍在 190 高的畫布內；CSS 固定 190px 高，不加高才不會整張縮小）；放得下（寬卡片、電腦版）照舊一行。
+  // 字寬估法同 reportStackPlot（中文 13px、英數 7.5px，比實際 12px 字寬保守）。
+  const textWidth = text => [...text].reduce((sum, ch) => sum + (ch.codePointAt(0) > 255 ? 13 : 7.5), 0);
+  if (20 + textWidth(span + hint) > width - 4) {
+    label.setAttribute("y", "172");
+    [span, hint].forEach((text, line) => {
+      const part = document.createElementNS(svg.namespaceURI, "tspan"); part.setAttribute("x", "20"); part.setAttribute("dy", line ? "14" : "0");
+      part.textContent = text; label.append(part);
+    });
+  } else label.textContent = span + hint;
+  svg.append(label);
   host?.append(svg);
   // 捲動時先停在最新一期（日期由早到晚排序時在右邊）。
   if (host?.classList.contains("report-plot-scroll") && rows[0].dataset.pointLabel < rows.at(-1).dataset.pointLabel) host.scrollLeft = host.scrollWidth;

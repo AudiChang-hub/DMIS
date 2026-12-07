@@ -325,6 +325,39 @@ test('熱度格：標題「共 N 台」跟著期間（＝每月合計），切�
   } finally { session.restore(); }
 });
 
+/* 2.55.0 CI（375 寬）：折線下方的「起 → 迄（逐群數值詳見下表）」在窄卡片 1:1 繪製時超出 SVG 被切掉。
+   每一行用保守字寬（中文 13px、英數 7.5px）估算，從 x 起算都要落在 SVG 寬度內；寬卡片維持一行、原本的高度。 */
+const estimate = text => [...text].reduce((sum, ch) => sum + (ch.codePointAt(0) > 255 ? 13 : 7.5), 0);
+const caption = host => host.querySelector('svg').children.filter(node => node.tagName === 'TEXT').at(-1);
+const captionLines = node => (node.children.length ? node.children.map(part => part.textContent) : [node.textContent]);
+
+test('折線期間說明：375 寬（卡片約 257px）拆成兩行、每行都在 SVG 內、不加高；寬卡片照舊一行', () => {
+  const session = fakeSession();
+  try {
+    for (const [width, phone] of [[257, true], [200, true]]) {
+      const {doc, win} = page(`/reports/${width}/`, phone);
+      const {host} = lineChart(doc, monthsFrom(2024, 1, 30), {width});
+      lineContext(doc, win).renderReportLines(doc.body);
+      const svg = host.querySelector('svg'), [, , viewWidth, viewHeight] = svg.getAttribute('viewBox').split(' ').map(Number);
+      const node = caption(host), lines = captionLines(node);
+      assert.deepEqual(lines, ['2026/01 → 2026/06', '（逐群數值詳見下表）'], String(width)); // 手機近 6 個月
+      lines.forEach(line => assert.ok(Number(node.getAttribute('x')) + estimate(line) <= viewWidth, `${width}：${line}`));
+      // 兩行都在 190 高的畫布內（CSS 固定 190px，不加高才不會整張縮小）：第一行 y 172、第二行再往下 14（基線 186，下緣留 4）。
+      assert.equal(viewHeight, 190);
+      assert.equal(Number(node.getAttribute('y')) + Number(node.children[1].getAttribute('dy')) + 4, viewHeight);
+    }
+    for (const width of [1200, 594, 300]) { // 電腦全寬、1440 的半寬卡片、放得下的窄卡片：一行，高度不變
+      const {doc, win} = page(`/reports/w${width}/`);
+      const {host} = lineChart(doc, monthsFrom(2024, 1, 30), {width});
+      lineContext(doc, win).renderReportLines(doc.body);
+      const node = caption(host);
+      assert.equal(node.children.length, 0, String(width));
+      assert.equal(node.textContent, '2024/07 → 2026/06（逐群數值詳見下表）'); // 電腦近 24 個月
+      assert.equal(host.querySelector('svg').getAttribute('viewBox').split(' ')[3], '190');
+    }
+  } finally { session.restore(); }
+});
+
 test('頁面載入：report-range.js 在 reporting.js 之前（折線在 reporting.js 載入時就畫）', () => {
   for (const name of ['layout.html', 'designer_frame.html']) {
     const html = fs.readFileSync(path.join(root, 'templates', 'sales', 'reporting', name), 'utf8');

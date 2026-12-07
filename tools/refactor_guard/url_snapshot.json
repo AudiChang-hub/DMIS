@@ -1,6 +1,6 @@
 {
  "note": "由 tools/refactor_guard/url_snapshot.py write 產生；搬移重構前後必須相同。",
- "count": 324,
+ "count": 325,
  "urls": [
   {"name": null, "pattern": "data/channels/categories/", "methods": ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"], "redirect_to": "data_maintenance"},
   {"name": null, "pattern": "inventory/", "methods": ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"], "redirect_to": "inventory_list"},
@@ -93,6 +93,7 @@
   {"name": "gift_distribution_detail", "pattern": "data/gift-distribution/<int:pk>/", "methods": ["GET", "POST"]},
   {"name": "gift_distribution_update", "pattern": "data/gift-distribution/items/<int:pk>/", "methods": ["POST"]},
   {"name": "help_article", "pattern": "help/<slug:slug>/", "methods": ["ANY"]},
+  {"name": "help_seen", "pattern": "help/seen/", "methods": ["POST"]},
   {"name": "help_start", "pattern": "help/start/", "methods": ["ANY"]},
   {"name": "historical_buyer_replacement", "pattern": "data/imports/<uuid:pk>/rows/<int:row_pk>/replace/<int:order_pk>/", "methods": ["ANY"]},
   {"name": "historical_date_change", "pattern": "data/imports/<uuid:pk>/rows/<int:row_pk>/date/<int:order_pk>/", "methods": ["ANY"]},

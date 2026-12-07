@@ -27,13 +27,14 @@
       </div>
       <p class="help-search__hint">找不到要做的事？直接打字搜尋全部說明與常見問題。</p>
     </div>
-    {% if start_visible %}
+    {% if start_visible or tour_available %}
     <aside class="help-newbie" aria-labelledby="help-newbie-title">
       <p class="help-newbie__badge">第一次用？</p>
-      <h2 id="help-newbie-title">跟著範例走完一張單</h2>
-      <p>建立訂單 → 配車 → 領牌 → 交車收尾款 → 套表列印 → 結案，每站都有截圖和範例數字。</p>
+      <h2 id="help-newbie-title">先認識畫面，再跟著範例走一張單</h2>
+      <p>{% if tour_available %}導覽 3 步，在首頁直接框出：在哪裡開單、在哪裡找單、不會時去哪裡問。{% else %}建立訂單 → 配車 → 領牌 → 交車收尾款 → 套表列印 → 結案，每站都有截圖和範例數字。{% endif %}</p>
       <div class="help-newbie__actions">
-        <a class="help-newbie__link" href="{% url 'help_start' %}">從這裡開始：跟著範例走一張單<span aria-hidden="true">→</span></a>
+        {% if tour_available %}<form method="get" action="{% url 'dashboard' %}" class="help-newbie__tour" data-help-tour-restart><input type="hidden" name="tour" value="1"><button type="submit" class="help-newbie__button">重新開始導覽</button></form>{% endif %}
+        {% if start_visible %}<a class="help-newbie__link" href="{% url 'help_start' %}">從這裡開始：跟著範例走一張單<span aria-hidden="true">→</span></a>{% endif %}
       </div>
     </aside>
     {% endif %}

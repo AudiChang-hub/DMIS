@@ -175,6 +175,10 @@
 .help-newbie__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); margin-top: var(--space-2); }
 .help-newbie__link { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 44px; color: var(--gold); font-weight: 800; text-decoration: none; }
 .help-newbie__link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.help-newbie__tour { margin: 0; }
+.help-newbie__button { min-height: 44px; padding: 0 var(--space-5); color: var(--on-gold); background: var(--gold); border: 0; border-radius: var(--radius-pill); font: inherit; font-weight: 800; cursor: pointer; transition: transform var(--dur-1) var(--ease-out); }
+.help-newbie__button:hover { transform: translateY(-1px); }
+.help-newbie__button:focus-visible { outline: 3px solid var(--on-spotlight); outline-offset: 3px; }
 .help-newbie__link:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; border-radius: var(--radius-xs); }
 
 .help-browse { display: grid; gap: var(--stack-gap); }
@@ -222,7 +226,8 @@
   .help-section-head h2 { font-size: var(--text-lg); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .help-task, .help-task__go span, .help-all > summary::after { transition: none; }
+  .help-task, .help-task__go span, .help-all > summary::after, .help-newbie__button { transition: none; }
+  .help-newbie__button:hover { transform: none; }
 }
 @media print {
   .help-sibs, .help-aside, .help-hero .hero-actions, .help-search, .help-newbie { display: none; }

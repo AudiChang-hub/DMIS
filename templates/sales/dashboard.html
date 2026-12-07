@@ -10,6 +10,7 @@
   <div class="home-month__head"><h2 id="home-month-title">本月至今</h2><a class="home-month__all" href="{% url 'operations_report' %}">看營運總表<span aria-hidden="true">→</span></a></div>
   <p class="home-month__loading" data-home-month-status>正在整理本月數字…</p>
 </section>{% endif %}
+{% help_tour %}
 {% if home_drafts and not home_drafts.count %}{% if_access 'order_create' %}<section class="home-drafts home-drafts--others" aria-labelledby="home-drafts-others-title" data-home-drafts-compact>
   <h2 id="home-drafts-others-title">其他人還有 <strong class="home-drafts__count">{{ home_drafts.others_count }}</strong> 張草稿</h2>
   <a class="home-drafts__all" href="{{ home_drafts.list_url }}" data-home-drafts-others>看全部草稿<span aria-hidden="true">→</span></a>

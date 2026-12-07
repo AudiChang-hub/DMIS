@@ -35,3 +35,22 @@ def help_page_tip(context):
     request = context.get("request")
     match = getattr(request, "resolver_match", None)
     return {"page_tip": page_tip(policy_for(request), match.url_name) if match else None}
+
+
+@register.inclusion_tag("help/_tour.html", takes_context=True)
+def help_tour(context):
+    """首頁新手導覽（T-445）：只放在首頁。非 admin 沒看過才自動跑；?tour=1 由說明首頁「重新開始導覽」帶來。"""
+    from django.urls import reverse
+    from sales.access.services import policy_for
+    from sales.help.tour import TOUR_KEY, should_autostart, tour_steps
+    request = context.get("request")
+    if not request or not request.user.is_authenticated:
+        return {"tour": None}
+    forced = request.GET.get("tour") == "1"
+    if not forced and not should_autostart(request.user, policy_for(request)):
+        return {"tour": None}
+    steps = tour_steps(context)
+    if not steps:
+        return {"tour": None}
+    return {"tour": {"key": TOUR_KEY, "steps": steps, "seenUrl": reverse("help_seen"), "forced": forced,
+                     "csrf": str(context.get("csrf_token") or "")}}

@@ -6089,6 +6089,25 @@ class UserAppearancePreference(TimeStampedModel):
         return f"{self.user.get_username()}－{self.get_theme_display()}"
 
 
+class HelpSeen(models.Model):
+    """使用說明「看過」紀錄（T-445 A 案）：首頁導覽看完或略過就記一筆，換電腦、手機都不再自動跑。
+
+    key 只接受 sales/help/tour.py 的 SEEN_KEYS；導覽內容大改時換新 key，所有人會再看一次。
+    """
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="help_seen",
+                             verbose_name="使用者")
+    key = models.CharField("項目", max_length=40)
+    seen_at = models.DateTimeField("看過時間", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "使用說明看過紀錄"
+        verbose_name_plural = "使用說明看過紀錄"
+        constraints = [models.UniqueConstraint(fields=["user", "key"], name="help_seen_user_key_unique")]
+
+    def __str__(self):
+        return f"{self.user.get_username()}－{self.key}"
+
+
 def sync_catalog_entry(vehicle_model_id, active):
     """選車上架只跟著機種啟用狀態：啟用即上架、停用即下架，不另外維護。"""
     if active:

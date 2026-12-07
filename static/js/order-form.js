@@ -732,7 +732,9 @@
         const select = document.createElement("select");
         select.className = "form-control payment-split__method";
         select.setAttribute("aria-label", `第 ${index + 1} 筆付款方式`);
-        methods.forEach(method => select.add(new Option(method.label, method.value, false, method.value === row.method)));
+        // 中古車不列「刷卡」（T-443，order-payment-methods.js）；其他交易類型照完整清單。
+        DmisPaymentMethods.methodsFor(methods, {usedVehicle: isUsedVehicle(), current: row.method})
+          .forEach(method => select.add(new Option(method.label, method.value, false, method.value === row.method)));
         select.addEventListener("change", () => {
           const nextRows = rows.map((current, rowIndex) => (rowIndex === index ? {...current, method: select.value} : current));
           if (!confirmDropInstallment(nextRows)) { select.value = row.method; return; }
@@ -776,7 +778,8 @@
     }
     addButton?.addEventListener("click", () => {
       const used = new Set(rows.map(row => row.method));
-      const next = methods.find(method => !used.has(method.value))?.value || "cash";
+      const next = DmisPaymentMethods.methodsFor(methods, {usedVehicle: isUsedVehicle()})
+        .find(method => !used.has(method.value))?.value || "cash";
       rows.push({method: next, amount: ""});
       render();
       write();
@@ -792,6 +795,13 @@
           render();
         }
         write();
+      },
+      syncUsedVehicle() {
+        // 切換成中古車：刷卡列改現金後重畫選單；切回其他交易類型只重畫（選單恢復「刷卡」）。
+        const result = DmisPaymentMethods.dropBlocked(rows, {usedVehicle: isUsedVehicle()});
+        rows = result.rows;
+        render();
+        if (result.changed) write();
       },
       resetToCash() {
         // 代交車、中獎車（T-320）：付款固定一筆現金、金額 0（後端同樣強制）。
@@ -826,6 +836,7 @@
     if (isNonPerformance()) {
       paymentSplits.resetToCash?.();
     }
+    paymentSplits.syncUsedVehicle?.();
     refresh();
     if (sourceWasPlatform && !noVehiclePrice() && vehiclePrice.value === "0") vehiclePrice.value = "";
     if (noVehiclePrice() !== sourceWasPlatform) loadVehiclePrice({force: true});

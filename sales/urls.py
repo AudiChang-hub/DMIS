@@ -17,6 +17,8 @@ from . import stock_count_views
 from . import order_return_views
 from . import subsidy_program_views
 from . import vehicle_model_tool_views
+from . import vehicle_model_views
+from . import price_list_views
 from . import campaign_views
 from . import gift_views
 from . import attention_views
@@ -169,22 +171,22 @@ urlpatterns = [
     path("data/", views.data_maintenance, name="data_maintenance"),
     path(
         "data/price-list-distribution/",
-        views.price_list_distribution,
+        price_list_views.price_list_distribution,
         name="price_list_distribution",
     ),
     path(
         "data/price-list-distribution/<int:pk>/update/",
-        views.price_list_distribution_item_update,
+        price_list_views.price_list_distribution_item_update,
         name="price_list_distribution_item_update",
     ),
     path(
         "data/price-list-distribution/<int:pk>/assignments/",
-        views.price_list_distribution_assignments,
+        price_list_views.price_list_distribution_assignments,
         name="price_list_distribution_assignments",
     ),
     path(
         "data/price-list-distribution/<int:pk>/sync/",
-        views.price_list_distribution_sync,
+        price_list_views.price_list_distribution_sync,
         name="price_list_distribution_sync",
     ),
     path(
@@ -631,7 +633,7 @@ urlpatterns = [
     path("data/inventory/stock-count/export/", stock_count_views.inventory_stock_count_export, name="inventory_stock_count_export"),
     path(
         "data/vehicle-models/",
-        views.vehicle_model_list,
+        vehicle_model_views.vehicle_model_list,
         name="vehicle_model_list",
     ),
     path(
@@ -641,7 +643,7 @@ urlpatterns = [
     ),
     path(
         "data/vehicle-models/new/",
-        views.vehicle_model_create,
+        vehicle_model_views.vehicle_model_create,
         name="vehicle_model_create",
     ),
     path("data/vehicle-models/copy/", vehicle_model_tool_views.vehicle_model_copy, name="vehicle_model_copy"),
@@ -652,22 +654,22 @@ urlpatterns = [
          name="vehicle_model_reward_batch"),
     path(
         "data/vehicle-models/<int:pk>/edit/",
-        views.vehicle_model_edit,
+        vehicle_model_views.vehicle_model_edit,
         name="vehicle_model_edit",
     ),
     path(
         "data/vehicle-models/<int:model_pk>/prices/",
-        views.vehicle_model_price_versions,
+        vehicle_model_views.vehicle_model_price_versions,
         name="vehicle_model_price_versions",
     ),
     path(
         "data/vehicle-models/<int:model_pk>/commission/",
-        views.vehicle_model_commission,
+        vehicle_model_views.vehicle_model_commission,
         name="vehicle_model_commission",
     ),
     path(
         "data/vehicle-models/<int:model_pk>/settlement-costs/",
-        views.vehicle_model_settlement_costs,
+        vehicle_model_views.vehicle_model_settlement_costs,
         name="vehicle_model_settlement_costs",
     ),
     path(
@@ -677,7 +679,7 @@ urlpatterns = [
     ),
     path(
         "data/vehicle-models/<int:model_pk>/rules/",
-        views.vehicle_model_rules,
+        vehicle_model_views.vehicle_model_rules,
         name="vehicle_model_rules",
     ),
     path(

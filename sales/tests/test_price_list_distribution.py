@@ -321,7 +321,7 @@ class PriceListDistributionTests(TestCase):
         self.assertContains(response, "第 1 站")
         self.assertNotContains(response, "同事車行")
 
-    @patch("sales.views.timezone.localdate", return_value=date(2026, 9, 2))
+    @patch("sales.price_list_views.timezone.localdate", return_value=date(2026, 9, 2))
     def test_selected_assignment_appends_order_and_leaves_unchecked_dealer_unassigned(self, _mock_localdate):
         first = self.create_dealer("汐止甲", sym=True, district="汐止區")
         second = self.create_dealer("汐止乙", sym=True, district="汐止區")
@@ -349,7 +349,7 @@ class PriceListDistributionTests(TestCase):
         self.assertEqual([item.visit_order for item in assigned], [1, 2])
         self.assertIsNone(distribution.items.get(dealer=unchecked).assigned_to)
 
-    @patch("sales.views.timezone.localdate", return_value=date(2026, 9, 2))
+    @patch("sales.price_list_views.timezone.localdate", return_value=date(2026, 9, 2))
     def test_selected_assignment_also_saves_other_pending_row_adjustments(self, _mock_localdate):
         selected_dealer = self.create_dealer("批次指派車行", sym=True)
         adjusted_dealer = self.create_dealer("個別調整車行", sym=True)
@@ -380,7 +380,7 @@ class PriceListDistributionTests(TestCase):
         self.assertEqual(adjusted_item.assigned_to, self.colleague)
         self.assertEqual(adjusted_item.visit_order, 1)
 
-    @patch("sales.views.timezone.localdate", return_value=date(2026, 9, 2))
+    @patch("sales.price_list_views.timezone.localdate", return_value=date(2026, 9, 2))
     def test_assignment_page_explains_region_workflow_and_mobile_controls(self, _mock_localdate):
         self.create_dealer("分工畫面車行", sym=True)
         distribution, _ = ensure_distribution_month(date(2026, 9, 1))
@@ -409,7 +409,7 @@ class PriceListDistributionTests(TestCase):
         self.assertContains(response, "price-list-distribution-assignments.js")
         self.assertEqual(response.context["context_help_url"], reverse("user_guide"))  # T-206：選單一律開說明首頁
 
-    @patch("sales.views.timezone.localdate", return_value=date(2026, 9, 2))
+    @patch("sales.price_list_views.timezone.localdate", return_value=date(2026, 9, 2))
     def test_row_adjustment_normalizes_each_assignee_order_and_clears_confirmation(self, _mock_localdate):
         dealers = [self.create_dealer(f"排序車行{index}", sym=True) for index in range(1, 4)]
         distribution, _ = ensure_distribution_month(date(2026, 9, 1))
@@ -449,7 +449,7 @@ class PriceListDistributionTests(TestCase):
         self.assertIsNone(distribution.assignment_confirmed_at)
         self.assertEqual(distribution.assignment_confirmed_by, "")
 
-    @patch("sales.views.timezone.localdate", return_value=date(2026, 9, 2))
+    @patch("sales.price_list_views.timezone.localdate", return_value=date(2026, 9, 2))
     def test_confirmation_requires_every_dealer_to_have_an_assignee(self, _mock_localdate):
         self.create_dealer("待分配車行", sym=True)
         distribution, _ = ensure_distribution_month(date(2026, 9, 1))
@@ -478,7 +478,7 @@ class PriceListDistributionTests(TestCase):
         item = distribution.items.get()
         url = reverse("price_list_distribution_assignments", args=[distribution.pk])
 
-        with patch("sales.views.timezone.localdate", return_value=date(2026, 9, 2)):
+        with patch("sales.price_list_views.timezone.localdate", return_value=date(2026, 9, 2)):
             page = self.client.get(url)
             response = self.client.post(
                 url,

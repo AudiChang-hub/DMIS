@@ -60,3 +60,68 @@ class StructureAndLabelTests(SimpleTestCase):
     def test_text_audit_uses_same_caption_boxes_as_phone_full_text(self):
         self.assertEqual(css_list(read("tools/ui_audit/mobile_text_audit.js"), "const BOXES"),
                          css_list(read("static/js/phone-full-text.js"), "const BOXES"))
+
+
+THEMES = ("professional", "night-blue", "system", "deep-blue", "graphite-gold", "bright-indigo", "high-contrast")
+
+
+def theme_tokens(theme):
+    """主題的 token：先取 :root，再用該主題的第一個區塊覆寫（system 是深色媒體查詢裡的區塊）。"""
+    css = read("static/css/app.css")
+
+    def block(selector):
+        start = css.index(selector)
+        body = css[css.index("{", start) + 1:]
+        return body[:body.index("}")]
+
+    tokens = dict(re.findall(r"(--[\w-]+):\s*([^;]+);", block(":root {")))
+    if theme != "professional":
+        tokens.update(re.findall(r"(--[\w-]+):\s*([^;]+);", block(f'html[data-theme="{theme}"] {{')))
+    return tokens
+
+
+def resolve(value, tokens):
+    value = value.strip()
+    while value.startswith("var("):
+        value = tokens[re.match(r"var\((--[\w-]+)", value).group(1)].strip()
+    return value.split()[0]
+
+
+def rgb(hex_color):
+    return [int(hex_color[i:i + 2], 16) for i in (1, 3, 5)]
+
+
+def mix(first, percent, second):
+    return "#" + "".join(f"{round(x * percent / 100 + y * (100 - percent) / 100):02x}"
+                         for x, y in zip(rgb(first), rgb(second)))
+
+
+def contrast(first, second):
+    def luminance(color):
+        linear = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in (c / 255 for c in rgb(color))]
+        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+    darker, lighter = sorted((luminance(first), luminance(second)))
+    return (lighter + 0.05) / (darker + 0.05)
+
+
+class ColorContrastTests(SimpleTestCase):
+    """第 2 批：「刪除確認中」狀態膠囊與權限頁目前分頁的編號，淺色與深色主題都要過 WCAG AA 4.5:1。"""
+
+    def test_deletion_pending_pill_text_contrast_in_every_theme(self):
+        rule = re.search(r"\.status-pill\.status-deletion_pending \{([^}]+)\}", read("static/css/app.css")).group(1)
+        background = re.search(r"background:\s*([^;]+);", rule).group(1).strip()
+        color = re.search(r"(?<![-\w])color:\s*([^;]+);", rule).group(1).strip()
+        mixed = re.fullmatch(r"color-mix\(in srgb, (var\([^)]+\)) (\d+)%, (var\([^)]+\))\)", background)
+        self.assertIsNotNone(mixed, background)
+        for theme in THEMES:
+            with self.subTest(theme=theme):
+                tokens = theme_tokens(theme)
+                bg = mix(resolve(mixed.group(1), tokens), int(mixed.group(2)), resolve(mixed.group(3), tokens))
+                self.assertGreaterEqual(contrast(resolve(color, tokens), bg), 4.5)
+
+    def test_permission_current_tab_number_is_fully_opaque(self):
+        self.assertIn(".permission-tabs a[aria-current] span{opacity:1}", read("static/css/permission-workspace.css"))
+        # 權限頁把 --primary 設成 --forest、--on-primary 設成 #fff（permission-workspace.css 第 2 行）。
+        for theme in THEMES:
+            with self.subTest(theme=theme):
+                self.assertGreaterEqual(contrast("#ffffff", resolve("var(--forest)", theme_tokens(theme))), 4.5)

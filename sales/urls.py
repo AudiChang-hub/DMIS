@@ -20,6 +20,9 @@ from . import vehicle_model_tool_views
 from . import vehicle_model_views
 from . import price_list_views
 from . import sales_source_views
+from . import account_views
+from . import customer_views
+from . import dealer_program_views
 from . import campaign_views
 from . import gift_views
 from . import attention_views
@@ -195,12 +198,12 @@ urlpatterns = [
         views.master_record_set_active,
         name="master_record_set_active",
     ),
-    path("system/users/", views.user_management, name="user_management"),
-    path("system/users/new/", views.user_account_create, name="user_account_create"),
+    path("system/users/", account_views.user_management, name="user_management"),
+    path("system/users/new/", account_views.user_account_create, name="user_account_create"),
     path("system/users/<int:pk>/edit/", views.user_account_edit, name="user_account_edit"),
-    path("system/users/<int:pk>/status/", views.user_account_status, name="user_account_status"),
-    path("system/users/<int:pk>/reset-password/", views.user_account_reset_password, name="user_account_reset_password"),
-    path("account/password/", views.password_change_required, name="password_change_required"),
+    path("system/users/<int:pk>/status/", account_views.user_account_status, name="user_account_status"),
+    path("system/users/<int:pk>/reset-password/", account_views.user_account_reset_password, name="user_account_reset_password"),
+    path("account/password/", account_views.password_change_required, name="password_change_required"),
     path("data/vehicle-brands/", views.vehicle_brand_list, name="vehicle_brand_list"),
     path(
         "data/business-holidays/",
@@ -228,7 +231,7 @@ urlpatterns = [
     path("data/print-templates/<int:pk>/preview/", views.positioned_template_preview, name="positioned_template_preview"),
     path("data/print-templates/<int:pk>/orders/<int:order_pk>/", views.positioned_template_preview, name="positioned_template_order_print"),
     path("data/print-templates/<int:pk>/delete/", views.positioned_template_delete, name="positioned_template_delete"),
-    path("data/customers/", views.customer_list, name="customer_list"),
+    path("data/customers/", customer_views.customer_list, name="customer_list"),
     # T-243：舊 Excel 匯入停用；T-405 9-3 移除匯入程式。舊網址一律導回全部訂單並說明（網址名稱保留給權限設定與舊版本說明）。
     path("data/imports/", retired_import, name="legacy_import_list"),
     path("data/imports/<uuid:pk>/", retired_import, name="legacy_import_detail"),
@@ -306,32 +309,32 @@ urlpatterns = [
     ),
     path(
         "data/dealer-volume-bonuses/",
-        views.dealer_volume_bonus_list,
+        dealer_program_views.dealer_volume_bonus_list,
         name="dealer_volume_bonus_list",
     ),
     path(
         "data/dealer-volume-bonuses/new/",
-        views.dealer_volume_bonus_form,
+        dealer_program_views.dealer_volume_bonus_form,
         name="dealer_volume_bonus_create",
     ),
     path(
         "data/dealer-volume-bonuses/<int:pk>/edit/",
-        views.dealer_volume_bonus_form,
+        dealer_program_views.dealer_volume_bonus_form,
         name="dealer_volume_bonus_edit",
     ),
     path(
         "data/dealer-volume-bonuses/<int:pk>/delete/",
-        views.dealer_volume_bonus_delete,
+        dealer_program_views.dealer_volume_bonus_delete,
         name="dealer_volume_bonus_delete",
     ),
     path(
         "data/dealer-volume-bonuses/<int:pk>/detail/",
-        views.dealer_volume_bonus_detail,
+        dealer_program_views.dealer_volume_bonus_detail,
         name="dealer_volume_bonus_detail",
     ),
     path(
         "data/customers/<int:pk>/",
-        views.customer_detail,
+        customer_views.customer_detail,
         name="customer_detail",
     ),
     path("orders/", views.order_list, name="order_list"),
@@ -639,7 +642,7 @@ urlpatterns = [
     ),
     path(
         "data/dealer-sales-programs/",
-        views.dealer_sales_program_list,
+        dealer_program_views.dealer_sales_program_list,
         name="dealer_sales_program_list",
     ),
     path(
@@ -720,17 +723,17 @@ urlpatterns = [
     ),
     path(
         "data/dealer-reward-items/",
-        views.dealer_reward_catalog_list,
+        dealer_program_views.dealer_reward_catalog_list,
         name="dealer_reward_catalog_list",
     ),
     path(
         "data/dealer-reward-items/new/",
-        views.dealer_reward_catalog_create,
+        dealer_program_views.dealer_reward_catalog_create,
         name="dealer_reward_catalog_create",
     ),
     path(
         "data/dealer-reward-items/<int:pk>/edit/",
-        views.dealer_reward_catalog_edit,
+        dealer_program_views.dealer_reward_catalog_edit,
         name="dealer_reward_catalog_edit",
     ),
     path(

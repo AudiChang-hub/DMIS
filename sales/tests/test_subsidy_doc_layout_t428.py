@@ -212,17 +212,21 @@ class NoTradeInLayoutTests(T428Helpers):
         html = self.page(order)
         self.assertIn("沒有汰舊類時，舊車主與舊車可以留空；撥款帳戶照常填寫", html)
         self.assertNotIn("補助項目沒有汰舊類時，這裡可以留空", order_form_text(html))
-        self.assertEqual(self.card_types(html), ["new_owner_bankbook"])
+        # T-447（使用者 2026-12-07）：沒有汰舊時也分兩區、左圖右文；舊車主各列收起（同一人），舊車文件三列搬進卡片。
+        self.assertEqual(self.card_types(html), ["new_owner_id_front", "new_owner_id_back", "new_owner_bankbook",
+                                                 "old_owner_id_front", "old_owner_id_back",
+                                                 "old_vehicle_registration", "scrap_certificate", "recycling_receipt"])
         bankbook = self.pair(html, "new_owner_bankbook")
         self.assertIn("新車主存摺封面（選填）", bankbook)
         self.assertIn("沿用下訂附件", bankbook)
         self.assertIn('name="operations-bank_name"', bankbook)
         self.assertIn('name="document_type" value="new_owner_bankbook"', bankbook)
         self.assertNotIn("new_owner_bankbook", self.list_types(html))
-        self.assertEqual(self.list_types(html), ["old_owner_id_front", "old_owner_id_back", "old_vehicle_registration",
-                                                 "scrap_certificate", "recycling_receipt", "old_owner_bankbook"])
-        # 舊車與報廢照舊是四欄格。
-        self.assertIn("subsidy-edit-grid tradein-card__vehicle", html)
+        # 清單空了：舊車主證件、存摺的「沿用」是新車主的下訂附件，不再列；舊車文件在卡片裡。
+        self.assertEqual(self.list_types(html), [])
+        # 舊車與報廢不再是四欄格，跟著行照、報廢證明、回收管制聯排。
+        self.assertNotIn("tradein-card__vehicle", html)
+        self.assertIn('name="trade_in_plate"', self.pair(html, "old_vehicle_registration"))
 
 
 class PayoutAndFormOwnershipTests(T428Helpers):

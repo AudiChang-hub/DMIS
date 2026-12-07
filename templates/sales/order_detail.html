@@ -760,60 +760,69 @@
         <h3 id="tradein-card-title">汰舊與舊車資料</h3>
         <small>{% if order.is_trade_in_subsidy %}有申請汰舊類補助，請備齊舊車主與舊車資料{% else %}沒有汰舊類時，舊車主與舊車可以留空；撥款帳戶照常填寫{% endif %}</small>
       </div>
-      {% comment %}同一人居多（使用者 2026-10-22 T-84）：打勾＝新舊車主不同人；不勾＝同一人，舊車主欄位收起、沿用新車主資料。{% endcomment %}
-      {% with owner_same=order.old_owner_same_as_owner %}
-      {% if order.is_trade_in_subsidy %}
-      <label class="subsidy-toggle subsidy-owner-toggle">
-        {{ subsidy_form.old_owner_different }}
-        <span><strong>新舊車主不同人</strong><small>{% site_text 'order_detail.16d07928b807' %}</small></span>
-      </label>
-      {# 人在上、車在下（T-87）；左圖右文（T-428）：正面｜姓名、證號，反面｜電話，存摺｜撥款銀行與匯款帳戶。 #}
-      <div class="tradein-docs tradein-card__people">
-        <div class="tradein-owner-same" data-old-owner-same{% if not owner_same %} hidden{% endif %}><span>舊車主</span><strong>同新車主{% if order.owner_name %}・{{ order.owner_name }}{% endif %}</strong><small>證件與存摺沿用下訂附件</small></div>
-        <div class="tradein-doc" data-tradein-doc="old_owner_id_front" data-old-owner-field{% if owner_same %} hidden{% endif %}>
-          {% include "sales/_tradein_doc_side.html" with side=tradein_docs.old_owner_id_front %}
-          <div class="tradein-doc__fields">
-            <div><label for="{{ subsidy_form.old_owner_name.id_for_label }}">舊車主姓名</label>{{ subsidy_form.old_owner_name }}</div>
-            <div><label for="{{ subsidy_form.old_owner_id_number.id_for_label }}">舊車主身分證字號</label>{{ subsidy_form.old_owner_id_number }}</div>
+      {% comment %}T-447（使用者 2026-12-07）：卡片分兩區，上面「新車主」、下面「舊車主與舊車」；沒有汰舊、同一人、不同人都用這套。
+      新車主區：身分證正反面（預覽下訂附件，右邊是新車主資料，唯讀）、新車主存摺｜撥款帳戶；同一人時存摺是合併列。
+      舊車主區：同一人（含沒有汰舊）時開頭只放一行說明，不同人時是舊車主身分證正反面、舊車主存摺｜舊車主銀行與帳號；下面接舊車與報廢。
+      舊車主欄位一律輸出（同一人時收起），自動儲存送出的內容不變。{% endcomment %}
+      {% with owner_same=tradein_same trade_in=order.is_trade_in_subsidy %}
+      <div class="tradein-card__group" data-tradein-group="new">
+        <h4 class="tradein-card__group-title">新車主</h4>
+        <div class="tradein-docs" data-tradein-group-docs="new">
+          <div class="tradein-doc" data-tradein-doc="new_owner_id_front">
+            {% include "sales/_tradein_doc_side.html" with side=tradein_docs.new_owner_id_front %}
+            <div class="tradein-doc__fields">
+              <dl class="tradein-owner-info">
+                <div><dt>新車主姓名</dt><dd>{{ order.owner_name|default:"—" }}</dd></div>
+                <div><dt>身分證字號</dt><dd>{{ order.owner_id_number|default:"—" }}</dd></div>
+              </dl>
+              <p class="tradein-doc__note">新車主資料與證件在「車主與證件」修改</p>
+            </div>
+          </div>
+          <div class="tradein-doc" data-tradein-doc="new_owner_id_back">
+            {% include "sales/_tradein_doc_side.html" with side=tradein_docs.new_owner_id_back %}
+            <div class="tradein-doc__fields">
+              <dl class="tradein-owner-info"><div><dt>新車主電話</dt><dd>{{ order.owner_phone|default:"—" }}</dd></div></dl>
+            </div>
+          </div>
+          {% if trade_in and owner_same %}{% include "sales/_tradein_old_bankbook_row.html" %}{% endif %}
+          {# 銀行帳號（T-428 追加，使用者選 B）：不同人時撥款帳戶（新車主）放新車主存摺旁；同一人時在上面的合併列。 #}
+          <div class="tradein-doc" data-tradein-doc="new_owner_bankbook"{% if trade_in %} data-old-owner-field{% if owner_same %} hidden{% endif %}{% endif %}>
+            {% include "sales/_tradein_doc_side.html" with side=tradein_docs.new_owner_bankbook %}
+            {% if not trade_in %}{% include "sales/_tradein_payout.html" %}{% elif not owner_same %}{% include "sales/_tradein_payout.html" with owner_suffix="shown" %}{% endif %}
           </div>
         </div>
-        <div class="tradein-doc" data-tradein-doc="old_owner_id_back" data-old-owner-field{% if owner_same %} hidden{% endif %}>
-          {% include "sales/_tradein_doc_side.html" with side=tradein_docs.old_owner_id_back %}
-          <div class="tradein-doc__fields">
-            <div><label for="{{ subsidy_form.old_owner_phone.id_for_label }}">舊車主電話</label>{{ subsidy_form.old_owner_phone }}</div>
+      </div>
+      <div class="tradein-card__group" data-tradein-group="old">
+        <h4 class="tradein-card__group-title">舊車主與舊車</h4>
+        {% comment %}同一人居多（使用者 2026-10-22 T-84）：打勾＝新舊車主不同人；不勾＝同一人，舊車主欄位收起、沿用新車主資料。{% endcomment %}
+        {% if trade_in %}
+        <label class="subsidy-toggle subsidy-owner-toggle">
+          {{ subsidy_form.old_owner_different }}
+          <span><strong>新舊車主不同人</strong><small>{% site_text 'order_detail.16d07928b807' %}</small></span>
+        </label>
+        {% endif %}
+        {# 左圖右文（T-428）：正面｜姓名、證號，反面｜電話，存摺｜舊車主銀行與帳號。 #}
+        <div class="tradein-docs tradein-card__people" data-tradein-group-docs="old">
+          <div class="tradein-owner-same" data-old-owner-same{% if not owner_same %} hidden{% endif %}><strong>舊車主與新車主同一人，證件與存摺見上方「新車主」</strong></div>
+          <div class="tradein-doc" data-tradein-doc="old_owner_id_front" data-old-owner-field{% if owner_same %} hidden{% endif %}>
+            {% include "sales/_tradein_doc_side.html" with side=tradein_docs.old_owner_id_front %}
+            <div class="tradein-doc__fields">
+              <div><label for="{{ subsidy_form.old_owner_name.id_for_label }}">舊車主姓名</label>{{ subsidy_form.old_owner_name }}</div>
+              <div><label for="{{ subsidy_form.old_owner_id_number.id_for_label }}">舊車主身分證字號</label>{{ subsidy_form.old_owner_id_number }}</div>
+            </div>
           </div>
+          <div class="tradein-doc" data-tradein-doc="old_owner_id_back" data-old-owner-field{% if owner_same %} hidden{% endif %}>
+            {% include "sales/_tradein_doc_side.html" with side=tradein_docs.old_owner_id_back %}
+            <div class="tradein-doc__fields">
+              <div><label for="{{ subsidy_form.old_owner_phone.id_for_label }}">舊車主電話</label>{{ subsidy_form.old_owner_phone }}</div>
+            </div>
+          </div>
+          {% if trade_in and not owner_same %}{% include "sales/_tradein_old_bankbook_row.html" %}{% endif %}
         </div>
-        {# 銀行帳號（T-428 追加，使用者選 B）：不同人時舊車主存摺旁放舊車主銀行與帳號（選填），撥款帳戶（新車主）放新車主存摺旁；同一人照舊在合併列。 #}
-        <div class="tradein-doc" data-tradein-doc="old_owner_bankbook">
-          {% include "sales/_tradein_doc_side.html" with side=tradein_docs.old_owner_bankbook %}
-          {% include "sales/_tradein_old_owner_bank.html" with hidden=owner_same %}
-          {% if owner_same %}{% include "sales/_tradein_payout.html" with owner_suffix="hidden" %}{% endif %}
-        </div>
-        <div class="tradein-doc" data-tradein-doc="new_owner_bankbook" data-old-owner-field{% if owner_same %} hidden{% endif %}>
-          {% include "sales/_tradein_doc_side.html" with side=tradein_docs.new_owner_bankbook %}
-          {% if not owner_same %}{% include "sales/_tradein_payout.html" with owner_suffix="shown" %}{% endif %}
-        </div>
+        {% if trade_in %}{% include "sales/_owner_declaration_print.html" with hidden=owner_same %}{% endif %}
+        {% if workspace_finance %}{% include "sales/_tradein_vehicle_docs.html" with form=operations_old_vehicle_form plate=subsidy_form.trade_in_plate %}{% else %}{% include "sales/_tradein_vehicle_docs.html" with form=None plate=subsidy_form.trade_in_plate %}{% endif %}
       </div>
-      {% include "sales/_owner_declaration_print.html" with hidden=owner_same %}
-      {% else %}
-      <div class="subsidy-edit-grid tradein-card__people">
-        <div data-old-owner-field><label for="{{ subsidy_form.old_owner_name.id_for_label }}">舊車主姓名</label>{{ subsidy_form.old_owner_name }}</div>
-        <div data-old-owner-field><label for="{{ subsidy_form.old_owner_id_number.id_for_label }}">舊車主身分證字號</label>{{ subsidy_form.old_owner_id_number }}</div>
-        <div data-old-owner-field><label for="{{ subsidy_form.old_owner_phone.id_for_label }}">舊車主電話</label>{{ subsidy_form.old_owner_phone }}</div>
-      </div>
-      <div class="tradein-docs">
-        <div class="tradein-doc" data-tradein-doc="new_owner_bankbook">
-          {% include "sales/_tradein_doc_side.html" with side=tradein_docs.new_owner_bankbook %}
-          {% include "sales/_tradein_payout.html" %}
-        </div>
-      </div>
-      {% endif %}
       {% endwith %}
-      {% if order.is_trade_in_subsidy %}
-      {% if workspace_finance %}{% include "sales/_tradein_vehicle_docs.html" with form=operations_old_vehicle_form plate=subsidy_form.trade_in_plate %}{% else %}{% include "sales/_tradein_vehicle_docs.html" with form=None plate=subsidy_form.trade_in_plate %}{% endif %}
-      {% else %}
-      {% if workspace_finance %}{% include "sales/_ops_old_vehicle_inline.html" with form=operations_old_vehicle_form plate=subsidy_form.trade_in_plate %}{% else %}{% include "sales/_ops_old_vehicle_inline.html" with form=None plate=subsidy_form.trade_in_plate %}{% endif %}
-      {% endif %}
     </section>
   </div>
   {% if workspace_finance %}{% include "sales/_ops_shell_form.html" with section_form=operations_old_vehicle_form section_key="old_vehicle" form_id="ops-old-vehicle-form" %}{% include "sales/_ops_shell_form.html" with section_form=operations_subsidy_form section_key="subsidy" form_id="ops-subsidy-form" %}{% endif %}

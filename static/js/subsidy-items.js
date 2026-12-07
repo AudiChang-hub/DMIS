@@ -9,6 +9,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const different = event.target.checked;
     document.querySelectorAll('[data-old-owner-field]').forEach(cell => { cell.hidden = !different; });
     document.querySelectorAll('[data-old-owner-same]').forEach(note => { note.hidden = different; });
+    // T-447（使用者 2026-12-07）：舊車主存摺列同一人時是「新車主」區的合併列，不同人時搬到「舊車主與舊車」區的反面下面；整頁仍只有這一列。
+    const oldBook = document.querySelector('[data-tradein-doc="old_owner_bankbook"]');
+    const bookGroup = document.querySelector(`[data-tradein-group-docs="${different ? 'old' : 'new'}"]`);
+    if (oldBook && bookGroup && oldBook.parentElement !== bookGroup) {
+      bookGroup.insertBefore(oldBook, different ? null : bookGroup.querySelector('[data-tradein-doc="new_owner_bankbook"]'));
+    }
     // 銀行帳號（T-428 追加，使用者 2026-12-04 選 B）：不同人時撥款帳戶（新車主）移到新車主存摺旁、小標加「（新車主）」，
     // 舊車主存摺旁換成舊車主銀行與帳號（選填）；同一人時搬回合併的存摺列。整頁仍只有一組，打到一半的值跟著走。
     const payout = document.querySelector('[data-tradein-payout]');

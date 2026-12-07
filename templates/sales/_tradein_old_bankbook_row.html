@@ -1,0 +1,8 @@
+{% comment %}T-447（使用者 2026-12-07）：舊車主存摺封面這一列。同一人時是「存摺封面（新舊車主同一人）」合併列、放在「新車主」區（右邊是撥款帳戶）；
+不同人時是舊車主的存摺、放在「舊車主與舊車」區（右邊是舊車主銀行與帳號，選填）。整頁只輸出一次，勾選「不同人」時 subsidy-items.js 把這一列搬到另一區。
+內容跟 T-428 一樣：舊車主銀行與帳號同一人時收起，撥款帳戶只在同一人時放這列（小標「（新車主）」收起）。{% endcomment %}
+<div class="tradein-doc" data-tradein-doc="old_owner_bankbook">
+  {% include "sales/_tradein_doc_side.html" with side=tradein_docs.old_owner_bankbook %}
+  {% include "sales/_tradein_old_owner_bank.html" with hidden=owner_same %}
+  {% if owner_same %}{% include "sales/_tradein_payout.html" with owner_suffix="hidden" %}{% endif %}
+</div>

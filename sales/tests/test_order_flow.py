@@ -5894,7 +5894,7 @@ class OrderOperationsTests(TestCase):
             effective_from=date(2026, 8, 1),
         )
 
-        with patch("sales.views.timezone.localdate", return_value=date(2026, 8, 21)):
+        with patch("sales.vehicle_model_views.timezone.localdate", return_value=date(2026, 8, 21)):
             response = self.client.get(
                 reverse("vehicle_model_price_versions", args=[self.model.pk]),
                 {"edit": current.pk},

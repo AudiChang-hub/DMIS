@@ -919,6 +919,8 @@ h2 { margin-bottom: 0; font-size: var(--text-md); font-weight: 750; letter-spaci
   cursor: pointer; font-size: var(--text-lg); line-height: 1; transform: translateY(-50%);
 }
 .message-close:hover, .message-close:focus-visible { color: var(--ink); background: var(--surface-tint); outline: none; }
+/* T-440：鍵盤焦點原本只換淡底色，補上全站一致的焦點外框（滑鼠 hover 不變）。 */
+.message-close:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 .message.is-timed::after {
   position: absolute; right: 0; bottom: 0; left: 0; height: 3px; content: "";
   background: currentColor; opacity: .18;

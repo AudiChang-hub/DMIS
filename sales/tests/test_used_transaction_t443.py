@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import QueryDict
 from django.test import TestCase
 from django.urls import reverse
@@ -23,7 +24,8 @@ from django.utils import timezone
 from sales.forms import DeliveryCompletionForm, OrderOperationsForm, SalesOrderForm, USED_LEDGER_HELP
 from sales.models import (
     LegacyImportBatch, LegacyImportRow, LegacySalesSnapshot, OrderOperationsProfile, ReportDefinition, SalesOrder,
-    SalesOrderSearchIndex, SalesSource, Store, VehicleColor, VehicleInventory, VehicleModel, VehicleSettlementCostRule,
+    RegistrationDocument, SalesOrderSearchIndex, SalesSource, Store, SubsidyProgram, VehicleColor, VehicleInventory,
+    VehicleModel, VehicleSettlementCostRule,
 )
 from sales.order_exchange import columns as export_columns
 from sales.reporting.engine import base_query, card_result, dimension_labels, fixed_color
@@ -562,3 +564,162 @@ class TransferStepWordingTests(Base):
         self.assertFalse(form.is_valid())
         regular = SalesOrderForm(data=self.post_data(payment_splits=json.dumps([{"method": "card", "amount": 70000}])))
         self.assertTrue(regular.is_valid(), regular.errors)   # 新車照舊可以刷卡
+
+
+PDF = b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF"
+
+
+class TransferDocumentsAndSubsidyTests(TransferStepWordingTests):
+    """使用者 12-07 追加：中古車過戶只有行照；沒有補助、汰舊與舊車主文件和欄位（畫面不顯示、後端不收）。新車不變。"""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.program = SubsidyProgram.objects.create(name="示範補助方案", requires_old_vehicle=True)
+
+    def upload(self, order, document_type):
+        self.client.force_login(self.admin)
+        return self.client.post(reverse("registration_document_upload", args=[order.pk]), {
+            "document_type": document_type,
+            "file": SimpleUploadedFile("行照.pdf", PDF, content_type="application/pdf")})
+
+    def test_used_transfer_documents_only_have_the_license(self):
+        order = self.used_ready()
+        page = self.page(order)
+        self.assertIn("<strong>行照照片</strong>", page)
+        for label in ("新車領牌登記書", "選號單", "強制險單", "其他保險單", "其他領牌相關資料", "新行照照片"):
+            self.assertNotIn(label, page, label)
+        self.assertEqual(order.registration_document_types(), (RegistrationDocument.DocumentType.NEW_LICENSE,))
+        # 確認車輛資料後就能上傳行照；其他類型後端擋。
+        self.assertEqual(self.upload(order, "new_license").status_code, 302)
+        self.assertTrue(order.registration_documents.filter(document_type="new_license").exists())
+        for document_type in ("registration_application", "other", "other_insurance"):
+            response = self.client.post(reverse("registration_document_upload", args=[order.pk]), {
+                "document_type": document_type, "file": SimpleUploadedFile("x.pdf", PDF, content_type="application/pdf")},
+                HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+            self.assertEqual(response.status_code, 400, document_type)
+            self.assertEqual(response.json()["message"], "中古車過戶只需要行照，不收其他文件。")
+        self.assertEqual(order.registration_documents.count(), 1)   # 其他類型都沒存進去
+        # 附件分頁同一組文件格：中古車只有行照一格、已開放。
+        from sales.services.order_attachments import document_slots
+        request = self.client.get(reverse("order_detail", args=[order.pk])).wsgi_request
+        rows = [{"type": "new_license", "label": "行照照片", "required": False, "document": None}]
+        slots = [slot for slot in document_slots(order, request, rows) if slot.key.startswith("registration:")]
+        self.assertEqual([(slot.label, slot.open) for slot in slots], [("行照照片", True)])
+
+    def test_regular_order_documents_unchanged(self):
+        order = self.regular_ready()
+        page = self.page(order)
+        for label in ("新行照照片", "新車領牌登記書", "發票", "選號單", "強制險單", "其他保險單", "其他領牌相關資料"):
+            self.assertIn(label, page, label)
+        self.assertEqual(order.registration_document_types(), RegistrationDocument.active_fixed_document_types())
+        self.assertEqual(self.upload(order, "registration_application").status_code, 302)
+
+    def test_used_order_has_no_subsidy_step_or_old_owner_section(self):
+        order = self.used_ready()
+        page = self.page(order)
+        for text in ('id="panel-subsidy"', "汰舊／補助作業", "舊車主姓名", "新舊車主不同人", "補助申請項目"):
+            self.assertNotIn(text, page, text)
+        steps = build_order_steps(order)
+        self.assertNotIn("subsidy", [step["key"] for step in steps["extra_step_list"]])
+        self.assertNotEqual(build_order_steps(order, requested="subsidy")["open_step"], "subsidy")
+        from sales.services.order_overview import build_order_overview
+        overview = build_order_overview(order)
+        self.assertNotIn("trade_in", [section["key"] for section in overview["sections"]])
+        self.assertNotIn("subsidies", [table["key"] for table in overview["tables"]])
+        # 對照：新車照舊有補助分頁、汰舊區與補助項目表。
+        regular = self.regular_ready()
+        self.assertIn('id="panel-subsidy"', self.page(regular))
+        self.assertIn("subsidy", [step["key"] for step in build_order_steps(regular)["extra_step_list"]])
+        regular_overview = build_order_overview(regular)
+        self.assertIn("trade_in", [section["key"] for section in regular_overview["sections"]])
+        self.assertIn("subsidies", [table["key"] for table in regular_overview["tables"]])
+
+    def test_backend_refuses_subsidy_data_for_used_orders(self):
+        order = self.used_ready()
+        self.assertFalse(order.can_manage_subsidy)
+        self.client.force_login(self.admin)
+        response = self.client.post(reverse("subsidy_toggle", args=[order.pk]), {"enabled": "1"})
+        self.assertEqual(response.status_code, 409)
+        self.assertIn("中古車沒有補助", response.json()["error"])
+        response = self.client.post(reverse("subsidy_document_upload", args=[order.pk]), {
+            "document_type": "old_owner_id_front", "file": SimpleUploadedFile("id.pdf", PDF, content_type="application/pdf")})
+        self.assertGreaterEqual(response.status_code, 300)
+        self.client.post(reverse("subsidy_data_update", args=[order.pk]), {"old_owner_name": "示範舊車主"})
+        order.refresh_from_db()
+        self.assertFalse(order.is_trade_in_subsidy)
+        self.assertEqual((order.subsidy_items.count(), order.subsidy_documents.count(), order.old_owner_name), (0, 0, ""))
+        # 表單：中古車不能選補助方案或填其他補助；新車照舊可以。
+        form = SalesOrderForm(data=self.used_data(subsidy_programs=[str(self.program.pk)]))
+        self.assertFalse(form.is_valid())
+        self.assertIn(SalesOrderForm.USED_SUBSIDY_ERROR, form.errors["subsidy_programs"])
+        form = SalesOrderForm(data=self.used_data(subsidy_other="縣市加碼補助"))
+        self.assertFalse(form.is_valid())
+        regular = SalesOrderForm(data=self.post_data(subsidy_programs=[str(self.program.pk)]))
+        self.assertTrue(regular.is_valid(), regular.errors)
+        # 模型：中古車不能開汰舊補助；有補助項目的單不能改成中古車。
+        order.is_trade_in_subsidy = True
+        with self.assertRaisesMessage(ValidationError, "中古車沒有汰舊與補助"):
+            order.full_clean()
+        with_items = self.make_order(REGULAR)
+        with_items.subsidy_items.create(item_name="示範補助", expected_amount=1000)
+        with_items.transaction_type = USED
+        with self.assertRaisesMessage(ValidationError, "已有補助項目的訂單不能改成中古車交易"):
+            with_items.full_clean()
+
+    def test_wizard_skips_trade_in_step_for_used_drafts(self):
+        from types import SimpleNamespace
+        from sales.services import order_wizard as wizard
+        used = SimpleNamespace(data={"transaction_type": ["used"], wizard.DONE_KEY: ["vehicle"]})
+        regular = SimpleNamespace(data={"transaction_type": "regular_new", wizard.DONE_KEY: ["vehicle"]})
+        self.assertEqual(wizard.step_neighbors("owner", used), ("vehicle", "delivery"))
+        self.assertEqual(wizard.step_neighbors("delivery", used), ("owner", "accessories"))
+        self.assertEqual(wizard.step_neighbors("owner", regular), ("vehicle", "tradein"))
+        self.assertNotIn("tradein", [row["key"] for row in wizard.step_list(used, "owner")])
+        self.assertEqual([row["number"] for row in wizard.step_list(used, "owner")], list(range(1, 7)))
+        self.assertIn("tradein", [row["key"] for row in wizard.step_list(regular, "owner")])
+        self.assertEqual(wizard.allowed_step(used, "tradein"), "owner")
+        wizard.mark_done(used, "owner")
+        self.assertNotIn("tradein", used.data[wizard.DONE_KEY])   # 跳過的步驟不寫進草稿
+
+
+class UnitCountDirectTests(Base):
+    """QA 12-07：台數獎金、滯銷判斷、本店人員每月業績直接測中古車排除。"""
+
+    def test_volume_bonus_orders_leave_out_used(self):
+        from sales.models import DealerVolumeBonusRule
+        from sales.services.dealer_commission import eligible_volume_bonus_orders
+        dealer_order = self.make_order(REGULAR, source_type="dealer", source=self.dealer, registration_date=TODAY,
+                                       registration_completed_at=timezone.now(), status="completed")
+        imported = mark_imported(self.make_order(REGULAR, source_type="dealer", source=self.dealer, registration_date=TODAY,
+                                                 registration_completed_at=timezone.now(), status="completed"),
+                                 "t443-bonus-used")
+        rule = DealerVolumeBonusRule.objects.create(dealer=self.dealer, starts_on=TODAY.replace(day=1),
+                                                    ends_on=TODAY.replace(day=28))
+        self.assertEqual(set(eligible_volume_bonus_orders(rule).values_list("pk", flat=True)), {dealer_order.pk, imported.pk})
+        SalesOrder.objects.filter(pk=imported.pk).update(transaction_type=USED)   # 匯入的舊中古車單（Q4）
+        self.assertEqual(list(eligible_volume_bonus_orders(rule).values_list("pk", flat=True)), [dealer_order.pk])
+
+    def test_slow_model_is_not_rescued_by_used_sales(self):
+        store = Store.objects.create(name="示範店", code="T443S")
+        vehicle = VehicleInventory.objects.create(vehicle_model=self.model, color=self.color, engine_number="ENG-T443S",
+                                                  ownership_store=store, location_store=store,
+                                                  received_on=TODAY - timedelta(days=120))
+        self.registered(USED, day=TODAY - timedelta(days=10))
+        rows, _excluded = operations_cockpit._model_velocity(TODAY, live=[vehicle])
+        row = next(row for row in rows if row["model_id"] == self.model.pk)
+        self.assertTrue(row["slow"])            # 只賣出中古車：這個車型仍算滯銷
+        self.assertEqual(row["sold"], 0)
+        self.registered(REGULAR, day=TODAY - timedelta(days=5))
+        rows, _excluded = operations_cockpit._model_velocity(TODAY, live=[vehicle])
+        row = next(row for row in rows if row["model_id"] == self.model.pk)
+        self.assertFalse(row["slow"])           # 對照：賣出新車就不算滯銷
+
+    def test_staff_monthly_leaves_out_used(self):
+        from sales.services.staff_performance import monthly
+        self.registered(REGULAR, source=self.staff)
+        self.registered(USED, source=self.staff, vehicle_price=Decimal("30000"))
+        report = monthly(TODAY.replace(day=1), link_orders=False)
+        self.assertEqual([(row["name"], row["count"]) for row in report["rows"]], [("示範人員", 1)])
+        self.assertEqual(report["total"]["count"], 1)
+        self.assertEqual(report["unassigned"], 0)

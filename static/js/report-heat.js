@@ -128,7 +128,13 @@ function renderReportHeat(chart, {currentMonth = '', defaultRange = 'all'} = {})
     return {options, initial: reportRange.reportRangeInitial(rangeKey, options, fallback)};
   };
   let {options, initial} = plan();
-  const build = value => reportHeatBuild(chart, data, reportHeatView(data, value), {currentMonth, dealer, unit, make, mobile: profile.mobile});
+  // T-442 題 2：選了期間，標題下的「共 N 台」改成這段期間的台數（＝每月合計），回到全部時還原；只有訂單台數的圖卡才換（台數才對得上）。
+  let counted = false;
+  const build = value => {
+    const shown = reportHeatView(data, value);
+    if (unit && (shown.windowed || counted)) { reportRange.reportRangeCardCount(chart, shown.windowed ? shown.total : null); counted = shown.windowed; }
+    return reportHeatBuild(chart, data, shown, {currentMonth, dealer, unit, make, mobile: profile.mobile});
+  };
   const parts = build(initial);
 
   const wrap = make('div', 'report-heat-wrap');

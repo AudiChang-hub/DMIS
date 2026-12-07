@@ -84,7 +84,8 @@ function reportEmptyState(chart) {
   return box;
 }
 /* T-311 月份切換圖的圖例與註記：圖例每個細分加上合計（T-418 起只寫張數，占比看浮動提示與圓餅）；圖下一行說明進行中的月份與未填日期。只做顯示用加總。
-   T-442 range（期間切換重畫時才給）：{groups: 期間內的月份列} 圖例只加這幾個月並在註記寫明；{groups: null}（全部）回到整個篩選範圍的合計。 */
+   T-442 range（期間切換重畫時才給）：{groups: 期間內的月份列} 圖例只加這幾個月，註記改寫成目前顯示的期間（標題的「共 N 台」也跟著期間，
+   所以不再寫「未領牌／未填日期仍算在合計」）；{groups: null}（全部）回到整個篩選範圍的合計與原本的註記。 */
 function reportMonthSwitchNotes(chart, plotNode, groups, monthRows, currentPeriod, range) {
   const doc = chart.ownerDocument;
   const unit = chart.dataset.metricLabel === '訂單台數' ? ' 台' : '';
@@ -107,6 +108,7 @@ function reportMonthSwitchNotes(chart, plotNode, groups, monthRows, currentPerio
   const current = currentPeriod && labels.includes(currentPeriod) ? reportDateParts(currentPeriod) : null;
   if (current?.month) notes.push(`${Number(current.month)}月統計到今天，斜線表示尚未滿月`);
   monthRows.forEach((row, index) => {
+    if (range?.groups) return; // 選了期間：沒有日期的不在期間內，也不在標題台數裡
     if (reportDateParts(labels[index] || '') || !(Number(row.dataset.pointValue) > 0)) return;
     // T-432 C-22：依領牌日的報表，沒有日期的那組由伺服器標成「未領牌」，說清楚是還沒領牌、合計有算進去。
     if (row.dataset.pointLabel === '未領牌') {
@@ -116,10 +118,7 @@ function reportMonthSwitchNotes(chart, plotNode, groups, monthRows, currentPerio
     }
     notes.push(`另有 ${row.dataset.pointDisplay}${unit}${row.dataset.pointLabel}，不畫在月份圖，仍算在合計`);
   });
-  if (range?.groups) {
-    const months = range.groups.filter(group => reportDateParts(group.querySelector('.report-stack-caption strong').textContent.trim())?.month).length;
-    notes.push(`圖例${unit ? '台數' : '數值'}只算這 ${months} 個月，選「全部」看整段期間`);
-  }
+  if (range?.groups && typeof reportRangeCaption === 'function') notes.push(reportRangeCaption(range.groups.map(group => group.querySelector('.report-stack-caption strong').textContent.trim())));
   if (!notes.length) return;
   const note = doc.createElement('p'); note.className = 'report-month-note'; note.textContent = `${notes.join('；')}。`;
   plotNode.after(note);
@@ -684,7 +683,7 @@ function initReportVisuals(root) {
         const monthSwitch = Boolean(chart.closest('[data-chart-switch]')) && ['month', 'year', 'day'].includes(chart.dataset.dimension);
         const currentPeriod = monthSwitch && chart.dataset.dimension === 'month' ? (overview.dataset.currentMonth || '') : '';
         // T-442：月份堆疊圖也有期間切換（report-range.js，與 T-441 熱度格同一套）。月份超過最短的期間時出現切換鈕，
-        // 電腦預設近 12 個月、手機近 6 個月；只畫這段期間的月份，圖例台數跟著重算並註明，同一分頁記住選擇，打開與切換後停在最新一期。
+        // 電腦預設近 24 個月、手機近 6 個月；只畫這段期間的月份，標題台數與圖例跟著重算，同一分頁記住選擇，打開與切換後停在最新一期。
         // 月份切換圖（型號／來源）兩個細分共用一組切換鈕，放在細分切換鈕同一列。沒有載入 report-range.js 或不是按月時照舊畫全部。
         const draw = (shownGroups, shownRows) => {
           const plot = reportStackPlot(chart, shownGroups, shownRows, {interactiveSegments: layout === 'dealer_overview', colorOf: overviewColor, attach, currentPeriod, skipUndated: monthSwitch});
@@ -732,6 +731,8 @@ function initReportVisuals(root) {
             reportMonthSwitchNotes(chart, plot.node, groups, monthRows, currentPeriod, redraw || windowed ? {groups: windowed} : undefined);
           }
           if (plot.node !== plot.svg) plot.node.scrollLeft = plot.node.scrollWidth; // 直條時間由左到右，先看最新一期
+          // T-442 題 2：標題「共 N 台」跟著期間（加總期間內各月的訂單數）；全部時還原。
+          if (redraw || shown.length !== pairs.length) reportRangeCardCount(chart, shown.length !== pairs.length ? shown.reduce((sum, pair) => sum + (Number(pair.row?.dataset.pointCount) || 0), 0) : null);
           if (redraw) chart.dispatchEvent(new CustomEvent('report-range-redraw', {bubbles: true}));
         };
         const box = chart.closest('[data-chart-switch]');
@@ -741,7 +742,7 @@ function initReportVisuals(root) {
           // 兩個細分共用：第一張圖建立切換鈕與期間，之後的圖登記重畫。
           if (!box.reportRange) {
             const key = reportRangeKey(chart, `month-switch:${[...box.querySelectorAll('[data-switch-tab]')].map(tab => tab.dataset.switchTab).join(',')}`);
-            const shared = box.reportRange = {plan: reportRangePlan(window, months, key), redraws: []};
+            const shared = box.reportRange = {plan: reportRangePlan(window, months, key, '24'), redraws: []}; // T-442 題 1：電腦預設近 24 個月
             if (shared.plan.options.length) {
               const bar = createReportRangeSwitch(document, {options: shared.plan.options, value: shared.plan.initial, key, onChange: value => shared.redraws.forEach(redraw => redraw(value))}).element;
               const host = box.querySelector('.report-chart-switch__bar');
@@ -753,7 +754,7 @@ function initReportVisuals(root) {
           show(shared.plan.options.length ? shared.plan.initial : 'all');
         } else {
           const key = reportRangeKey(chart);
-          const plan = reportRangePlan(window, months, key);
+          const plan = reportRangePlan(window, months, key, '24');
           if (plan.options.length) {
             const bar = createReportRangeSwitch(document, {options: plan.options, value: plan.initial, key, onChange: value => show(value, true)}).element;
             bar.classList.add('report-range--plot'); stacks.before(bar);

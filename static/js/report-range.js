@@ -78,7 +78,8 @@ function createReportRangeSwitch(doc, {options, value, key, onChange, label = '�
 /* T-442 月份堆疊圖、折線：資料一列一期，順序依圖卡排序（常是由近到遠），可能夾著沒有日期的列（例如未領牌）。
    reportRangeMonths：有日期的月份（YYYY/MM），由舊到新、不重複。
    reportRangePick：只留期間內最新 N 個月的列，順序不變、沒有日期的列不算在期間內；「全部」或月份不比 N 多時原樣回傳（和原本一樣）。
-   reportRangePlan：這張圖的選項與開圖期間；電腦預設 defaultRange，手機（767px 以下）用手機那組的預設（近 6 個月），同熱度格。 */
+   reportRangePlan：這張圖的選項與開圖期間；電腦預設 defaultRange（堆疊圖、折線傳 '24'，T-442 題 1），手機（767px 以下）一律用手機那組的預設（近 6 個月），同熱度格。
+   電腦預設的期間不在選項裡（例如只有 20 個月，沒有「近 24」）時就是「全部」。 */
 const REPORT_RANGE_MONTH = /^\d{4}[/-]\d{2}$/;
 function reportRangeMonths(labels) {
   return [...new Set(labels.map(label => String(label ?? '').trim()).filter(label => REPORT_RANGE_MONTH.test(label)))].sort();
@@ -114,6 +115,19 @@ function reportRangeShare(rows, shown) {
     if (original.scope === undefined) delete row.dataset.pointScope; else row.dataset.pointScope = original.scope;
   });
 }
+/* T-442 題 2（使用者：選的期間不同，數字就會不同）：圖卡標題下的「共 N 台」跟著所選期間；count 給 null（全部）時還原伺服器原本的字。
+   熱度格、月份堆疊圖、折線共用。匯出與看訂單的範圍不變（仍是篩選條件）。 */
+function reportRangeCardCount(chart, count) {
+  const node = chart.querySelector('.report-card-count');
+  if (!node) return;
+  if (node.dataset.rangeOriginal === undefined) node.dataset.rangeOriginal = node.textContent;
+  node.textContent = count === null || count === undefined ? node.dataset.rangeOriginal : `共 ${Number(count).toLocaleString('zh-TW')} 台`;
+}
+/* 期間說明：「目前顯示 2025/01–2026/12，共 24 個月」。 */
+function reportRangeCaption(labels) {
+  const months = reportRangeMonths(labels);
+  return months.length ? `目前顯示 ${months[0]}–${months[months.length - 1]}，共 ${months.length} 個月` : '';
+}
 /* 橫向捲動區捲到最右（最新的月份）。 */
 function reportScrollToEnd(scroll) {
   const left = Math.max(0, (scroll.scrollWidth || 0) - (scroll.clientWidth || 0));
@@ -123,4 +137,4 @@ function reportScrollToEnd(scroll) {
 
 if (typeof module !== 'undefined' && module.exports) module.exports = {REPORT_RANGES, REPORT_RANGE_MOBILE_QUERY, REPORT_RANGE_PROFILES, reportRangeProfile,
   reportRangeOptions, reportRangeWindow, reportRangeKey, reportRangeInitial, reportRangeRemember, createReportRangeSwitch, reportScrollToEnd,
-  reportRangeMonths, reportRangePick, reportRangePlan, reportRangeShare};
+  reportRangeMonths, reportRangePick, reportRangePlan, reportRangeShare, reportRangeCardCount, reportRangeCaption};

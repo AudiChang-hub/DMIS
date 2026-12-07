@@ -105,8 +105,8 @@
   renderReportLines(document);
 })();
 /* T-442：月份折線也有期間切換（report-range.js，與 T-441 熱度格同一套）：月份超過最短的期間時，圖上方出現切換鈕，
-   電腦預設近 12 個月、手機近 6 個月，選擇在同一分頁記住。只畫這段期間的點（刻度跟著重算），點的提示占比改成占這段期間（reportRangeShare），
-   下面的數字表不變。
+   電腦預設近 24 個月、手機近 6 個月（題 1），選擇在同一分頁記住。只畫這段期間的點（刻度跟著重算），點的提示占比改成占這段期間（reportRangeShare），
+   下面的逐月數字表只列這段期間的月份（題 3），閱讀版型標題的「共 N 台」也跟著期間（題 2）。
    點上記著它是第幾列（data-point-index），initReportVisuals 依此接提示與連動；切換重畫後由 chart.reportLineWire 再接一次。
    沒有載入 report-range.js 的頁面（設計畫布）照舊畫全部。 */
 function renderReportLines(root) {
@@ -116,13 +116,19 @@ function renderReportLines(root) {
     if (!all.some(row => row.dataset.pointValue !== "" && Number.isFinite(Number(row.dataset.pointValue)))) return;
     const ranged = chart.dataset.dimension === "month" && typeof reportRangePlan === "function" && host;
     const key = ranged ? reportRangeKey(chart) : "";
-    const plan = ranged ? reportRangePlan(window, reportRangeMonths(all.map(row => row.dataset.pointLabel)).length, key) : {options: []};
-    const pick = value => { const shown = reportRangePick(all, value, row => row.dataset.pointLabel); reportRangeShare(all, shown); chart.reportLineShown = shown; return shown; };
+    const plan = ranged ? reportRangePlan(window, reportRangeMonths(all.map(row => row.dataset.pointLabel)).length, key, "24") : {options: []};
+    const pick = (value, redraw) => {
+      const shown = reportRangePick(all, value, row => row.dataset.pointLabel), windowed = shown.length !== all.length;
+      reportRangeShare(all, shown); chart.reportLineShown = shown;
+      all.forEach(row => { row.hidden = windowed && !shown.includes(row); }); // 數字表只列這段期間
+      if (windowed || redraw) reportRangeCardCount(chart, windowed ? shown.reduce((sum, row) => sum + (Number(row.dataset.pointCount) || 0), 0) : null);
+      return shown;
+    };
     if (!plan.options.length) { reportLineDraw(all, all, host); return; }
-    reportLineDraw(all, pick(plan.initial), host, true);
+    reportLineDraw(all, pick(plan.initial), host);
     const redraw = value => {
       host.querySelector(":scope > svg")?.remove(); host.classList.remove("report-plot-scroll"); host.scrollLeft = 0;
-      const svg = reportLineDraw(all, pick(value), host, true);
+      const svg = reportLineDraw(all, pick(value, true), host);
       if (svg) chart.reportLineWire?.(svg);
       chart.dispatchEvent(new CustomEvent("report-range-redraw", {bubbles: true}));
     };
@@ -131,8 +137,8 @@ function renderReportLines(root) {
   });
 }
 /* 畫一張折線（rows 是要畫的列，all 是圖卡全部的列）；回傳 svg，沒有可畫的數值時不畫。
-   fit（T-442，有期間切換的折線）：卡片窄於 620px（手機、半寬卡片）時依卡片寬度 1:1 繪製，近 6／12 個月的點變少後字不會縮到看不清。 */
-function reportLineDraw(all, rows, host, fit = false) {
+   T-442 題 4：卡片窄於 620px（手機、半寬卡片）時一律依卡片寬度 1:1 繪製（含按年、按日、沒有期間切換的折線），點少時字不會縮到看不清。 */
+function reportLineDraw(all, rows, host) {
   const points = rows.map(row => row.dataset.pointValue === "" ? null : Number(row.dataset.pointValue));
   const valid = points.filter(value => value !== null && Number.isFinite(value));
   if (!valid.length) return null;
@@ -142,7 +148,7 @@ function reportLineDraw(all, rows, host, fit = false) {
   const available = host?.clientWidth || 620, scale = Math.min(1, available / 620), step = 16;
   // 卡片放得下就撐滿卡片寬度，放不下才捲動。
   const dense = points.length > 1 && 550 / (points.length - 1) * scale < step;
-  const narrow = fit && available < 620;
+  const narrow = Boolean(host?.clientWidth) && available < 620;
   const width = dense ? Math.max(70 + (points.length - 1) * step, Math.round(available)) : narrow ? Math.max(200, Math.floor(available)) : 620;
   const plotRight = width - 48;
   svg.setAttribute("viewBox", `0 0 ${width} 190`);

@@ -356,11 +356,22 @@
   // 代交車、中獎車（T-320）：只能本店單、付款固定現金、車價 0（車價收入與車輛成本固定 0，不計業績）。
   const transactionType = byId("id_transaction_type");
   const isNonPerformance = () => ["proxy_delivery", "prize"].includes(transactionType?.value);
+  // 中古車（T-443）：車型、車色改打字，只能本店單；選單車型、車色收起且不必填。
+  const isUsedVehicle = () => transactionType?.value === "used";
   const noVehiclePrice = () => isPlatformOrder() || isNonPerformance();
   let sourceWasPlatform = noVehiclePrice();
+  function syncUsedVehicleFields() {
+    const used = isUsedVehicle();
+    showConditional("used-vehicle", used);
+    showConditional("new-vehicle", !used);
+    [vehicleModel, byId("id_color")].filter(Boolean).forEach(select => {
+      if (!select.dataset.usedRequired) select.dataset.usedRequired = select.required ? "1" : "0";
+      select.required = !used && select.dataset.usedRequired === "1";
+    });
+  }
   function lockStoreSource() {
     if (!sourceType) return;
-    const locked = isNonPerformance();
+    const locked = isNonPerformance() || isUsedVehicle();
     [...sourceType.options].forEach(option => { option.disabled = locked && option.value !== "store"; });
     if (locked && sourceType.value !== "store") {
       sourceType.value = "store";
@@ -636,6 +647,7 @@
     showConditional("not-platform", !platform);
     showConditional("platform-payment", isPlatformOrder());
     showConditional("non-performance", isNonPerformance());
+    syncUsedVehicleFields();
     showConditional("installment", !platform && paymentType.value === "installment");
     const installmentRequired = !platform && paymentType.value === "installment";
     installmentInputs.forEach(input => { input.required = installmentRequired; });

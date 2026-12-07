@@ -23,6 +23,9 @@ def apply_order_settlement_cost(order, actor_name="", *, lock=False):
     profile, _created = OrderOperationsProfile.objects.get_or_create(order=order)
     if order.zero_vehicle_finance:
         return _zero_non_performance_cost(profile)
+    if order.is_used_transaction:
+        # 中古車（T-443 Q8）：收購價就是車輛成本，人工填；不套新車結算成本、領牌（過戶）時也不鎖定。
+        return profile
     if profile.vehicle_cost_locked_at or profile.vehicle_cost_manual or "vehicle_cost" in (profile.manual_financial_fields or []):
         return profile
     # 尚未領牌：先以訂單日期查成本版本作為「預估」；領牌後依領牌日重新帶入，領牌完成時鎖定。
@@ -83,6 +86,8 @@ def apply_estimated_settlement_cost(order):
     profile = OrderOperationsProfile.objects.filter(order=order).first()
     if profile and order.zero_vehicle_finance:
         return _zero_non_performance_cost(profile)
+    if order.is_used_transaction:
+        return profile
     if not profile or profile.vehicle_cost_locked_at or profile.vehicle_cost_manual or "vehicle_cost" in (profile.manual_financial_fields or []):
         return profile
     if not resolve_settlement_cost(order.vehicle_model_id, order.order_date):
@@ -98,9 +103,8 @@ def vehicle_cost_card_context(order, profile):
         "vehicle_cost_is_manual": bool(profile) and (
             profile.vehicle_cost_manual or "vehicle_cost" in (profile.manual_financial_fields or [])
         ),
-        "settlement_cost_rule_missing": bool(order.registration_date) and not resolve_settlement_cost(
-            order.vehicle_model_id, order.registration_date
-        ),
+        "settlement_cost_rule_missing": bool(order.registration_date) and not order.is_used_transaction
+        and not resolve_settlement_cost(order.vehicle_model_id, order.registration_date),
         "vehicle_cost_reset_rule": vehicle_cost_reset_rule(order, profile),
     }
 
@@ -110,7 +114,7 @@ def vehicle_cost_reset_rule(order, profile):
 
     只給人工輸入的成本，且領牌日（未填用訂單日，與 apply_order_settlement_cost 同一基準）有適用規則；
     代交車、中獎車固定 0，Excel 匯入單是已結算的歷史，都不提供。"""
-    if not profile or order.zero_vehicle_finance or hasattr(order, "legacy_snapshot"):
+    if not profile or order.zero_vehicle_finance or order.is_used_transaction or hasattr(order, "legacy_snapshot"):
         return None
     if not (profile.vehicle_cost_manual or "vehicle_cost" in (profile.manual_financial_fields or [])):
         return None

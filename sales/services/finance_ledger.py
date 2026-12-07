@@ -118,10 +118,10 @@ def _order_overrides(profile):
 
 
 def _block(groups, profile, form, manual, overrides=({}, {})):
-    from sales.forms import NON_PERFORMANCE_LEDGER_FIELDS, NON_PERFORMANCE_LEDGER_HELP, non_performance_ledger
+    from sales.forms import not_applicable_ledger_fields
 
     labels, hints = overrides
-    not_applicable = NON_PERFORMANCE_LEDGER_FIELDS if non_performance_ledger(profile) else ()
+    not_applicable = not_applicable_ledger_fields(profile)
     rows_total = ZERO
     built = []
     for title, hint, names in groups:
@@ -141,7 +141,7 @@ def _block(groups, profile, form, manual, overrides=({}, {})):
                 "name": name,
                 "field": form[name],
                 "label": labels.get(name) or LABELS.get(name) or form.fields[name].label,
-                "hint": NON_PERFORMANCE_LEDGER_HELP if name in not_applicable else hints.get(name, HINTS.get(name, "")),
+                "hint": not_applicable[name] if name in not_applicable else hints.get(name, HINTS.get(name, "")),
                 "not_applicable": name in not_applicable,
                 "tag": tag,
                 "tag_label": tag_label,

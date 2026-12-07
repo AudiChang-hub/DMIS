@@ -33,6 +33,7 @@ ID_CHECK_ERROR_KEY = "_id_check_error"
 STEP_FIELDS = {
     "vehicle": {
         "vehicle_energy_type", "vehicle_model", "color", "transaction_type", "catalog_selection",
+        "used_model_text", "used_color_text", "used_plate_number", "used_vehicle_identifier",
         "source_type", "source", "commission_recipient", "assign_commission_to_other",
         "payment_type", "payment_splits", "vehicle_price", "registration_date",
         "compulsory_insurance_period", "registration_plate_fee", "registration_license_fee",

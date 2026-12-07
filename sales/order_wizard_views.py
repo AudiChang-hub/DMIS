@@ -332,11 +332,14 @@ def build_summary(form, formset, fee_formset, draft):
     color = form.cleaned_data.get("color")
     if color:
         vehicle_rows.append((form.fields["color"].label, color.label))
+    # 中古車（T-443）：引擎／車身號碼與原車牌（選填）。
+    used_rows = (_rows(form, ("used_vehicle_identifier", "used_plate_number"))
+                 if form.cleaned_data.get("transaction_type") == SalesOrder.TransactionType.USED else [])
     amounts = confirm_amounts(form, formset, fee_formset)
     return [
         *([{"step": "", "label": "金額", "amounts": amounts}] if amounts else []),
         {"step": "vehicle", "label": wizard.STEP_LABELS["vehicle"],
-         "rows": vehicle_rows + _rows(form, ("transaction_type", "source_type", "source")) + payment_rows},
+         "rows": vehicle_rows + _rows(form, ("transaction_type", "source_type", "source")) + used_rows + payment_rows},
         {"step": "owner", "label": wizard.STEP_LABELS["owner"], "rows": owner_rows},
         {"step": "tradein", "label": wizard.STEP_LABELS["tradein"], "rows": tradein_rows},
         {"step": "delivery", "label": wizard.STEP_LABELS["delivery"], "rows": _rows(form, (

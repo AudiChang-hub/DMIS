@@ -388,6 +388,26 @@ NON_PERFORMANCE_KEEP_RECIPIENT_ERROR = (
 
 class SalesOrderForm(forms.ModelForm):
     old_owner_different = old_owner_different_field()
+    # 中古車（T-443，使用者 2026-12-07 選方案 A）：車型、車色直接打字，原車牌選填（存進最終車牌，過戶步驟預帶）。
+    used_model_text = forms.CharField(
+        label="中古車車型", max_length=120, required=False,
+        help_text="廠牌、車型、年份照實填；系統另建中古車專用車型，不會出現在型錄與新車清單。",
+        widget=forms.TextInput(attrs={"placeholder": "例如 SYM JET SL 125 2019 年", "autocomplete": "off"}),
+    )
+    used_color_text = forms.CharField(
+        label="中古車車色", max_length=80, required=False,
+        widget=forms.TextInput(attrs={"placeholder": "例如 消光黑", "autocomplete": "off"}),
+    )
+    used_plate_number = forms.CharField(
+        label="原車牌號碼", max_length=20, required=False,
+        help_text="選填；過戶步驟會預帶同一個車牌。",
+        widget=forms.TextInput(attrs={"placeholder": "例如 ABC-1234", "autocomplete": "off",
+                                      "autocapitalize": "characters", "spellcheck": "false"}),
+    )
+    USED_SOURCE_ERROR = "中古車只能是本店訂單。"
+    USED_PAYMENT_ERROR = "中古車的付款方式只能選現金、匯款或分期。"
+    USED_RECIPIENT_ERROR = "中古車沒有台數與傭金，不能指定歸屬車行。"
+    USED_MODEL_ERROR = "請填寫中古車車型。"
     assign_commission_to_other = forms.BooleanField(
         label="這台算給其他車行", required=False, widget=forms.HiddenInput,
     )
@@ -425,6 +445,7 @@ class SalesOrderForm(forms.ModelForm):
             "vehicle_model",
             "color",
             "transaction_type",
+            "used_vehicle_identifier",
             "registration_date",
             "compulsory_insurance_period",
             "registration_plate_fee",
@@ -670,6 +691,34 @@ class SalesOrderForm(forms.ModelForm):
         # 交易類型結案前可改（T-320）；結案後鎖定，免得事後把單移進或移出業績。
         if self.instance.pk and self.instance.is_closed:
             self.fields["transaction_type"].disabled = True
+        self._init_used_vehicle_fields()
+
+    def _init_used_vehicle_fields(self):
+        """中古車（T-443）：打字的車型、車色與原車牌；中古車專用車型不列在車型選單（目前這張單用的除外）。"""
+        from sales.services.used_vehicle import USED_VEHICLE_BRAND, used_vehicle_text
+
+        instance = self.instance
+        self.fields["vehicle_model"].queryset = self.fields["vehicle_model"].queryset.filter(
+            ~Q(brand=USED_VEHICLE_BRAND) | Q(pk=instance.vehicle_model_id))
+        if self.used_vehicle_selected:
+            self.fields["vehicle_model"].required = False
+            self.fields["color"].required = False
+        if instance.pk and instance.color_id:
+            # 中古車專用車色是停用的：這張單目前的車色要選得到，自動儲存才不會被「選擇有效的選項」擋下。
+            self.fields["color"].queryset = VehicleColor.objects.filter(
+                Q(active=True) | Q(pk=instance.color_id)).select_related("vehicle_model")
+        if instance.pk and instance.is_used_transaction:
+            model_text, color_text = used_vehicle_text(instance)
+            self.initial.setdefault("used_model_text", model_text)
+            self.initial.setdefault("used_color_text", color_text)
+            self.initial.setdefault("used_plate_number", instance.final_plate_number)
+        if instance.pk and instance.registration_completed_at:
+            # 過戶確認後車牌在過戶步驟修改。
+            self.fields["used_plate_number"].disabled = True
+        self.fields["used_vehicle_identifier"].label = "引擎／車身號碼"
+        self.fields["used_vehicle_identifier"].help_text = "選填；配車步驟確認車輛資料時也可以填。"
+        self.fields["used_vehicle_identifier"].widget.attrs.update(
+            {"autocomplete": "off", "autocapitalize": "characters", "spellcheck": "false"})
 
     def _clean_payment_splits(self, data, is_platform):
         """整理付款方式明細：[{method, amount}]，金額空白＝待帶入售價（只允許單筆）。"""
@@ -746,6 +795,41 @@ class SalesOrderForm(forms.ModelForm):
             return original
         return "\n".join(numbers)
 
+    @property
+    def used_vehicle_selected(self):
+        """畫面初始是否顯示中古車打字欄位（T-443）；之後由前端依交易類型切換。"""
+        selected = self.data.get(self.add_prefix("transaction_type")) if self.is_bound else (
+            self.initial.get("transaction_type") or self.instance.transaction_type)
+        return selected == SalesOrder.TransactionType.USED
+
+    def _clean_used_vehicle(self, data):
+        """中古車（T-443）：依打的字找或建中古車專用車型與車色；字沒改時沿用這張單目前的車型。"""
+        from sales.services.used_vehicle import resolve_used_vehicle, used_vehicle_text
+
+        instance = self.instance
+        model_text = " ".join((data.get("used_model_text") or "").split())
+        color_text = " ".join((data.get("used_color_text") or "").split())
+        submitted = self.add_prefix("used_model_text") in self.data
+        current = used_vehicle_text(instance) if instance.pk else ("", "")
+        if instance.pk and instance.vehicle_model_id and (not submitted or (model_text, color_text) == current):
+            model, color = instance.vehicle_model, instance.color
+        elif model_text:
+            model, color = resolve_used_vehicle(model_text, color_text, data.get("vehicle_energy_type"))
+        else:
+            model, color = (None, None) if submitted else (data.get("vehicle_model"), data.get("color"))
+        if not model or not color:
+            self.add_error("used_model_text", self.USED_MODEL_ERROR)
+            return
+        for name, value in (("vehicle_model", model), ("color", color), ("vehicle_energy_type", model.energy_type)):
+            data[name] = self.cleaned_data[name] = value
+            self.errors.pop(name, None)
+        identifier = " ".join((data.get("used_vehicle_identifier") or "").split()).upper()
+        data["used_vehicle_identifier"] = self.cleaned_data["used_vehicle_identifier"] = identifier
+        plate = (data.get("used_plate_number") or "").strip().upper()
+        if (self.add_prefix("used_plate_number") in self.data and not self.fields["used_plate_number"].disabled
+                and not instance.registration_completed_at):
+            instance.final_plate_number = plate
+
     def _post_clean(self):
         apply_old_owner_different(self)
         super()._post_clean()
@@ -765,6 +849,15 @@ class SalesOrderForm(forms.ModelForm):
                            and not (self.instance.pk and hasattr(self.instance, "legacy_snapshot")))
         if non_performance and source_type and source_type != SalesOrder.SourceType.STORE:
             self.add_error("source_type", NON_PERFORMANCE_SOURCE_ERROR)
+        # 中古車（T-443）：車型車色打字建立；系統建立的單只能本店、不能刷卡、不能指定歸屬車行（沒有台數與傭金）。
+        is_used = data.get("transaction_type") == SalesOrder.TransactionType.USED
+        used_rules = is_used and not (self.instance.pk and hasattr(self.instance, "legacy_snapshot"))
+        if is_used:
+            self._clean_used_vehicle(data)
+        else:
+            data["used_vehicle_identifier"] = self.cleaned_data["used_vehicle_identifier"] = ""
+        if used_rules and source_type and source_type != SalesOrder.SourceType.STORE:
+            self.add_error("source_type", self.USED_SOURCE_ERROR)
         # 舊版表單／草稿未帶新開關時，保留已存歸屬；明確關閉才清除。
         enabled = data.get("assign_commission_to_other")
         if self.is_bound and self.data.get("commission_recipient_nojs") == "1":
@@ -786,6 +879,11 @@ class SalesOrderForm(forms.ModelForm):
                 self.add_error("transaction_type", NON_PERFORMANCE_KEEP_RECIPIENT_ERROR)
             else:
                 self.add_error("commission_recipient", NON_PERFORMANCE_RECIPIENT_ERROR)
+        if used_rules and data.get("commission_recipient"):
+            if self.is_bound and "assign_commission_to_other" not in self.data and self.instance.pk:
+                self.add_error("transaction_type", self.USED_RECIPIENT_ERROR)
+            else:
+                self.add_error("commission_recipient", self.USED_RECIPIENT_ERROR)
 
         model = data.get("vehicle_model")
         selected_energy_type = data.get("vehicle_energy_type")
@@ -816,6 +914,12 @@ class SalesOrderForm(forms.ModelForm):
             if any(row["method"] != SalesOrder.PaymentSplitMethod.CASH for row in payment_splits):
                 self.add_error("payment_splits", NON_PERFORMANCE_PAYMENT_ERROR)
             payment_splits = [{"method": SalesOrder.PaymentSplitMethod.CASH, "amount": 0}]
+        if used_rules and not is_platform:
+            if any(row["method"] == SalesOrder.PaymentSplitMethod.CARD for row in payment_splits):
+                self.add_error("payment_splits", self.USED_PAYMENT_ERROR)
+            if any(row["method"] == SalesOrder.PaymentSplitMethod.INSTALLMENT for row in payment_splits):
+                # 中古車沒有車型分期方案（Q11）：一律自訂分期。
+                data["installment_custom"] = self.cleaned_data["installment_custom"] = True
         if payment_splits:
             payment_type = SalesOrder.payment_type_for_splits(payment_splits)
             data["payment_type"] = self.cleaned_data["payment_type"] = payment_type
@@ -932,6 +1036,11 @@ class SalesOrderForm(forms.ModelForm):
                 data["plate_insurance_fee"] = self.instance.plate_insurance_fee
         else:
             plate_auto = data.get("plate_insurance_fee") is None
+        if is_used:
+            # 中古車牌險費、過戶規費預設 0、人工填（T-443 Q13），不套新車試算。
+            plate_auto = False
+            if data.get("plate_insurance_fee") is None:
+                data["plate_insurance_fee"] = self.cleaned_data["plate_insurance_fee"] = Decimal("0")
         # 分期單（本店、車行都算）留空＝不向客人收，牌險由本店吸收：支出照列、收入 0（T-195，使用者 2026-11-16）；
         # 客人或車行確實要付時由人員填正數。既有照試算的分期單存檔時維持原狀，不悄悄改成 0。
         if (
@@ -957,7 +1066,15 @@ class SalesOrderForm(forms.ModelForm):
             and normalized_insurance_period(model, insurance_period)
             == normalized_insurance_period(model, self.instance.compulsory_insurance_period)
         )
-        if preserve_completed_registration:
+        if is_used and model:
+            self.instance.registration_rate_class = ""
+            self.instance.registration_calculated_total = 0
+            for name in (
+                "registration_plate_fee", "registration_license_fee", "registration_inspection_fee",
+                "road_maintenance_fee", "license_tax_fee", "compulsory_insurance_fee", "registration_calculated_total",
+            ):
+                data[name] = self.cleaned_data[name] = Decimal("0")
+        elif preserve_completed_registration:
             insurance_period = normalized_insurance_period(model, insurance_period)
             data["compulsory_insurance_period"] = insurance_period
             self.cleaned_data["compulsory_insurance_period"] = insurance_period
@@ -3099,6 +3216,20 @@ def non_performance_ledger(profile):
     return bool(order and order.zero_vehicle_finance)
 
 
+USED_LEDGER_FIELDS = ("dealer_commission_expense",)
+USED_LEDGER_HELP = "中古車沒有傭金，固定為 0。"
+
+
+def not_applicable_ledger_fields(profile):
+    """收支標「不適用」的欄位與說明：代交車、中獎車的車價收入與車輛成本（T-320）；系統建立的中古車的傭金（T-443 Q9）。"""
+    if non_performance_ledger(profile):
+        return dict.fromkeys(NON_PERFORMANCE_LEDGER_FIELDS, NON_PERFORMANCE_LEDGER_HELP)
+    order = getattr(profile, "order", None) if profile.order_id else None
+    if order and order.applies_used_vehicle_rules:
+        return dict.fromkeys(USED_LEDGER_FIELDS, USED_LEDGER_HELP)
+    return {}
+
+
 class OrderOperationsForm(forms.ModelForm):
     confirm_legacy_finance = forms.BooleanField(
         label="我已核對本單收支，採目前金額計入淨利", required=False,
@@ -3253,13 +3384,14 @@ class OrderOperationsForm(forms.ModelForm):
         if self.instance.payment_disbursement_snapshot:
             synced_fields.add("actual_disbursement")
         # 代交車、中獎車（T-320）：車價收入、車輛成本固定 0，收支畫面標「不適用」、不能修改（匯入單照舊）。
-        not_applicable = NON_PERFORMANCE_LEDGER_FIELDS if non_performance_ledger(self.instance) else ()
+        # 中古車（T-443）：傭金固定 0，同樣標「不適用」。
+        not_applicable = not_applicable_ledger_fields(self.instance)
         synced_fields.update(not_applicable)
         for name, field in self.fields.items():
             field.widget.attrs.setdefault("class", "form-control")
             if name in synced_fields:
                 field.disabled = True
-                field.help_text = (NON_PERFORMANCE_LEDGER_HELP if name in not_applicable
+                field.help_text = (not_applicable[name] if name in not_applicable
                                    else self.SYNCED_FIELD_HELP.get(name, "由訂單或收款紀錄自動同步。"))
             if isinstance(field, forms.DecimalField):
                 field.required = False

@@ -248,7 +248,7 @@ class QuickInventoryYearMonthTests(TestCase):
 
     def test_six_digits_are_saved_as_year_slash_month(self):
         from django.utils import timezone
-        from sales.forms import QuickInventoryEntryForm
+        from sales.inventory_forms import QuickInventoryEntryForm
         today = timezone.localdate()
         field = QuickInventoryEntryForm.base_fields["manufactured_year_month"]
         self.assertEqual(field.clean("202608"), "2026/08")

@@ -15,7 +15,7 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_http_methods
 
-from .forms import (
+from .sales_source_forms import (
     SalesSourceBrandPolicyFormSet,
     SalesSourceCooperationForm,
     SalesSourceCooperationProfileForm,

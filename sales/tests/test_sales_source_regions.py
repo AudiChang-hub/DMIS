@@ -2,7 +2,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from sales.forms import SalesSourceForm
+from sales.sales_source_forms import SalesSourceForm
 from sales.models import (
     SalesSource,
     SalesSourceCategory,

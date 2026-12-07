@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from sales.forms import QuickInventoryEntryForm, VehicleInventoryForm
+from sales.inventory_forms import QuickInventoryEntryForm, VehicleInventoryForm
 from sales.models import Store, VehicleColor, VehicleInventory, VehicleModel
 
 

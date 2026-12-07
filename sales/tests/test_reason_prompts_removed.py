@@ -14,8 +14,9 @@ from sales.forms import (
     AllocationForm, CancellationRequestForm,
     DiscountRequestForm, ExceptionCloseForm, OrderCommissionAttributionForm, OrderEditForm, OverpaymentRefundForm,
     PaymentRecordForm, PaymentReversalForm, ReallocationForm, ReconciliationRecordForm, RefundCompletionForm,
-    SubsidyDataForm, VehicleInventoryForm,
+    SubsidyDataForm,
 )
+from sales.inventory_forms import VehicleInventoryForm
 from sales.intake_forms import IntakeOrderForm
 from sales.inventory_restore_views import InventoryRestoreForm
 from sales.models import OrderChange, OrderEvent, PaymentRecord, SalesOrder, VehicleInventory

@@ -8,7 +8,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from sales.access.models import ScreenAccessGrant, UserAccessState
-from sales.forms import VehicleInventoryForm
+from sales.inventory_forms import VehicleInventoryForm
 from sales.models import (
     SalesSource,
     Store,

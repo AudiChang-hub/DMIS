@@ -11,7 +11,7 @@ from decimal import Decimal
 from django.test import TestCase
 from django.urls import reverse
 
-from sales.forms import SalesSourceForm
+from sales.sales_source_forms import SalesSourceForm
 from sales.models import DeliveryRecord, OrderEvent, SalesSource
 from sales.services.dealer_credit import dealer_outstanding
 from sales.tests import test_order_lifecycle as lifecycle

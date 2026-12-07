@@ -59,7 +59,7 @@ def workspace(request, pk):
         from sales.access.views import edit
         response = edit(request, pk)
     else:
-        from sales.views import user_account_edit
+        from sales.account_views import user_account_edit
         response = user_account_edit(request, pk)
     if response.status_code == 302:
         return redirect(workspace_url(pk, tab))

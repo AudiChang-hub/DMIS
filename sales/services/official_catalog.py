@@ -650,17 +650,23 @@ def match_colors(official_colors, system_colors):
     for color in system_colors:
         name = _norm(color.name)
         system_code = _code_key(getattr(color, "code", ""))
-        hits = []
+        hits, code_hits, named_code_hits = [], [], []
         for index, official in enumerate(official_colors):
             code = _norm(official.get("code"))
             official_code = _code_key(official.get("code"))
+            same_name = name in {_norm(official.get("stem")), _norm(official.get("name"))}
             # T-223 起色碼存在車色的色碼欄，不再寫在色名裡；兩種寫法都比對。兩邊都有色碼卻不同時，同名也不算。
             if system_code and official_code:
                 if system_code == official_code:
-                    hits.append(index)
-            elif (code and code in name) or name in {_norm(official.get("stem")), _norm(official.get("name"))}:
+                    code_hits.append(index)
+                    if same_name:
+                        named_code_hits.append(index)
+            elif (code and code in name) or same_name:
                 hits.append(index)
-        candidates[color.pk] = hits
+        # T-446：官網同一色碼用在多個色（例如「消光黑(YKV) 23年式」與「冷勁黑(YKV)」）時，再用色名區分；仍分不出來就不猜。
+        if len(code_hits) > 1 and len(named_code_hits) == 1:
+            code_hits = named_code_hits
+        candidates[color.pk] = sorted(code_hits + hits)
     usage = {}
     for hits in candidates.values():
         for index in hits:

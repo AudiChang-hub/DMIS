@@ -125,3 +125,24 @@ class ColorContrastTests(SimpleTestCase):
         for theme in THEMES:
             with self.subTest(theme=theme):
                 self.assertGreaterEqual(contrast("#ffffff", resolve("var(--forest)", theme_tokens(theme))), 4.5)
+
+
+class TabletWidthOverflowTests(SimpleTestCase):
+    """第 3 批：768 寬（平板）時分期方案期數列、機種顏色列、刪除審核統計卡不再超出畫面。"""
+
+    def test_installment_and_color_rows_collapse_to_two_columns_on_tablet(self):
+        css = read("static/css/app.css")
+        for rule in ("@media (max-width: 960px) { .installment-option-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }",
+                     "@media (max-width: 960px) { .master-color-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }"):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, css)
+        # 兩欄規則要排在原本的四欄規則之後、手機一欄規則之前，才不會蓋掉手機版。
+        self.assertLess(css.index(".installment-option-row { grid-template-columns: repeat(4"),
+                        css.index("{ .installment-option-row { grid-template-columns: repeat(2"))
+        self.assertLess(css.index("{ .installment-option-row { grid-template-columns: repeat(2"),
+                        css.index(".master-dynamic-row, .installment-option-row { grid-template-columns: 1fr; }"))
+        self.assertLess(css.index("{ .master-color-row { grid-template-columns: repeat(2"),
+                        css.index(".master-color-row { margin: var(--space-3);"))
+
+    def test_deletion_review_stats_do_not_shrink(self):
+        self.assertIn(".deletion-review-stats { display: flex; flex-shrink: 0;", read("static/css/order-deletion-queue.css"))

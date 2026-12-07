@@ -3390,6 +3390,8 @@ input.acquisition-choice { position: absolute; width: 1px; height: 1px; margin: 
   align-items: end; gap: var(--stack-gap-sm); border-bottom: 1px solid var(--line);
 }
 .master-color-row .field { padding: 0; }
+/* T-440：平板寬度四欄（名稱 200＋代碼 140＋啟用 160＋按鈕 220）放不下，改兩欄兩列；600 以下照舊一欄。 */
+@media (max-width: 960px) { .master-color-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .master-color-history-note {
   display: grid; min-height: 48px; padding: var(--space-2) var(--space-3); align-content: center;
   gap: 2px; color: var(--forest-2); background: var(--mint);
@@ -4493,6 +4495,8 @@ input.acquisition-choice { position: absolute; width: 1px; height: 1px; margin: 
 }
 .master-dynamic-row .remove-row-button { top: 10px; right: 12px; }
 .installment-option-row { grid-template-columns: repeat(4, minmax(180px, 1fr)); }
+/* T-440：平板寬度（約 700–960px）四欄放不下會超出畫面，改兩欄；更寬維持四欄，700 以下照舊一欄。 */
+@media (max-width: 960px) { .installment-option-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .installment-disbursement-summary {
   grid-column: 1 / -1;
   display: block;

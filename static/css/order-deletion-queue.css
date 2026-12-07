@@ -1,6 +1,6 @@
 /* 刪除審核（T-242 自 app.css 搬出）：只搬、不改規則內容，規則之間保持原本的先後順序；本檔在該頁其他模組 CSS 之前載入。 */
 .deletion-review-hero { align-items: end; }
-.deletion-review-stats { display: flex; margin: 0; gap: var(--space-3); }
+.deletion-review-stats { display: flex; flex-shrink: 0; margin: 0; gap: var(--space-3); } /* T-440：統計卡不被壓縮（768 寬時原本撐出 21px 水平捲動），改由左側說明文字換行 */
 .deletion-review-stats > div {
   min-width: 128px; padding: var(--space-3) var(--space-4);
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-soft);

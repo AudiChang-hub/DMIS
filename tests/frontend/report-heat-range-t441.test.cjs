@@ -371,3 +371,105 @@ test('頁面載入：report-range.js 在 report-heat.js 之前；閱讀頁熱度
   assert.equal((interactions.match(/defaultRange: '12'/g) || []).length, 1);
   assert.match(interactions, /\['dealer_overview', 'platform_overview'\]\.includes\(layout\)[\s\S]{0,200}defaultRange: '12'/);
 });
+
+/* ── T-441 手機版（767px 以下）：近 6／近 12／全部，預設近 6；格子夠寬時寫「7月」＋年份 ── */
+function phonePage(where, phone) {
+  const env = page(where);
+  const state = {phone};
+  env.win.matchMedia = query => ({media: query, get matches() { return query === range.REPORT_RANGE_MOBILE_QUERY && state.phone; }});
+  return {...env, state};
+}
+
+test('手機：期間是近 6／近 12／全部，預設近 6；電腦維持近 12／近 24／全部', () => {
+  assert.equal(range.reportRangeProfile({matchMedia: () => ({matches: true})}).fallback, '6');
+  assert.equal(range.reportRangeProfile({matchMedia: () => ({matches: false})}).fallback, '12');
+  assert.equal(range.reportRangeProfile({}).fallback, '12'); // 沒有 matchMedia（舊環境）＝電腦
+  const phone = range.REPORT_RANGE_PROFILES.mobile.choices;
+  assert.deepEqual(range.reportRangeOptions(5, phone), []);
+  assert.deepEqual(range.reportRangeOptions(6, phone), []);
+  assert.deepEqual(range.reportRangeOptions(7, phone).map(option => option.value), ['6', 'all']);
+  assert.deepEqual(range.reportRangeOptions(34, phone).map(option => option.label), ['近 6 個月', '近 12 個月', '全部']);
+  assert.deepEqual(range.reportRangeOptions(34).map(option => option.value), ['12', '24', 'all']); // 不傳＝電腦那組
+  const {doc} = phonePage(`/reports/${Math.random()}/`, true);
+  const chart = dealerChart(doc, SALES);
+  heat.renderReportHeat(chart, {currentMonth: '2026/12', defaultRange: '12'});
+  assert.deepEqual(buttons(chart).map(button => [button.textContent, button.getAttribute('aria-pressed')]),
+    [['近 6 個月', 'true'], ['近 12 個月', 'false'], ['全部', 'false']]);
+  assert.deepEqual(headMonths(chart), ['2026年7月', '2026年8月', '2026年9月', '2026年10月', '2026年11月', '2026年12月（進行中）']);
+  assert.deepEqual(rowNames(chart), ['新車行', '大車行']); // 近 6 個月：新車行 4（11 月）、大車行 1（12 月）
+  assert.deepEqual(rowTotals(chart), ['4', '1']);
+  assert.match(chart.querySelector('.report-heat__note').textContent, /只算這 6 個月/);
+  const box = chart.querySelector('.report-heat');
+  assert.ok(box.classList.contains('report-heat--phone'));
+  assert.ok(box.classList.contains('report-heat--roomy')); // 6 個月：月份寫「7月」並標年份（CSS）
+  const year = chart.querySelector('.report-heat__head').querySelector('.report-heat__months').children.map(cell => cell.children.find(child => child.tagName === 'SMALL').text);
+  assert.deepEqual(year, ['2026', '', '', '', '', '']); // 第一格標年份
+  pick(chart, '12').fire('click');
+  assert.equal(headMonths(chart).length, 12);
+  assert.ok(chart.querySelector('.report-heat').classList.contains('report-heat--phone'));
+  assert.ok(!chart.querySelector('.report-heat').classList.contains('report-heat--roomy')); // 12 個月格子窄，維持原本只寫數字
+});
+
+test('手機：6 個月內沒有切換鈕；設計預覽（不傳 defaultRange）仍顯示全部', () => {
+  const {doc} = phonePage(`/reports/${Math.random()}/`, true);
+  const short = dealerChart(doc, {甲: {'2026/07': 1, '2026/12': 2}});
+  heat.renderReportHeat(short, {defaultRange: '12'});
+  assert.equal(buttons(short).length, 0);
+  assert.equal(headMonths(short).length, 6);
+  const {doc: doc2} = phonePage(`/reports/${Math.random()}/`, true);
+  const preview = dealerChart(doc2, SALES);
+  heat.renderReportHeat(preview);
+  assert.equal(pressed(preview), 'all');
+  assert.equal(headMonths(preview).length, 34);
+});
+
+test('電腦版不受手機版影響：不加手機類別、月份照舊', () => {
+  const {doc} = phonePage(`/reports/${Math.random()}/`, false);
+  const chart = dealerChart(doc, {甲: {'2026/07': 1, '2026/12': 2}});
+  heat.renderReportHeat(chart, {defaultRange: '12'});
+  const box = chart.querySelector('.report-heat');
+  assert.ok(!box.classList.contains('report-heat--phone'));
+  assert.ok(!box.classList.contains('report-heat--roomy'));
+  assert.equal(buttons(chart).length, 0);
+});
+
+test('手機記到近 6 個月後換成電腦寬度：退回電腦預設近 12；轉回手機再用記住的近 6', () => {
+  const session = fakeSession();
+  try {
+    const where = `/reports/${Math.random()}/`;
+    const {doc, state, observers} = phonePage(where, true);
+    const chart = dealerChart(doc, SALES);
+    heat.renderReportHeat(chart, {defaultRange: '12'});
+    pick(chart, '12').fire('click'); pick(chart, '6').fire('click');
+    assert.equal(session.store.get(`report-range:${where}:電動車車行每月銷售`), '6');
+    // 同一分頁轉成電腦寬度（月份區變寬，ResizeObserver 觸發）
+    state.phone = false;
+    observers.forEach(observer => observer.callback([]));
+    assert.deepEqual(buttons(chart).map(button => [button.textContent, button.getAttribute('aria-pressed')]),
+      [['近 12 個月', 'true'], ['近 24 個月', 'false'], ['全部', 'false']]);
+    assert.equal(headMonths(chart).length, 12);
+    assert.ok(!chart.querySelector('.report-heat').classList.contains('report-heat--phone'));
+    assert.equal(chart.querySelectorAll('.report-range').length, 1); // 換掉切換鈕，不會疊出兩組
+    // 電腦寬度重新打開同一頁：也是近 12
+    const {doc: desk} = phonePage(where, false);
+    const again = dealerChart(desk, SALES);
+    heat.renderReportHeat(again, {defaultRange: '12'});
+    assert.equal(pressed(again), '12');
+    // 轉回手機：記住的近 6 還在這組裡
+    state.phone = true;
+    observers.forEach(observer => observer.callback([]));
+    assert.equal(pressed(chart), '6');
+    assert.equal(headMonths(chart).length, 6);
+  } finally { session.restore(); }
+});
+
+test('手機版樣式只套在熱度格圖卡：標題區規則限 .report-chart--heat 且在 767px 以下，不改共用 .report-card-toolbar', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'css', 'report-overview.css'), 'utf8');
+  const block = css.slice(css.indexOf('/* T-441 手機版'), css.indexOf('/* T-322 熱度格有數字的格子是按鈕'));
+  assert.match(block, /@media \(max-width: 767px\)/);
+  const selectors = [...block.matchAll(/^\s*([^@/{}][^{]*)\{/gm)].map(match => match[1].trim()).filter(selector => selector.includes('report-card-toolbar'));
+  assert.ok(selectors.length >= 5);
+  assert.ok(selectors.every(selector => selector.includes('.report-chart--heat')), selectors.join('\n'));
+  assert.match(block, /\.report-heat--phone/);
+  assert.match(block, /\.report-heat--roomy/);
+});

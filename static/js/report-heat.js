@@ -109,7 +109,8 @@ function reportHeatView(data, value) {
   return {months, windowed: true, rows, total: rows.reduce((total, entity) => total + entity.total, 0), hidden};
 }
 
-/* defaultRange：沒有記住的選擇時用哪個期間。閱讀頁傳 '12'；不傳（設計預覽、舊呼叫）＝全部，和原本一樣。 */
+/* defaultRange：沒有記住的選擇時用哪個期間。'all'（不傳；設計預覽、舊呼叫）＝全部，和原本一樣。
+   閱讀頁傳 '12'：電腦用它；手機（767px 以下，T-441 手機版）用手機那組的預設近 6 個月。轉螢幕跨過 768 時依新的那組重畫。 */
 function renderReportHeat(chart, {currentMonth = '', defaultRange = 'all'} = {}) {
   const doc = chart.ownerDocument;
   if (chart.dataset.dimension !== 'month' && chart.dataset.series !== 'month') return false;
@@ -118,27 +119,34 @@ function renderReportHeat(chart, {currentMonth = '', defaultRange = 'all'} = {})
   const dealer = chart.dataset.dimension !== 'month';
   const unit = chart.dataset.metricLabel === '訂單台數' ? ' 台' : '';
   const make = (tag, className, text) => { const node = doc.createElement(tag); if (className) node.className = className; if (text !== undefined) node.textContent = text; return node; };
-  const options = reportRange.reportRangeOptions(data.months.length);
+  const view = doc.defaultView;
   const rangeKey = reportRange.reportRangeKey(chart);
-  const initial = reportRange.reportRangeInitial(rangeKey, options, defaultRange);
-  const parts = reportHeatBuild(chart, data, reportHeatView(data, initial), {currentMonth, dealer, unit, make});
+  let profile = reportRange.reportRangeProfile(view);
+  const plan = () => {
+    const options = reportRange.reportRangeOptions(data.months.length, profile.choices);
+    const fallback = defaultRange === 'all' ? 'all' : (profile.mobile ? profile.fallback : defaultRange);
+    return {options, initial: reportRange.reportRangeInitial(rangeKey, options, fallback)};
+  };
+  let {options, initial} = plan();
+  const build = value => reportHeatBuild(chart, data, reportHeatView(data, value), {currentMonth, dealer, unit, make, mobile: profile.mobile});
+  const parts = build(initial);
 
   const wrap = make('div', 'report-heat-wrap');
   const scroll = make('div', 'report-heat-scroll'); scroll.append(parts.box);
   let box = parts.box, scale = parts.scale, note = parts.note;
   // 停在最右；使用者自己往左捲之後，視窗大小改變時不再拉回最右（切換期間後重新貼右）。
   let pinned = true;
-  if (options.length) {
-    const choose = value => {
-      const next = reportHeatBuild(chart, data, reportHeatView(data, value), {currentMonth, dealer, unit, make});
-      box.replaceWith(next.box); scale.replaceWith(next.scale);
-      if (note && next.note) note.replaceWith(next.note); else if (note) note.remove(); else if (next.note) wrap.append(next.note);
-      ({box, scale, note} = next);
-      reportHeatFit(scroll, box);
-      pinned = true; reportRange.reportScrollToEnd(scroll);
-    };
-    wrap.append(reportRange.createReportRangeSwitch(doc, {options, value: initial, key: rangeKey, onChange: choose}).element);
-  }
+  const choose = value => {
+    const next = build(value);
+    box.replaceWith(next.box); scale.replaceWith(next.scale);
+    if (note && next.note) note.replaceWith(next.note); else if (note) note.remove(); else if (next.note) wrap.append(next.note);
+    ({box, scale, note} = next);
+    reportHeatFit(scroll, box);
+    pinned = true; reportRange.reportScrollToEnd(scroll);
+  };
+  const control = () => (options.length ? reportRange.createReportRangeSwitch(doc, {options, value: initial, key: rangeKey, onChange: choose}).element : null);
+  let bar = control();
+  if (bar) wrap.append(bar);
   wrap.append(scroll, scale);
   if (note) wrap.append(note);
   const stacks = chart.querySelector('.report-stacks');
@@ -146,8 +154,20 @@ function renderReportHeat(chart, {currentMonth = '', defaultRange = 'all'} = {})
   reportHeatFit(scroll, box);
   scroll.addEventListener('scroll', () => { pinned = (scroll.scrollLeft || 0) + (scroll.clientWidth || 0) >= (scroll.scrollWidth || 0) - 2; });
   reportRange.reportScrollToEnd(scroll);
-  const view = doc.defaultView;
-  const refit = () => { reportHeatFit(scroll, box); if (pinned) reportRange.reportScrollToEnd(scroll); };
+  // 轉螢幕或縮放跨過 768：換成另一組期間（記住的期間不在新的一組裡就用新一組的預設），重畫切換鈕與表格。
+  // 跨過 768 時月份區一定會變寬或變窄，在下面的 ResizeObserver 裡檢查（不靠 matchMedia 的 change 事件）。
+  const reprofile = () => {
+    const next = reportRange.reportRangeProfile(view);
+    if (next === profile) return false;
+    profile = next;
+    ({options, initial} = plan());
+    const fresh = control();
+    if (bar && fresh) bar.replaceWith(fresh); else if (bar) bar.remove(); else if (fresh) wrap.prepend(fresh);
+    bar = fresh;
+    choose(initial);
+    return true;
+  };
+  const refit = () => { if (reprofile()) return; reportHeatFit(scroll, box); if (pinned) reportRange.reportScrollToEnd(scroll); };
   if (view?.ResizeObserver) {
     const observer = new view.ResizeObserver(() => { if (scroll.isConnected) refit(); else observer.disconnect(); });
     observer.observe(scroll);
@@ -161,7 +181,7 @@ function renderReportHeat(chart, {currentMonth = '', defaultRange = 'all'} = {})
 }
 
 /* 依期間畫出表格、色階與註記（切換期間時整批換新）。 */
-function reportHeatBuild(chart, data, view, {currentMonth, dealer, unit, make}) {
+function reportHeatBuild(chart, data, view, {currentMonth, dealer, unit, make, mobile = false}) {
   const all = view.rows;
   const maxCell = Math.max(REPORT_HEAT_LEVELS, ...all.flatMap(entity => view.months.map(month => entity.cells[month] || 0)));
   const maxTotal = Math.max(...all.map(entity => entity.total), 1);
@@ -169,6 +189,9 @@ function reportHeatBuild(chart, data, view, {currentMonth, dealer, unit, make}) 
 
   const box = make('div', 'report-heat');
   box.style.setProperty('--report-heat-months', String(view.months.length));
+  // T-441 手機版：6 個月以內格子夠寬，月份寫「7月」並在第一格與一月標年份（只在手機那組期間加，電腦版不變）。
+  if (mobile) box.classList.add('report-heat--phone');
+  if (mobile && view.months.length <= 6) box.classList.add('report-heat--roomy');
   box.setAttribute('role', 'table');
   box.setAttribute('aria-label', `${chart.querySelector('h2').textContent}：每列一${dealer ? '家車行' : '個平台'}，每欄一個月的台數`);
   const head = make('div', 'report-heat__row report-heat__head'); head.setAttribute('role', 'row');

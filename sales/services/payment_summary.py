@@ -139,6 +139,9 @@ def balance_breakdown(order, summary=None, records=None):
     charges = [row for row in charges if row["amount"] or row.get("note")]
     charges_total = sum((row["amount"] for row in charges), ZERO)
     discount = order.approved_discount_amount or ZERO
+    # 折扣列顯示使用者填的名稱（例「配件金」「最終成交抹零」），沒填寫「已核准優惠」；訂購單、簽署頁同一規則（T-467）。
+    from sales.services.contract_ledger import discount_label
+    discount_name = discount_label(order.discount_reason)
     total = charges_total - discount
     valuation = order.old_vehicle_valuation or ZERO
     lender = total - valuation - base
@@ -161,7 +164,7 @@ def balance_breakdown(order, summary=None, records=None):
     computed = total + extras - sum((row["amount"] for row in deductions), ZERO)
     exact = lender == ZERO and charges_total == order.pre_discount_total and max(computed, ZERO) == due
     lines = ([(row["label"], row["amount"], "+") for row in charges]
-             + ([("已核准優惠", discount, "-")] if discount else [])
+             + ([(discount_name, discount, "-")] if discount else [])
              + ([("其他應收", extras, "+")] if extras else [])
              + [(row["label"], row["amount"], "-") for row in deductions])
     fallback = []
@@ -170,6 +173,7 @@ def balance_breakdown(order, summary=None, records=None):
                     {"label": "已收款", "amount": summary["customer_received"], "sign": "-"}]
     return {
         "due": due, "exact": exact, "charges": charges, "charges_total": charges_total, "discount": discount,
+        "discount_label": discount_name,
         "total": total, "extras": extras, "deductions": deductions, "lines": lines if exact else [], "fallback": fallback,
         "received": summary["customer_received"],
         "disbursement": installment_disbursement_basis(order, records),

@@ -43,3 +43,11 @@ def roc_date(value):
     if year <= 0:
         return f"{value.year} 年 {value.month} 月 {value.day} 日"
     return f"民國 {year} 年 {value.month} 月 {value.day} 日"
+
+
+@register.filter
+def delivery_checklist(order):
+    """交車前確認的配件清單資料（T-467），見 contract_ledger.delivery_checklist。"""
+    from sales.services.contract_ledger import delivery_checklist as build
+
+    return build(order)

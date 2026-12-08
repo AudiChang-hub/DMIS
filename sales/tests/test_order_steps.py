@@ -121,9 +121,12 @@ class OrderStepTests(TestCase):
         page = self.client.get(reverse("order_detail", args=[order.pk])).content.decode()
         delivery = page.split('id="panel-delivery"', 1)[1].split('id="panel-subsidy"', 1)[0]
         prep = delivery.split("data-delivery-accessories", 1)[1].split("車輛交付", 1)[0]
-        self.assertIn("共 2 項", prep)
+        self.assertIn("共 2 項，其中 1 項贈送", prep)
         self.assertIn("後照鏡", prep)
-        self.assertIn("×2", prep)
+        # T-467：數量改放在自己的「數量」欄（不再寫 ×2），金額欄列該列金額。
+        self.assertIn('<span role="cell" class="delivery-accessories__qty"><strong>2</strong></span>'
+                      '<span role="cell" class="delivery-accessories__name">後照鏡</span>'
+                      '<span role="cell" class="delivery-accessories__amount">$1,600</span>', prep)
         self.assertIn("手機架", prep)
         self.assertIn("裝右把手", prep)
         self.assertIn("贈送", prep)

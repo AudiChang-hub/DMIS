@@ -410,10 +410,16 @@ class CompulsoryGiftTests(TestCase):
         self.save_lines(order, [(self.compulsory, "gift"), (self.theft, "gift")])
         order = SalesOrder.objects.get(pk=order.pk)
         self.assertEqual(contract_payment_amounts(order)["total"], printed_detail_total(order))
-        text = pdf_text(build_order_contract_pdf(order))
-        # 照贈品的方式印：0 元一列（訂購單不印說明欄），客人只看得到送給他的項目。
+        text = pdf_text(build_order_contract_pdf(order, version="table"))
+        # 舊版（明細表）照贈品的方式印：0 元一列（訂購單不印說明欄），客人只看得到送給他的項目。
         self.assertIn("配件 強制險 1 0 0", text)
         self.assertIn("配件 失竊險 1 0 0", text)
+        self.assertNotIn("火險", text)
+        self.assertNotIn("應收調整", text)
+        # 新版（價款明細，T-467 預設）：列在「配件」底下，金額欄寫「贈送」。
+        text = pdf_text(build_order_contract_pdf(order))
+        self.assertIn("強制險 贈送", text)
+        self.assertIn("失竊險 贈送", text)
         self.assertNotIn("火險", text)
         self.assertNotIn("應收調整", text)
 
@@ -427,9 +433,13 @@ class CompulsoryGiftTests(TestCase):
         self.gift_compulsory(order)
         order = SalesOrder.objects.get(pk=order.pk)
         self.assertEqual(contract_payment_amounts(order)["total"], printed_detail_total(order))
-        text = pdf_text(build_order_contract_pdf(order))
+        text = pdf_text(build_order_contract_pdf(order, version="table"))
         self.assertIn("配件 強制險 1 0 0", text)
         self.assertIn("另計", text)
+        text = pdf_text(build_order_contract_pdf(order))  # 新版（T-467）
+        self.assertIn("強制險 贈送", text)
+        self.assertIn("牌險費 另計", text)
+        self.assertNotIn("應收調整", text)
 
     def test_order_list_does_not_mark_shortfall_for_gifted_order(self):
         order = self.create(plate_insurance_fee=str(self.typed_fee()))

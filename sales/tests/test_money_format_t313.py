@@ -212,7 +212,8 @@ class ContractPdfCreditMinusTests(AccessoryCreditBase):
 
         order = self.reload()
         order.print_company_snapshot = {"legal_name": "測試機車行", "tax_id": "12345678", "address": "測試地址", "phone": "02-1234"}
-        document = pdfium.PdfDocument(build_order_contract_pdf(order))
+        # 這組斷言是舊版（明細表）的欄位格式；新版（價款明細，T-467）的負號另見 test_contract_ledger_t467。
+        document = pdfium.PdfDocument(build_order_contract_pdf(order, version="table"))
         self.addCleanup(document.close)
         return document[0]
 

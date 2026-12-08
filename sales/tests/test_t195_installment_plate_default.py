@@ -67,11 +67,17 @@ class InstallmentPlateDefaultTests(TestCase):
         PrintCompany.objects.update_or_create(key="home", defaults=dict(
             legal_name="測試機車行", tax_id="12345678", address="測試地址", phone="02-1234"))
         order, _profile = self.create(plate_insurance_fee="", **INSTALLMENT)
-        text = pdf_text(build_order_contract_pdf(SalesOrder.objects.get(pk=order.pk)))
+        text = pdf_text(build_order_contract_pdf(SalesOrder.objects.get(pk=order.pk), version="table"))
         self.assertNotIn("另計", text)
         self.assertIn("分期外應收", text)
         # 使用者 2026-11-16：分期單牌險列印「—」；不會印出的舊說明「由融資支付」已刪除，輸出不變。
         self.assertIn("稅金 牌險 1 — —", text)
+        self.assertNotIn("融資", text)
+        # 新版（T-467 預設）：牌險費 0 元不列（使用者 2026-12-08：0 元的費用不列），也不寫另計。
+        text = pdf_text(build_order_contract_pdf(SalesOrder.objects.get(pk=order.pk)))
+        self.assertNotIn("另計", text)
+        self.assertNotIn("牌險", text)
+        self.assertIn("分期外應收", text)
         self.assertNotIn("融資", text)
 
     def test_dealer_installment_blank_plate_fee_also_defaults_to_zero(self):

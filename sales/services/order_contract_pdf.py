@@ -56,6 +56,17 @@ MUTED = HexColor("#5E6B64")
 LINE = HexColor("#CBD5CF")
 RED = HexColor("#B23A30")
 
+# 訂購單版本（T-467，使用者 2026-12-08 選 B）：每次簽署、列印前選，預設新版；不存在訂單上。
+# 舊版就是 T-467 之前的明細表版面，程式原封不動；已簽署的檔案存的是當時的 PDF，不受影響。
+VERSION_LEDGER = "ledger"
+VERSION_TABLE = "table"
+VERSIONS = {VERSION_LEDGER: "新版（價款明細）", VERSION_TABLE: "舊版（明細表）"}
+
+
+def contract_version(value):
+    """網址參數或表單送來的版本；沒選或不認得時用新版。"""
+    return value if value in VERSIONS else VERSION_LEDGER
+
 body_style = ParagraphStyle(
     "body",
     fontName="MSJH",
@@ -395,7 +406,85 @@ def finish_copy(c, layout, first_page, signature):
     return layout.page - first_page + 1
 
 
-def draw_order_copy(c, order, copy_label, first_page, total_pages, printed_at, signature=None):
+# 新版「價款明細」各種列的字型、字級與顏色：尾款最大、總價次之，配件子項小字灰色（比照交車頁「應收怎麼算」）。
+LEDGER_FONTS = {
+    "charge": ("MSJH", 8.6, INK), "item": ("MSJH", 7.6, MUTED), "minus": ("MSJH", 8.6, INK),
+    "subtotal": ("MSJH-Bold", 8.8, INK), "total": ("MSJH-Bold", 10, INK), "due": ("MSJH-Bold", 12.5, INK),
+}
+LEDGER_AMOUNT_W = 42 * mm
+
+
+def ledger_amount(row):
+    """金額欄：「另計」「贈送」照印；負數用全形「－」（U+FF0D，兩套 PDF 字型都有字形，T-313），例「－$1,000」。"""
+    if row.text:
+        return row.text
+    return ("－" if row.amount < 0 else "") + f"${money(abs(row.amount))}"
+
+
+def ledger_table(rows):
+    """價款明細的兩欄表：左邊項目（旁邊小字說明）、右邊金額靠右。"""
+    data, commands = [], [
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 4), ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+        ("TOPPADDING", (0, 0), (-1, -1), 2.4), ("BOTTOMPADDING", (0, 0), (-1, -1), 2.4),
+    ]
+    for index, row in enumerate(rows):
+        font, size, color = LEDGER_FONTS[row.kind]
+        label_style = ParagraphStyle(f"ledger-{row.kind}", fontName=font, fontSize=size, leading=size + 3,
+                                     textColor=color, wordWrap="CJK")
+        hint = row.hint if row.kind != "due" or not row.hint else f"（{row.hint}）"
+        label = escape(row.label) + (f'<font name="MSJH" size="7" color="#5E6B64">　{escape(hint)}</font>' if hint else "")
+        amount_color = GREEN if row.text == "贈送" else color
+        amount_style = ParagraphStyle(f"ledger-{row.kind}-amount", parent=label_style, alignment=TA_RIGHT,
+                                      textColor=amount_color)
+        data.append([Paragraph(label, label_style), Paragraph(escape(ledger_amount(row)), amount_style)])
+        if row.kind == "item":
+            commands.append(("LEFTPADDING", (0, index), (0, index), 7 * mm))
+            commands += [("TOPPADDING", (0, index), (-1, index), 1), ("BOTTOMPADDING", (0, index), (-1, index), 1)]
+        if row.kind in ("subtotal", "total"):
+            commands.append(("LINEABOVE", (0, index), (-1, index), .8, INK))
+        elif row.kind == "due":
+            # 尾款上方雙線、淺綠底，和交車頁「應收」一樣是全頁最醒目的數字。
+            commands += [("LINEABOVE", (0, index), (-1, index), .6, INK, None, None, None, 2, 1.4),
+                         ("BACKGROUND", (0, index), (-1, index), HexColor("#DDEFE6")),
+                         ("TOPPADDING", (0, index), (-1, index), 4), ("BOTTOMPADDING", (0, index), (-1, index), 4)]
+        elif index and row.kind != "item":
+            commands.append(("LINEABOVE", (0, index), (-1, index), .35, LINE))
+    table = Table(data, colWidths=[CONTENT_W - LEDGER_AMOUNT_W, LEDGER_AMOUNT_W])
+    table.setStyle(TableStyle(commands))
+    return table
+
+
+def draw_ledger_copy_rest(c, order, layout, y, first_page, signature):
+    """新版訂購單在「訂單與車主資料」之後：汰舊／補助 → 價款明細 → 確認事項 → 簽名。
+
+    價款明細的「總價」到「尾款」這一段一定和確認事項、簽名在同一頁；配件多時前段（車價、配件…）可以跨頁，
+    後段放不下就整段移到下一頁，並在新頁寫「價款明細（續）」。"""
+    from sales.services.contract_ledger import TITLE, contract_ledger
+
+    layout.y = y
+    layout.draw_section("汰舊／補助資料", subsidy_table(order))
+    rows = contract_ledger(order)
+    split = next(index for index, row in enumerate(rows) if row.kind == "total")
+    head, tail = ledger_table(rows[:split]), ledger_table(rows[split:])
+    terms_table = draw_terms_table(c)
+    note_height = 5 * mm
+    layout.y -= SECTION_GAP
+    layout.ensure(7.2 * mm + 8 * mm)  # 標題至少跟第一列同頁
+    layout.y = draw_section_title(c, layout.y, TITLE)
+    layout.draw_table(head)
+    page = layout.page
+    layout.ensure(table_height(c, tail) + SECTION_GAP + 7.2 * mm + table_height(c, terms_table) + note_height,
+                  SIGNATURE_TOP)
+    if layout.page != page:
+        layout.y = draw_section_title(c, layout.y, f"{TITLE}（續）")
+    layout.draw_table(tail)
+    layout.draw_section("確認事項", terms_table, keep_with=note_height, bottom=SIGNATURE_TOP)
+    return finish_copy(c, layout, first_page, signature)
+
+
+def draw_order_copy(c, order, copy_label, first_page, total_pages, printed_at, signature=None,
+                    version=VERSION_LEDGER):
     """畫一聯（可能多頁），回傳實際頁數。"""
     layout = CopyLayout(c, order, copy_label, first_page, total_pages)
     y = PAGE_H - 11 * mm
@@ -530,6 +619,8 @@ def draw_order_copy(c, order, copy_label, first_page, total_pages, printed_at, s
             ("BACKGROUND", (1, 4), (5, 4), white),
         ],
     )
+    if version == VERSION_LEDGER:
+        return draw_ledger_copy_rest(c, order, layout, y, first_page, signature)
 
     # Price details
     price_header = [
@@ -766,18 +857,20 @@ def draw_order_copy(c, order, copy_label, first_page, total_pages, printed_at, s
     return finish_copy(c, layout, first_page, signature)
 
 
-def build_order_contract_pdf(order, signature=None):
+def build_order_contract_pdf(order, signature=None, version=VERSION_LEDGER):
+    """version：新版（價款明細，預設）或舊版（明細表）；見 `contract_version`。"""
+    version = contract_version(version)
     output = BytesIO()
     printed_at = timezone.localtime(signature.signed_at) if signature else timezone.localtime()
     # 先試排一次取得每聯頁數，頁次才能印總頁數；兩聯內容相同、頁數一致。
     pages_per_copy = draw_order_copy(
-        canvas.Canvas(BytesIO(), pagesize=A4), order, "店家留存聯", 1, None, printed_at, signature
+        canvas.Canvas(BytesIO(), pagesize=A4), order, "店家留存聯", 1, None, printed_at, signature, version
     )
     total_pages = pages_per_copy * 2
     c = canvas.Canvas(output, pagesize=A4)
     c.setTitle(f"{order.number} 車輛訂購單")
     c.setAuthor(validate_header(order.print_company_snapshot)["legal_name"])
-    draw_order_copy(c, order, "店家留存聯", 1, total_pages, printed_at, signature)
-    draw_order_copy(c, order, "客戶留存聯", pages_per_copy + 1, total_pages, printed_at, signature)
+    draw_order_copy(c, order, "店家留存聯", 1, total_pages, printed_at, signature, version)
+    draw_order_copy(c, order, "客戶留存聯", pages_per_copy + 1, total_pages, printed_at, signature, version)
     c.save()
     return output.getvalue()

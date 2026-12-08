@@ -4535,8 +4535,19 @@ class OrderFlowTests(TestCase):
         self.assertNotIn("分期總額", extracted)
         self.assertNotIn("收款說明", extracted)
         self.assertNotIn("領牌＋強制險，依單據收款", extracted)
-        self.assertIn("稅金", extracted)
         self.assertIn("測試廠牌 通勤 125／白", extracted)
+        # T-467：預設是新版「價款明細」；舊版（明細表，類別欄有「稅金」）用 ?contract_version=table 印。
+        self.assertIn("價款明細", extracted)
+        self.assertNotIn("稅金", extracted)
+        legacy = self.client.get(reverse("contract_print", args=[order.pk]), {"contract_version": "table"})
+        legacy_text = "\n".join(page.extract_text() for page in PdfReader(BytesIO(b"".join(legacy.streaming_content))).pages)
+        self.assertEqual(len(PdfReader(BytesIO(b"".join(
+            self.client.get(reverse("contract_print", args=[order.pk]), {"contract_version": "table"}).streaming_content))).pages), 2)
+        self.assertIn("總價", legacy_text)
+        self.assertNotIn("應收", legacy_text)
+        self.assertNotIn("領牌＋強制險，依單據收款", legacy_text)
+        self.assertIn("稅金", legacy_text)
+        self.assertIn("測試廠牌 通勤 125／白", legacy_text)
 
     def test_installment_contract_keeps_installment_total(self):
         order = self.make_order()
@@ -4564,6 +4575,20 @@ class OrderFlowTests(TestCase):
             page.extract_text() for page in PdfReader(BytesIO(content)).pages
         )
 
+        # T-467 新版（預設）：車價分期列名「車價分期（由分期公司付）」；費用順序同交車頁「應收怎麼算」（開辦費在其他費用前）。
+        self.assertIn("車價分期（由分期公司付）", extracted)
+        self.assertNotIn("分期還款總額", extracted)
+        self.assertIn("分期外應收", extracted)
+        self.assertNotIn("收款說明", extracted)
+        self.assertNotIn("領牌＋強制險，依單據收款", extracted)
+        self.assertIn("選號費", extracted)
+        self.assertNotIn("須以現金或匯款支付", extracted)
+        self.assertLess(extracted.index("手機架"), extracted.index("分期開辦費"))
+        self.assertLess(extracted.index("分期開辦費"), extracted.index("代辦費"))
+        response = self.client.get(reverse("contract_print", args=[order.pk]), {"contract_version": "table"})
+        extracted = "\n".join(
+            page.extract_text() for page in PdfReader(BytesIO(b"".join(response.streaming_content))).pages
+        )
         self.assertIn("車價分期金額", extracted)
         self.assertNotIn("分期還款總額", extracted)
         self.assertIn("分期外應收", extracted)

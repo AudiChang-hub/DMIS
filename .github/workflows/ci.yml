@@ -240,6 +240,10 @@ jobs:
       POSTGRES_DB: finance_ci
       POSTGRES_USER: finance_ci
       POSTGRES_PASSWORD: ci-isolated-only
+      # T-477：與正式站 web 兩色相同，全套測試在連線池模式下跑。
+      DJANGO_DB_POOL_MIN_SIZE: "2"
+      DJANGO_DB_POOL_MAX_SIZE: "10"
+      DJANGO_DB_POOL_TIMEOUT: "10"
     steps:
       - name: Checkout
         uses: actions/checkout@v4

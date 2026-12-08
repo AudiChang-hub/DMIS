@@ -3,7 +3,9 @@ Pillow==13.0.0
 # T-190: ID card corner detection and perspective crop (sales/services/id_card_crop.py); headless build needs no libGL.
 opencv-python-headless==4.13.0.92
 numpy==2.4.4
-psycopg[binary]==3.2.9
+psycopg[binary,pool]==3.2.9
+# T-477：Django 內建連線池（OPTIONS["pool"]）；固定版本，避免 extras 自動拉到新版。
+psycopg-pool==3.2.6
 whitenoise==6.9.0
 google-cloud-vision==3.10.1
 channels==4.3.2

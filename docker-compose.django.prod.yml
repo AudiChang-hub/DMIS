@@ -11,6 +11,11 @@ x-web-color: &web_color
     RESTORE_DRILL_STATUS_PATH: /run/dmis-restore/latest.json
     # migration 由部署腳本在切換前先套用；新版啟動只跑 daphne。
     DMIS_RUN_MIGRATIONS: "0"
+    # T-477：只有接流量的 web 兩色開 PostgreSQL 連線池；worker、管理指令容器、排程指令不開。
+    # 連線數上限算法見 docs/reference/OPERATIONS.md〈資料庫連線數〉。
+    DJANGO_DB_POOL_MIN_SIZE: "2"
+    DJANGO_DB_POOL_MAX_SIZE: "10"
+    DJANGO_DB_POOL_TIMEOUT: "10"
   volumes:
     - /srv/dmis-data/dmis-next/restore-drills:/run/dmis-restore:ro
   env_file:

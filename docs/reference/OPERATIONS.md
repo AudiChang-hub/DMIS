@@ -134,6 +134,24 @@ chmod +x scripts/deploy_django.sh scripts/deploy_web_bluegreen.sh scripts/backup
 資料庫與 Redis 不會因應用更新而重啟。任一檢查失敗時不得用 `docker compose down`
 繞過保護，應依 log 修正或回復前一個已驗證版本。
 
+### 資料庫連線數
+
+- **連線池（T-477）**：web-blue／web-green 用 Django 內建 PostgreSQL 連線池，設定在 `docker-compose.django.prod.yml` 的 `x-web-color`：最少 2 條、最多 10 條，借不到連線時最多等 10 秒，借出前先做健康檢查。
+  - worker、管理指令容器（`web`）、排程指令都不開連線池，仍是每次用完就關。
+  - daphne 是 ASGI，每個請求換一條執行緒，所以不能用 `CONN_MAX_AGE`：連線不會被重用，還會越積越多。用連線池時 `CONN_MAX_AGE` 必須維持 0。
+- **上限算法**：應用連線 ≤ 2 色 × 10（部署重疊、排空約 30 秒內）＋ 3 個 worker（各 1 條）＋ 管理指令與排程（約 3）＋ 部署時 migration 檢查與套用（2）＋ 備份與手動 psql（2），合計約 30 條。PostgreSQL `max_connections` 是 100，扣掉保留的 3 條，應用可用 97 條。平常只有接流量那色在跑，閒置時約常駐 2 條。
+  - 調大 `DJANGO_DB_POOL_MAX_SIZE` 前先照上式重算。
+- **查看連線**（唯讀）：
+
+  ```bash
+  docker compose -f docker-compose.django.yml -f docker-compose.django.prod.yml exec -T db sh -c \
+    'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select client_addr, state, count(*) from pg_stat_activity where backend_type = '"'"'client backend'"'"' group by 1, 2"'
+  ```
+
+- **連線池滿了**：請求最多等 10 秒，之後回 500，daphne log 會出現 `PoolTimeout`。
+  - 先查是不是有請求長時間占用連線，例如大檔下載、大型報表。
+  - 要關掉連線池：從 `x-web-color` 拿掉 `DJANGO_DB_POOL_*` 再部署；如果是剛啟用連線池的那一版，也可以先用 `--rollback` 回到沒有連線池的上一版。
+
 ## 各版退版注意
 
 - T-320 代交車（2.42.0）：退回 2.41.1 前，先執行這個指令：`python manage.py convert_proxy_delivery_orders --revert`（先看 dry-run 清單，再加 `--apply`），把交易類型「代交車」的單改回一般新車；2.41.1 不認得代交車，那些單存檔會失敗。系統建立的單車輛成本設成人工調整的 0（2.41.1 不會依車型帶成本），車價收入不動，匯入單收支不動；dry-run 標「退版後可能產生人員傭金」的單要另外核對。

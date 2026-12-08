@@ -56,6 +56,7 @@ ORDER_PK_ROUTES = CUSTOMER_DOCUMENT_ROUTES | {
     "manufacturer_advance_create",  # T-334 原廠代墊／代轉
     "manufacturer_advance_exclude",  # T-337 原廠代墊／代轉「不適用」
     "used_vehicle_confirm",  # T-443 中古車確認車輛資料
+    "subsidy_document_crop", "order_intake_attachment_crop",  # T-451 補助文件裁切
 }
 
 

@@ -1,0 +1,8 @@
+{% comment %}T-451 補助文件的裁切列：標示（自動裁切／已手動調整／建議確認裁切）、查看原圖、「調整裁切／旋轉」。
+標示沿用新車主證件卡片的 .id-card-view__badge；按鈕由 subsidy-doc-crop.js 開共用調整視窗（id-crop-editor.js），沒有權限時不輸出按鈕。
+data-crop-kind：card＝身分證比例 85.6×54、document＝自由比例。data-crop-rerun＝舊車主身分證可「套用並重新辨識」。{% endcomment %}
+{% if crop.card_url or crop.save_url %}<div class="doc-crop-controls" data-doc-crop-controls>
+  {% if crop.badge %}<span class="id-card-view__badge{% if crop.needs_review %} is-review{% endif %}">{{ crop.badge }}</span>{% endif %}
+  {% if crop.card_url %}<a class="doc-crop-controls__original" href="{{ crop.original_url }}" target="_blank" rel="noopener">查看原圖</a>{% endif %}
+  {% if crop.save_url %}<button type="button" class="button ghost compact doc-crop-controls__adjust" data-doc-crop data-crop-save-url="{{ crop.save_url }}" data-crop-src="{{ crop.view_src }}" data-source-width="{{ crop.source_w }}" data-source-height="{{ crop.source_h }}" data-crop-kind="{{ crop.kind }}" data-crop-params="{{ crop.params_json }}" data-crop-auto="{{ crop.auto_json }}" data-crop-label="{{ crop.label }}" data-crop-rerun="{% if crop.rerun %}1{% else %}0{% endif %}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14"></path><path d="M18 22V8a2 2 0 0 0-2-2H2"></path></svg>調整裁切／旋轉</button>{% endif %}
+</div>{% endif %}

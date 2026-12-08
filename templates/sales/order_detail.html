@@ -924,7 +924,10 @@
         </div>
         <div class="registration-document-row__actions">
           {% if row.document %}
-            {% if_access 'subsidy_document_file' row.document.pk %}<a class="button ghost compact" href="{% url 'subsidy_document_file' row.document.pk %}" data-preview-name="{{ row.document.file.name }}" target="_blank">查看</a>{% endif_access %}
+            {# T-451：照片可裁切／旋轉；裁過的縮圖改用 ?card=1 的裁切後圖片。 #}
+            {% doc_crop row.document order as crop %}
+            {% if_access 'subsidy_document_file' row.document.pk %}<a class="button ghost compact" href="{% if crop.card_url %}{{ crop.card_url }}{% else %}{% url 'subsidy_document_file' row.document.pk %}{% endif %}" data-preview-name="{% if crop.card_url %}{{ crop.card_name }}{% else %}{{ row.document.file.name }}{% endif %}" target="_blank">查看</a>{% endif_access %}
+            {% if crop %}{% include "sales/_doc_crop_controls.html" %}{% endif %}
           {% elif row.existing_evidence %}
             <a href="{{ row.existing_evidence.url }}" data-preview-name="{{ row.existing_evidence.name }}" target="_blank">已沿用下訂附件</a>
           {% endif %}
@@ -980,7 +983,9 @@
           <small>由 {{ document.uploaded_by|default:"內部人員" }} 於 {{ document.created_at|date:"Y/m/d H:i" }} 上傳</small>
         </span>
         <div>
-          {% if_access 'subsidy_document_file' document.pk %}<a class="button ghost compact" href="{% url 'subsidy_document_file' document.pk %}" data-preview-name="{{ document.file.name }}" target="_blank">查看</a>{% endif_access %}
+          {% doc_crop document order as crop %}
+          {% if_access 'subsidy_document_file' document.pk %}<a class="button ghost compact" href="{% if crop.card_url %}{{ crop.card_url }}{% else %}{% url 'subsidy_document_file' document.pk %}{% endif %}" data-preview-name="{% if crop.card_url %}{{ crop.card_name }}{% else %}{{ document.file.name }}{% endif %}" target="_blank">查看</a>{% endif_access %}
+          {% if crop %}{% include "sales/_doc_crop_controls.html" %}{% endif %}
           {% if order.can_manage_subsidy %}{% if_access 'subsidy_document_delete' order.pk document.pk %}
           <form method="post" action="{% url 'subsidy_document_delete' order.pk document.pk %}" data-inplace-form data-confirm="確定刪除這份其他補助文件嗎？刪除後無法復原。">
             {% csrf_token %}<button class="button danger-outline compact" type="submit">刪除</button>
@@ -1223,6 +1228,7 @@
 {% if workspace_finance %}<script src="{% static 'js/manufacturer-advance.js' %}" defer></script>{% endif %}
 <script src="{% static 'js/subsidy-items.js' %}" defer></script>
 <script src="{% static 'js/other-subsidy-upload.js' %}" defer></script>
+{% if tradein_docs %}{# T-451 補助文件裁切：共用調整視窗；訂單表單已載入時不重複載入。 #}{% if not editing_order and not inline_order_form %}<script src="{% static 'js/id-crop-editor.js' %}" defer></script>{% endif %}<script src="{% static 'js/subsidy-doc-crop.js' %}" defer></script>{% endif %}
 <script src="{% static 'js/document-upload-progress.js' %}" defer></script>
 <script src="{% static 'js/delivery-form.js' %}" defer></script>
 <script src="{% static 'js/allocation-priority.js' %}" defer></script>

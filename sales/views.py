@@ -166,6 +166,7 @@ from .services import vehicle_model_copy
 from .jobs import delete_id_ocr_job_files, run_id_ocr_job
 from .services.id_ocr import recognize_id_card
 from .services import id_card_crop
+from .services import document_crop
 from .services import order_save
 from .services.order_change_display import build_order_change_cards
 from .services.order_next_actions import build_order_next_actions
@@ -2599,6 +2600,13 @@ def _tradein_card_documents(order, rows, documents, evidence):
         # T-447：新車主區的身分證只預覽下訂附件（同一人時「沿用下訂附件」用的同一個受保護網址），沒有上傳鈕。
         file = getattr(order, field)
         found = {"name": file.name, "url": reverse("protected_media", args=["order", order.pk, field])} if file else None
+        if found:
+            # T-451（使用者 2026-12-08）：改顯示「車主與證件」裁好的卡片（同一個 ?card=1），只改顯示；調整仍在「車主與證件」。
+            side_name = "front" if field == "id_front" else "back"
+            crop = document_crop.view(file, getattr(order, id_card_crop.CROP_FIELDS[field]), "card",
+                                      id_card_crop.card_side_for(order.owner_type, side_name), found["url"])
+            if crop:
+                found = {"name": crop["card_name"], "url": crop["card_url"], "crop": {**crop, "save_url": ""}}
         return {"type": f"new_owner_{field}", "title": title, "readonly": True, "document": None, "evidence": found,
                 "reused_label": label if found else "", "inactive": False}
 
@@ -5150,9 +5158,11 @@ def _recognize_old_owner_documents(order_pk, actor_name):
     ):
         return "證件已保存；OCR 僅支援 JPG、PNG 或 WebP，請人工填寫舊車主資料。"
 
+    # T-451：有存裁切參數（補助區按過「套用」）就用裁切後的卡片辨識；都沒有時照舊由 id_ocr 自動偵測。
+    crops = {side: document.crop for side, document in (("front", front), ("back", back)) if document.crop}
     try:
         with front.file.open("rb") as front_file, back.file.open("rb") as back_file:
-            result = recognize_id_card(front_file.read(), back_file.read())
+            result = recognize_id_card(front_file.read(), back_file.read(), **({"crops": crops} if crops else {}))
     except IdOcrError as exc:
         return f"證件已保存；OCR 未完成：{exc}"
     except Exception:
@@ -5378,12 +5388,14 @@ def _store_subsidy_document(request, pk, files=None):
         existing.name = document.name
         existing.note = document.note
         existing.uploaded_by = document.uploaded_by
+        existing.crop = None  # T-451：換了檔案，舊的裁切參數作廢
         existing.save(
             update_fields=[
                 "file",
                 "name",
                 "note",
                 "uploaded_by",
+                "crop",
                 "updated_at",
             ]
         )
@@ -5446,7 +5458,111 @@ def subsidy_document_file(request, document_pk):
     get_object_or_404(scoped_orders(request.user), pk=document.order_id)
     if not document.file:
         raise Http404
-    return _private_file_response(request, document.file)
+    cropped = _document_crop_file_response(request, document.file, document.crop, *document_crop.subsidy_kind(document))
+    return cropped or _private_file_response(request, document.file)
+
+
+def _document_crop_file_response(request, file_field, saved, kind, side):
+    """T-451：補助文件、沿用的下訂附件的 ?card=1（裁切後的圖）與 ?size=view（調整視窗用的長邊 2000 原圖縮圖）。
+
+    呼叫端已做完與原檔相同的權限檢查。不是照片、文件模式沒存參數或讀不到時回傳 None，呼叫端照舊給原檔。
+    """
+    if not kind:
+        return None
+    if request.GET.get("card") == "1":
+        data = document_crop.render(file_field, saved, kind, side)
+        name = "card"
+    elif request.GET.get("size") == "view":
+        from sales.services import id_photo_preview
+
+        data = id_photo_preview.preview_bytes(file_field)
+        name = "view"
+    else:
+        return None
+    if not data:
+        return None
+    response = HttpResponse(data, content_type="image/jpeg")
+    response["Content-Disposition"] = f'inline; filename="{Path(file_field.name).stem}_{name}.jpg"'
+    return _protect_private_response(response)
+
+
+def _document_crop_save(request, order, target, kind, side, label):
+    """T-451：存補助文件／沿用附件的裁切參數（原檔不改）。回傳錯誤或偵測結果的 JsonResponse；存好時回傳 None。
+
+    detect=1：調整視窗的「自動偵測」，只讀不寫（只有證件模式有）。參數要屬於這張照片（尺寸相符）才存。
+    """
+    if not kind:
+        return JsonResponse({"ok": False, "error": "這份檔案不是照片，不能裁切。"}, status=400)
+    if request.POST.get("detect") == "1":
+        if kind != "card":
+            return JsonResponse({"ok": False, "error": "文件不提供自動偵測，請手動拖曳四角。"}, status=400)
+        params = document_crop.display_params(target.file, None, kind, side)
+        if params is None:
+            return JsonResponse({"ok": False, "error": "自動偵測失敗，請手動拖曳四角。"}, status=400)
+        return JsonResponse({"ok": True, "crop": params})
+    size = id_card_crop.oriented_size(target.file)
+    params = id_card_crop.clean_params(request.POST.get("crop", ""), size) if size else None
+    if params is None:
+        return JsonResponse({"ok": False, "error": "裁切範圍不正確或照片已更換，請重新整理後再試。"}, status=400)
+    if target.crop != params:
+        target.crop = params
+        target.save(update_fields=["crop", "updated_at"])
+        OrderEvent.objects.create(
+            order=order, event_type="id_crop_adjusted", description=f"已調整{label}的裁切範圍",
+            actor_name=_editing_name(request.user),
+        )
+    return None
+
+
+@login_required
+def subsidy_document_crop(request, pk, document_pk):
+    """T-451：補助文件的裁切／旋轉。權限同上傳、刪除（訂單作業 operate）；取消的訂單、中古車不能改。
+
+    rerun=1（舊車主身分證）：存好後用裁切後的卡片重跑舊車主 OCR；結果照現行規則，空白欄位才帶入，
+    與目前資料不同時進「辨識結果與目前資料不同」確認框，不覆蓋已填的資料。
+    """
+    if request.method != "POST":
+        return JsonResponse({"ok": False, "error": "僅接受 POST。"}, status=405)
+    with transaction.atomic():
+        order = get_object_or_404(SalesOrder.objects.select_for_update(), pk=pk)
+        if not order.can_manage_subsidy:
+            locked = "已取消訂單無法修改補助文件。" if order.offers_subsidy else "中古車沒有補助，不能修改補助資料。"
+            return JsonResponse({"ok": False, "error": locked}, status=409)
+        document = get_object_or_404(SubsidyDocument, pk=document_pk, order=order)
+        kind, side = document_crop.subsidy_kind(document)
+        response = _document_crop_save(request, order, document, kind, side,
+                                       f"補助文件「{document.name or document.get_document_type_display()}」")
+    if response is not None:
+        return response
+    message = "已套用裁切。"
+    rerun = request.POST.get("rerun") == "1" and document.document_type in document_crop.SUBSIDY_CARD_SIDES
+    if rerun:
+        # 辨識不持有訂單鎖（外部服務可能要數十秒），比照上傳。
+        message = _recognize_old_owner_documents(pk, _editing_name(request.user)) or (
+            "已套用裁切；舊車主身分證正反面都上傳後才能重新辨識。")
+        messages.info(request, message)
+    return JsonResponse({"ok": True, "message": message, "crop": document.crop, "reload": rerun})
+
+
+@login_required
+def order_intake_attachment_crop(request, pk, attachment_pk):
+    """T-451：補助區沿用的下訂附件（舊車主證件、存摺）也能裁切／旋轉；權限與限制同補助文件。不提供重新辨識。"""
+    from sales.models import OrderIntakeAttachment
+
+    if request.method != "POST":
+        return JsonResponse({"ok": False, "error": "僅接受 POST。"}, status=405)
+    with transaction.atomic():
+        order = get_object_or_404(SalesOrder.objects.select_for_update(), pk=pk)
+        if not order.can_manage_subsidy:
+            locked = "已取消訂單無法修改補助文件。" if order.offers_subsidy else "中古車沒有補助，不能修改補助資料。"
+            return JsonResponse({"ok": False, "error": locked}, status=409)
+        attachment = get_object_or_404(OrderIntakeAttachment, pk=attachment_pk, order=order)
+        kind, side = document_crop.intake_kind(attachment)
+        response = _document_crop_save(request, order, attachment, kind, side,
+                                       f"下訂附件「{attachment.get_kind_display()}」")
+    if response is not None:
+        return response
+    return JsonResponse({"ok": True, "message": "已套用裁切。", "crop": attachment.crop, "reload": False})
 
 
 @login_required

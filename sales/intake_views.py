@@ -78,6 +78,14 @@ def order_intake_attachment(request, pk):
         get_object_or_404(customer_orders(request.user), pk=attachment.order_id)
     else:
         get_object_or_404(scoped_drafts(request.user), pk=attachment.draft_id)
+    if attachment.order_id:
+        # T-451：補助區沿用的舊車主證件、存摺可裁切：?card=1 是裁切後的圖、?size=view 給調整視窗；權限已在上面檢查。
+        from sales.services import document_crop
+        from sales.views import _document_crop_file_response
+
+        cropped = _document_crop_file_response(request, attachment.file, attachment.crop, *document_crop.intake_kind(attachment))
+        if cropped:
+            return cropped
     from sales.services import file_thumbnail
     # T-450：縮圖格要 ?size=thumb（長邊 640、不帶 EXIF）；權限已在上面檢查，PDF 與其他檔照舊。
     thumbnail = file_thumbnail.thumbnail_bytes(attachment.file, attachment.name) if file_thumbnail.wants_thumbnail(request) else None

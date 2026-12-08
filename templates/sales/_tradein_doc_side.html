@@ -1,20 +1,22 @@
-{% load screen_access %}{% comment %}T-428（使用者 2026-12-04）：「汰舊與舊車資料」卡裡每張文件的圖片側，右邊放它對應的文字。
+{% load screen_access id_crop_tags %}{% comment %}T-428（使用者 2026-12-04）：「汰舊與舊車資料」卡裡每張文件的圖片側，右邊放它對應的文字。
 每張是獨立的 data-inplace-region：上傳、替換、刪除後只換這張圖，不會換掉正在輸入的欄位。上傳、刪除的網址與確認訊息跟「補助文件」清單相同。
 inactive＝新舊車主同一人時收起的列（勾「不同人」存好後原地換新），不輸出上傳表單，避免同一種文件在清單和卡片各有一個上傳鈕。
-readonly＝T-447「新車主」區的身分證：只預覽下訂附件，不給上傳、刪除（在「車主與證件」換）。{% endcomment %}
+readonly＝T-447「新車主」區的身分證：只預覽下訂附件，不給上傳、刪除（在「車主與證件」換）。
+crop＝T-451 裁切：照片有裁切（舊車主身分證一律、其他文件存過參數）時縮圖改用 ?card=1 的裁切後圖片，下面一列是標示、查看原圖與「調整裁切／旋轉」。{% endcomment %}
 <div class="tradein-doc__image" id="tradein-doc-{{ side.type }}" data-inplace-region data-upload-row>
   {% if not side.inactive %}
   <strong class="tradein-doc__title">{{ side.title }}{% if side.reused_label %} <span class="optional-badge">{% if side.readonly %}下訂附件{% else %}沿用下訂附件{% endif %}</span>{% endif %}</strong>
+  {% doc_crop side.document|default:side.evidence order as crop %}
   <div class="tradein-doc__media">
     {% if side.document %}
-      {% if_access 'subsidy_document_file' side.document.pk %}<a class="button ghost compact" href="{% url 'subsidy_document_file' side.document.pk %}" data-preview-name="{{ side.document.file.name }}" target="_blank">查看</a>{% endif_access %}
+      {% if_access 'subsidy_document_file' side.document.pk %}<a class="button ghost compact" href="{% if crop.card_url %}{{ crop.card_url }}{% else %}{% url 'subsidy_document_file' side.document.pk %}{% endif %}" data-preview-name="{% if crop.card_url %}{{ crop.card_name }}{% else %}{{ side.document.file.name }}{% endif %}" target="_blank">查看</a>{% endif_access %}
       {% if_access 'subsidy_document_delete' order.pk side.document.pk %}
       <form method="post" action="{% url 'subsidy_document_delete' order.pk side.document.pk %}" data-inplace-form data-confirm="確定刪除這份補助文件嗎？刪除後無法復原。">
         {% csrf_token %}<button class="button danger-outline compact" type="submit">刪除</button>
       </form>
       {% endif_access %}
     {% elif side.evidence %}
-      <a href="{{ side.evidence.url }}" data-preview-name="{{ side.evidence.name }}" target="_blank">{% if side.readonly %}下訂附件{% else %}已沿用下訂附件{% endif %}</a>
+      <a href="{% if crop.card_url %}{{ crop.card_url }}{% else %}{{ side.evidence.url }}{% endif %}" data-preview-name="{% if crop.card_url %}{{ crop.card_name }}{% else %}{{ side.evidence.name }}{% endif %}" target="_blank">{% if side.readonly %}下訂附件{% else %}已沿用下訂附件{% endif %}</a>
     {% else %}
       <span class="tradein-doc__empty">尚未上傳</span>
     {% endif %}
@@ -27,6 +29,7 @@ readonly＝T-447「新車主」區的身分證：只預覽下訂附件，不給�
       </label>
     </form>{% endif %}
   </div>
+  {% if crop %}{% include "sales/_doc_crop_controls.html" %}{% endif %}
   {% if side.document %}<small class="tradein-doc__meta">由 {{ side.document.uploaded_by|default:"內部人員" }} 於 {{ side.document.created_at|date:"Y/m/d H:i" }} 上傳</small>
   {% elif side.readonly %}<small class="tradein-doc__meta">{% if side.evidence %}建立訂單時上傳的「{{ side.reused_label }}」；{% endif %}要更換請到「車主與證件」</small>
   {% elif side.reused_label %}<small class="tradein-doc__meta">建立訂單時上傳的「{{ side.reused_label }}」；按「拍照／上傳」可另傳一份取代</small>{% endif %}

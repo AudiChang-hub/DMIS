@@ -1,6 +1,6 @@
 {
  "note": "由 tools/refactor_guard/url_snapshot.py write 產生；搬移重構前後必須相同。",
- "count": 326,
+ "count": 328,
  "urls": [
   {"name": null, "pattern": "data/channels/categories/", "methods": ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"], "redirect_to": "data_maintenance"},
   {"name": null, "pattern": "inventory/", "methods": ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"], "redirect_to": "inventory_list"},
@@ -209,6 +209,7 @@
   {"name": "order_file_delete", "pattern": "orders/<int:pk>/files/<str:kind>/delete/", "methods": ["ANY"]},
   {"name": "order_id_copy", "pattern": "orders/<int:pk>/id-copy/", "methods": ["ANY"]},
   {"name": "order_intake_attachment", "pattern": "orders/intake-attachments/<int:pk>/", "methods": ["GET", "HEAD"]},
+  {"name": "order_intake_attachment_crop", "pattern": "orders/<int:pk>/intake-attachments/<int:attachment_pk>/crop/", "methods": ["ANY"]},
   {"name": "order_intake_attachment_delete", "pattern": "orders/<int:pk>/intake-attachments/<int:attachment_pk>/delete/", "methods": ["ANY"]},
   {"name": "order_item_file_delete", "pattern": "orders/<int:pk>/files/<str:kind>/<int:item_pk>/delete/", "methods": ["ANY"]},
   {"name": "order_list", "pattern": "orders/", "methods": ["ANY"]},
@@ -286,6 +287,7 @@
   {"name": "settlement_cost_rule_list", "pattern": "data/settlement-costs/", "methods": ["ANY"]},
   {"name": "site_copy_manage", "pattern": "system/text/", "methods": ["GET", "POST"]},
   {"name": "subsidy_data_update", "pattern": "orders/<int:pk>/subsidy/update/", "methods": ["ANY"]},
+  {"name": "subsidy_document_crop", "pattern": "orders/<int:pk>/subsidy/documents/<int:document_pk>/crop/", "methods": ["ANY"]},
   {"name": "subsidy_document_delete", "pattern": "orders/<int:pk>/subsidy/documents/<int:document_pk>/delete/", "methods": ["ANY"]},
   {"name": "subsidy_document_file", "pattern": "files/subsidy/<int:document_pk>/", "methods": ["ANY"]},
   {"name": "subsidy_document_upload", "pattern": "orders/<int:pk>/subsidy/documents/upload/", "methods": ["ANY"]},

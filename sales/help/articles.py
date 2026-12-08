@@ -535,8 +535,8 @@ ARTICLES = (
         steps=(
             Step("建單時每按一次「下一步」，系統就會存草稿；停 5 秒也會自動存，畫面顯示「草稿已儲存 時間」。"),
             Step("自己帳號的草稿也會列在首頁最上方「你有 N 張訂單還沒送出」：按 [[繼續填]] 直接回到那張；超過 3 張時按 [[看全部草稿]]。"),
-            Step("要接著填：[[全部訂單]] 上方「未完成草稿」按 [[查看草稿]]。",
-                 "", Figure("drafts/01-draft-entry.jpg", "全部訂單的未完成草稿入口", "① 未完成草稿")),
+            Step("要接著填：到 [[全部訂單]]，點頁籤列最後一格 [[草稿]] 頁籤（數字是草稿筆數，沒有草稿時是 0），會展開「未完成草稿」列表。",
+                 "", Figure("drafts/01-draft-entry.jpg", "全部訂單頁籤列最後一格的草稿頁籤", "① 草稿頁籤")),
             Step("在要的那一筆按 [[接續填單]]，會回到還沒完成的那一步。",
                  "", Figure("drafts/02-resume.jpg", "接續填單按鈕", "② 接續填單")),
             Step("不要的草稿在填單畫面按 [[刪除草稿]] 並確認；草稿和暫存的證件照片會一起刪除，無法復原。"),
@@ -548,7 +548,7 @@ ARTICLES = (
             Faq("admin 要清掉別人的草稿？", "全部訂單的「草稿清理」可以永久刪除（不顯示客戶資料，會留稽核紀錄）。"),
         ),
         routes=("intake_drafts",), access=("order_start",),
-        depends=("sales/order_list.html", "sales/_order_wizard_nav.html", "sales/dashboard.html"), verified="2.50.1",
+        depends=("sales/order_list.html", "sales/_order_wizard_nav.html", "sales/dashboard.html"), verified="2.57.2",
     ),
     Article(
         slug="order-finance", title="整理一張訂單的收支", group="sometimes",

@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load static help_tags %}
+{% extends "base.html" %}{% load empty_state %}{% load static help_tags %}
 {% block title %}套表列印｜車輛銷售管理{% endblock %}
 {% block head %}<link rel="stylesheet" href="{% static 'css/form-print.css' %}">{% endblock %}
 {% block page_class %}page-shell--wide{% endblock %}
@@ -124,7 +124,7 @@
             {% endfor %}
           </tr>
           {% empty %}
-          <tr><td colspan="{{ forms|length|add:3 }}"><div class="empty-state"><strong>{% if query %}找不到符合「{{ query }}」的訂單{% else %}這個範圍沒有訂單{% endif %}</strong><p>換個關鍵字，或把範圍改成「全部」。</p></div></td></tr>
+          {% if query %}{% emptystate "filtered" title="沒有符合條件的訂單" colspan=forms|length|add:3 %}找不到含「{{ query }}」的訂單。可以換個關鍵字，或把範圍改成「全部」。{% endemptystate %}{% else %}{% emptystate "none" icon="doc" title="這個範圍沒有訂單" colspan=forms|length|add:3 %}可以把範圍改成「全部」再找。{% endemptystate %}{% endif %}
           {% endfor %}
         </tbody>
       </table>

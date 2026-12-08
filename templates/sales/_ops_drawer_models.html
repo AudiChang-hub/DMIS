@@ -1,4 +1,4 @@
-{% comment %}T-363 營運總表側邊明細：缺貨風險／滯銷車型（同營運總表「貨」卡的判斷）。點車型開庫存列表看這個機種的車。{% endcomment %}
+{% load empty_state %}{% comment %}T-363 營運總表側邊明細：缺貨風險／滯銷車型（同營運總表「貨」卡的判斷）。點車型開庫存列表看這個機種的車。{% endcomment %}
 <div class="ops-drawer" data-drawer-full="{{ full_url }}">
   <p class="ops-drawer__summary"><strong>{% if view == "shortage" %}缺貨風險{% else %}滯銷{% endif %} {{ rows|length }} 款</strong><small>{% if view == "shortage" %}近 90 天領牌 3 台以上、在庫只夠賣不到 14 天{% else %}最早進車那台已放 90 天以上，之後這個車型都沒賣出{% endif %}</small></p>
   {% if rows %}
@@ -10,6 +10,6 @@
     </a></li>{% endfor %}
   </ul>
   {% else %}
-  <div class="empty-state small ops-drawer__empty"><h3>{% if view == "shortage" %}目前沒有缺貨風險車型{% else %}目前沒有滯銷車型{% endif %}</h3><p>資料剛變動過的話，重新整理營運總表就會更新數字。</p></div>
+  {% if view == "shortage" %}{% emptystate "none" icon="check" title="目前沒有缺貨風險車型" size="small" extra_class="ops-drawer__empty" %}資料剛變動過的話，重新整理營運總表就會更新數字。{% endemptystate %}{% else %}{% emptystate "none" icon="check" title="目前沒有滯銷車型" size="small" extra_class="ops-drawer__empty" %}資料剛變動過的話，重新整理營運總表就會更新數字。{% endemptystate %}{% endif %}
   {% endif %}
 </div>

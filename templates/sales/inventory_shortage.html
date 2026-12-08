@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load empty_state %}
 {% block title %}缺貨風險車型｜車輛銷售管理{% endblock %}
 {% block content %}
 {% url 'operations_report' as report_url %}
@@ -27,7 +27,7 @@
     </table>
   </div>
   {% else %}
-  <div class="empty-state small"><h3>目前沒有缺貨風險車型</h3><p>近 {{ velocity_days }} 天賣得快的車型，在庫都還夠賣 {{ cover_days }} 天以上。</p></div>
+  {% emptystate "none" icon="check" size="small" title="目前沒有缺貨風險車型" %}近 {{ velocity_days }} 天賣得快的車型，在庫都還夠賣 {{ cover_days }} 天以上。{% endemptystate %}
   {% endif %}
 </section>
 {% endblock %}

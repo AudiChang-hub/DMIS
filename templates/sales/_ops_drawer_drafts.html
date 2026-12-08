@@ -1,4 +1,4 @@
-{% comment %}T-363 營運總表側邊明細：未完成草稿（同全部訂單的草稿區）。{% endcomment %}
+{% load empty_state %}{% comment %}T-363 營運總表側邊明細：未完成草稿（同全部訂單的草稿區）。{% endcomment %}
 <div class="ops-drawer" data-drawer-full="{{ full_url }}">
   <p class="ops-drawer__summary"><strong>未完成草稿 {{ total }} 筆</strong><small>還沒送出的下單資料，最近改的在上面</small></p>
   {% if drafts %}
@@ -19,6 +19,6 @@
   </ul>
   {% if total > limit %}<p class="ops-drawer__more">先列 {{ limit }} 筆，其餘的請<a href="{{ full_url }}">開完整頁</a>看。</p>{% endif %}
   {% else %}
-  <div class="empty-state small ops-drawer__empty"><h3>沒有未完成草稿</h3><p>下單填到一半離開時，草稿會列在這裡。</p></div>
+  {% emptystate "none" icon="check" title="沒有未完成的草稿" size="small" extra_class="ops-drawer__empty" %}下單填到一半離開時，草稿會列在這裡。{% endemptystate %}
   {% endif %}
 </div>

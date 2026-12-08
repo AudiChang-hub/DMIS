@@ -1,4 +1,4 @@
-{% load sales_format %}{% comment %}T-363 營運總表側邊明細：車行未付（同「車行未付」整頁）。{% endcomment %}
+{% load empty_state %}{% load sales_format %}{% comment %}T-363 營運總表側邊明細：車行未付（同「車行未付」整頁）。{% endcomment %}
 <div class="ops-drawer" data-drawer-full="{{ full_url }}">
   <p class="ops-drawer__summary"><strong>{{ dealers|length }} 家、{{ order_count }} 張</strong><small>已含在「交車後未結清」，算到 {{ today|date:"Y/m/d" }}</small></p>
   {% for row in dealers %}
@@ -13,6 +13,6 @@
     </ul>
   </section>
   {% empty %}
-  <div class="empty-state small ops-drawer__empty"><h3>目前沒有車行未付</h3><p>車行單交車後客戶應付還沒收清時，會依車行列在這裡。</p></div>
+  {% emptystate "none" icon="check" title="目前沒有車行未付" size="small" extra_class="ops-drawer__empty" %}車行單交車後客戶應付還沒收清時，會依車行列在這裡。{% endemptystate %}
   {% endfor %}
 </div>

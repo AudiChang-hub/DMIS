@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load static pagination_tags %}
+{% extends "base.html" %}{% load empty_state %}{% load static pagination_tags %}
 {% block title %}進車紀錄｜車輛銷售管理{% endblock %}
 {% block head %}<link rel="stylesheet" href="{% static 'css/transfer-signoff.css' %}">{% endblock %}
 {% block page_class %}page-shell--wide{% endblock %}
@@ -40,7 +40,7 @@
           <td class="inventory-row-action"><a class="button ghost small" href="{% url 'inventory_edit' vehicle.pk %}">查看</a></td>
         </tr>
         {% empty %}
-        <tr><td colspan="8"><div class="empty-state"><strong>沒有符合條件的進車紀錄</strong><p>請調整日期或篩選條件。</p></div></td></tr>
+        {% has_filters as filtered %}{% if filtered %}{% url 'inventory_receipt_list' as clear_url %}{% emptystate "filtered" title="沒有符合條件的進車紀錄" clear_url=clear_url colspan=8 %}可以換個日期範圍或篩選條件。清除篩選就會看到全部進車紀錄。{% endemptystate %}{% else %}{% emptystate "none" icon="car" title="還沒有進車紀錄" colspan=8 %}進車登錄後會列在這裡。{% endemptystate %}{% endif %}
         {% endfor %}
       </tbody>
     </table>

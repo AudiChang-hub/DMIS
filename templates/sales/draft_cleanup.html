@@ -1,4 +1,4 @@
-{% extends 'base.html' %}{% load screen_access %}
+{% extends 'base.html' %}{% load empty_state %}{% load screen_access %}
 {% block title %}草稿清理｜車輛銷售管理{% endblock %}
 {% block content %}
 {% url 'order_list' as orders_url %}{% url 'dashboard' as home_url %}{% include 'sales/_page_back.html' with fallback_url=orders_url label='全部訂單' root_url=home_url root_label='首頁' %}
@@ -45,7 +45,7 @@
     </table>
   </div>
   {% else %}
-  <p class="muted">目前沒有任何草稿。</p>
+  {% emptystate "none" icon="check" size="small" title="目前沒有草稿要清理" %}{% endemptystate %}
   {% endif %}
 </section>
 {% endblock %}

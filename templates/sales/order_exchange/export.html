@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load static screen_access %}
+{% extends "base.html" %}{% load empty_state %}{% load static screen_access %}
 {% block title %}匯出訂單｜車輛銷售管理{% endblock %}
 {% block page_class %}page-shell--wide{% endblock %}
 {% block head %}<link rel="stylesheet" href="{% static 'css/order-export.css' %}">{% endblock %}
@@ -68,7 +68,7 @@
     <div class="callout callout--warning"><span class="callout__icon" aria-hidden="true">!</span><div><h3>檔案含{{ preview.sensitive_label }}</h3><p>匯出會留下紀錄（匯出人、時間、欄位、張數）；請妥善保管檔案，用完刪除。</p></div></div>
     {% endif %}
     {% if preview.too_many %}<div class="callout callout--danger"><span class="callout__icon" aria-hidden="true">!</span><div><h3>不能匯出</h3><p>超過每次 {{ limit }} 張的上限，請先縮小範圍。</p></div></div>{% endif %}
-    {% if not preview.rows %}<div class="empty-state small"><h3>沒有符合的訂單</h3><p>回全部訂單調整搜尋或篩選後再試。</p></div>{% endif %}
+    {% if not preview.rows %}{% emptystate "filtered" size="small" title="沒有符合條件的訂單" %}回全部訂單調整搜尋或篩選後再匯出。{% endemptystate %}{% endif %}
   </div>{% endif %}
   {% if preview.rows %}
   <div class="inventory-table-wrap order-export-preview__table" tabindex="0" aria-label="匯出預覽表格，可左右捲動">

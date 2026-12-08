@@ -10,39 +10,17 @@ TEMPLATES = Path(__file__).resolve().parents[2] / "templates"
 # 還沒改用 {% emptystate %}、仍直接寫 class="empty-state" 的模板。每批改完就從這裡移除；新模板不得加進來。
 # 留下的多半和進行中的工作重疊（訂單頁配件／補助、原廠代墊…），等那些工作合併後再補。
 LEGACY_EMPTY_STATE_TEMPLATES = {
-    "sales/_home_news.html",
     "sales/_incentive_campaign_backfill.html",
     "sales/_incentive_campaign_results.html",
-    "sales/_manufacturer_advance_drawer.html",
-    "sales/_manufacturer_advance_panel.html",
-    "sales/_ops_drawer_campaigns.html",
-    "sales/_ops_drawer_dealer_credit.html",
-    "sales/_ops_drawer_drafts.html",
-    "sales/_ops_drawer_inventory.html",
-    "sales/_ops_drawer_models.html",
-    "sales/_ops_drawer_orders.html",
-    "sales/_ops_drawer_payouts.html",
-    "sales/_ops_drawer_volume_bonus.html",
     "sales/catalog_manage.html",
     "sales/catalog_photo_board.html",
-    "sales/form_print.html",
-    "sales/intake_drafts.html",
     "sales/inventory_form.html",
-    "sales/inventory_receipt_list.html",
-    "sales/inventory_shortage.html",
-    "sales/manufacturer_advance_campaign_list.html",
     "sales/official_catalog.html",
-    "sales/operations_dealer_credit.html",
-    "sales/order_exchange/export.html",
-    "sales/order_exchange/reimport_detail.html",
-    "sales/order_exchange/reimport_upload.html",
     "sales/order_list.html",
     "sales/price_list_distribution.html",
     "sales/price_list_distribution_assignments.html",
     "sales/reporting/center.html",
-    "sales/reporting/dealer_payouts.html",
     "sales/stock_count.html",
-    "sales/transfer_signoff_list.html",
     "sales/vehicle_model_batch.html",
     "sales/vehicle_model_commission.html",
     "sales/vehicle_model_copy.html",
@@ -147,6 +125,11 @@ class FilterHelperTests(SimpleTestCase):
         self.assertEqual(self.render_with("?status=inactive&q=", source), "False")
         self.assertEqual(self.render_with("?status=inactive&q=abc", source), "True")
         self.assertEqual(self.render_with("?brand=SUZUKI", source), "True")
+
+    def test_paren_suffix(self):
+        source = '{% with m=name|paren %}{% emptystate "none" title="沒有未結的項目"|add:m %}{% endemptystate %}{% endwith %}'
+        self.assertIn(">沒有未結的項目（SUZUKI）<", render(source, name="SUZUKI"))
+        self.assertIn(">沒有未結的項目<", render(source, name=""))
 
     def test_clear_filters_url_keeps_only_tab(self):
         source = '{% clear_filters_url "status" as url %}{{ url }}'

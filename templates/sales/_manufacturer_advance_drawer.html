@@ -1,4 +1,4 @@
-{% load sales_format %}{% comment %}營運總表側邊明細（T-356）：原廠代墊／代轉依案件看，一份清單、每筆只出現一次。
+{% load empty_state %}{% load sales_format %}{% comment %}營運總表側邊明細（T-356）：原廠代墊／代轉依案件看，一份清單、每筆只出現一次。
 篩選：全部（未結）／還沒撥款／還沒交付／最近完成（30 天內兩步都完成）。未結依等待天數排序，最近完成依完成時間。
 卡片沿用 T-351 三行排版與兩個勾選框；勾完不移走，兩步都完成就在原位標「已完成」（日期、經手人、復原），
 下次重新開啟明細才從未結清單移出。「還沒撥款」下可多選「登記原廠撥款」。追蹤頁整頁用 _manufacturer_advance_panel.html。{% endcomment %}
@@ -50,10 +50,12 @@
     {% endfor %}
   </ul>
   {% else %}
-  <div class="empty-state small advance-empty">
-    <h3>{% if view == "reimburse" %}沒有還沒撥款的項目{% elif view == "handover" %}沒有還沒交付的項目{% elif view == "recent" %}最近 {{ recent_days }} 天沒有完成的項目{% else %}沒有未結的項目{% endif %}{% if manufacturer %}（{{ manufacturer }}）{% endif %}</h3>
-    <p>{% if view == "recent" %}原廠已撥、已交給對象兩步都勾了，會在這裡留 {{ recent_days }} 天，可以復原。{% else %}在訂單頁「收入與支出」下方新增原廠代墊／代轉，或依活動自動掛上後，兩步還沒都完成的會列在這裡。{% endif %}</p>
-  </div>
+  {% with m=manufacturer|paren pending="在訂單頁「收入與支出」下方新增原廠代墊／代轉，或依活動自動掛上後，兩步還沒都完成的會列在這裡。" %}
+  {% if view == "reimburse" %}{% emptystate "none" icon="check" size="small" extra_class="advance-empty" title="沒有還沒撥款的項目"|add:m %}{{ pending }}{% endemptystate %}
+  {% elif view == "handover" %}{% emptystate "none" icon="check" size="small" extra_class="advance-empty" title="沒有還沒交付的項目"|add:m %}{{ pending }}{% endemptystate %}
+  {% elif view == "recent" %}{% with t="最近 "|add:recent_days|stringformat:"s"|add:" 天沒有完成的項目"|add:m %}{% emptystate "none" size="small" extra_class="advance-empty" title=t %}原廠已撥、已交給對象兩步都勾了，會在這裡留 {{ recent_days }} 天，可以復原。{% endemptystate %}{% endwith %}
+  {% else %}{% emptystate "none" icon="check" size="small" extra_class="advance-empty" title="沒有未結的項目"|add:m %}{{ pending }}{% endemptystate %}{% endif %}
+  {% endwith %}
   {% endif %}
   {% if view == "reimburse" and advance_editable and rows %}
   {% include "sales/_manufacturer_advance_payout.html" %}

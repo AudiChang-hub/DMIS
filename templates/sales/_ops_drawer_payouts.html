@@ -1,4 +1,4 @@
-{% load sales_format %}{% comment %}T-363 營運總表側邊明細：車行傭金／獎金未給付，依車行列出（項數、金額同營運總表與給付頁的未給付）。{% endcomment %}
+{% load empty_state %}{% load sales_format %}{% comment %}T-363 營運總表側邊明細：車行傭金／獎金未給付，依車行列出（項數、金額同營運總表與給付頁的未給付）。{% endcomment %}
 <div class="ops-drawer" data-drawer-full="{{ full_url }}">
   <p class="ops-drawer__summary"><strong>未給付 {{ count }} 項</strong><small>勾選已給付請到給付頁</small></p>
   {% for group in groups %}
@@ -13,6 +13,6 @@
     </ul>
   </section>
   {% empty %}
-  <div class="empty-state small ops-drawer__empty"><h3>沒有未給付的傭金或獎金</h3><p>車行單領牌後的傭金、獎勵與台數獎金，還沒給付的會列在這裡。</p></div>
+  {% emptystate "none" icon="check" title="目前沒有未給付的傭金或獎金" size="small" extra_class="ops-drawer__empty" %}車行單領牌後的傭金、獎勵與台數獎金，還沒給付的會列在這裡。{% endemptystate %}
   {% endfor %}
 </div>

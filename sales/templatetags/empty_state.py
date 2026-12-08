@@ -108,3 +108,9 @@ def clear_filters_url(context, *keep):
     request = context["request"]
     params = [(key, value) for key in keep for value in request.GET.getlist(key) if value]
     return request.path + ("?" + urlencode(params) if params else "")
+
+
+@register.filter
+def paren(value):
+    """有值時包成全形括號（標題後綴用，例如「（SUZUKI）」），沒有值時回空字串。"""
+    return f"（{value}）" if value else ""

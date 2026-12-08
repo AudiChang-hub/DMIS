@@ -162,6 +162,15 @@ journalctl -u dmis-next-backup.service -n 100 --no-pager
 只有備份檔存在不代表可還原；重大 migration 或儲存異動前應在隔離環境演練還原。
 舊的 `dmis-next_django_media` volume 是遷移回復點，確認新儲存與還原流程前不得刪除。
 
+### 異地備份到 QNAP（T-406，尚未安裝）
+
+- `dmis-next-offsite-backup.timer` 每小時 15 分執行 `scripts/offsite_backup.sh`：用 `backup_django_data.sh`（只做每日、不清理）在 `offsite-staging/` 產生 dump 與媒體鏡像，再以 restic 加密送到 QNAP 的 rest-server（`--append-only --private-repos`，只在 Tailscale 開埠）。不動本機每日備份資料夾與 `backup-latest.json`。
+- secret 只放 root 專用檔 `/etc/dmis-next/offsite/{repository,password}`（0600），以 `--repository-file`／`--password-file` 傳給 restic；腳本會檢查擁有者與權限，輸出遮掉網址帳密。首次設定用 `scripts/offsite_backup_setup.sh connect|init|recovery-key`。
+- 正式主機只新增快照、不 forget／prune。過期清理用 QNAP 上平常停止的維護服務（`deployment/offsite/qnap-rest-server-maintenance.compose.yml`）加 `scripts/offsite_backup_maintenance.sh`（預設預覽，`--apply` 才刪）。
+- `dmis-next-offsite-restore-drill.timer` 每月 1 日 06:30 執行 `scripts/offsite_restore_drill.py`：取回最新快照（超過 3 小時算失敗），沿用 `restore_drill.py` 的隔離還原與 Django 檢查。
+- 結果寫 `restore-drills/offsite-backup-latest.json`、`offsite-drill-latest.json`；superuser 首頁在異地備份失敗、超過 2 小時沒成功，或異地演練失敗／超過 40 天時提示。檔案不存在（尚未安裝）不提示。
+- 安裝：`sudo scripts/install_django_offsite_backup_timer.sh`（先確認 restic 已裝、secret 檔已建立）。
+
 ### 工作日行事曆
 
 `dmis-next-calendar-sync.timer` 每月 1 日同步當年與次年的政府辦公日曆。下載、網域、

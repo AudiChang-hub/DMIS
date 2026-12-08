@@ -9,7 +9,7 @@ from datetime import date
 
 from django.utils import timezone
 
-from .restore_drill_status import backup_status, restore_drill_status
+from .restore_drill_status import backup_status, offsite_backup_status, offsite_drill_status, restore_drill_status
 
 
 AUDIT_COMPLETED_ON = date(2026, 9, 7)
@@ -33,6 +33,39 @@ def backup_health_alerts():
     drill = restore_drill_status()
     if not drill["success"] and drill["label"] != "還原演練進行中":
         alerts.append(f"{drill['label']}。")
+    alerts.extend(offsite_backup_alerts())
+    return alerts
+
+
+def _local_time(value):
+    return timezone.localtime(value).strftime("%Y/%m/%d %H:%M")
+
+
+def offsite_backup_alerts():
+    """T-406：每小時異地備份失敗／超過 2 小時沒成功、每月異地還原演練失敗／逾期時列出原因。
+
+    還沒啟用異地備份（主機上沒有狀態檔）時不提示。
+    """
+    alerts = []
+    backup = offsite_backup_status()
+    if backup is not None:
+        problem, when = backup["problem"], backup["backup_at"]
+        last = f"最近一次成功在 {_local_time(when)}" if when else "還沒有成功紀錄"
+        if problem == "failed":
+            alerts.append(f"異地備份（QNAP）最近一次執行失敗，{last}。")
+        elif problem == "stale":
+            alerts.append(f"異地備份（QNAP）{last}，已超過 2 小時沒有更新。")
+        elif problem == "invalid":
+            alerts.append("異地備份（QNAP）狀態紀錄無法讀取，請管理者檢查。")
+    drill = offsite_drill_status()
+    if drill is not None:
+        messages = {
+            "failed": "異地還原演練失敗，請管理者檢查。",
+            "stale": "異地還原演練紀錄逾期，請檢查排程。",
+            "invalid": "異地還原演練紀錄無法讀取，請管理者檢查。",
+        }
+        if drill["problem"] in messages:
+            alerts.append(messages[drill["problem"]])
     return alerts
 
 

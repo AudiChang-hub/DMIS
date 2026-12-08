@@ -56,3 +56,73 @@ def backup_status():
         return {"backup_at": when, "stale": datetime.now(timezone.utc) - when > BACKUP_STALE_AFTER}
     except (OSError, ValueError, KeyError, TypeError, OverflowError):
         return {"backup_at": None, "stale": True}
+
+
+OFFSITE_BACKUP_STATUS_FILENAME = "offsite-backup-latest.json"
+OFFSITE_BACKUP_STALE_AFTER = timedelta(hours=2)
+OFFSITE_DRILL_STATUS_FILENAME = "offsite-drill-latest.json"
+OFFSITE_DRILL_STALE_AFTER = timedelta(days=40)
+
+
+def _aware(value):
+    when = datetime.fromisoformat(value)
+    if when.tzinfo is None:
+        raise ValueError("缺少時區")
+    return when
+
+
+def _read_offsite(filename):
+    """讀異地備份（T-406）狀態檔；檔案不存在代表還沒啟用異地備份，傳回 None。"""
+    path = settings.RESTORE_DRILL_STATUS_PATH
+    if not path:
+        return None
+    try:
+        with Path(path).with_name(filename).open(encoding="utf-8") as stream:
+            raw = json.loads(stream.read(2048))
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError):
+        return {}
+    return raw if isinstance(raw, dict) else {}
+
+
+def offsite_backup_status():
+    """每小時異地備份（scripts/offsite_backup.sh 寫的狀態檔）。
+
+    傳回 None（未啟用）或 {"problem": None／"failed"／"stale"／"invalid", "backup_at": 最近一次成功時間}。
+    """
+    raw = _read_offsite(OFFSITE_BACKUP_STATUS_FILENAME)
+    if raw is None:
+        return None
+    try:
+        status = raw["status"]
+        backup_at = None if raw.get("backup_at") is None else _aware(raw["backup_at"])
+        if status not in ("success", "failed"):
+            raise ValueError("未知狀態")
+    except (KeyError, ValueError, TypeError, OverflowError):
+        return {"problem": "invalid", "backup_at": None}
+    if status == "failed":
+        return {"problem": "failed", "backup_at": backup_at}
+    if backup_at is None or datetime.now(timezone.utc) - backup_at > OFFSITE_BACKUP_STALE_AFTER:
+        return {"problem": "stale", "backup_at": backup_at}
+    return {"problem": None, "backup_at": backup_at}
+
+
+def offsite_drill_status():
+    """每月異地還原演練（scripts/offsite_restore_drill.py）；格式同上，進行中不算問題。"""
+    raw = _read_offsite(OFFSITE_DRILL_STATUS_FILENAME)
+    if raw is None:
+        return None
+    try:
+        status = raw["status"]
+        checked_at = _aware(raw["checked_at"])
+        if status not in ("success", "failed", "running"):
+            raise ValueError("未知狀態")
+    except (KeyError, ValueError, TypeError, OverflowError):
+        return {"problem": "invalid", "checked_at": None}
+    if status == "failed":
+        return {"problem": "failed", "checked_at": checked_at}
+    age = datetime.now(timezone.utc) - checked_at
+    if age > (timedelta(hours=1) if status == "running" else OFFSITE_DRILL_STALE_AFTER):
+        return {"problem": "stale", "checked_at": checked_at}
+    return {"problem": None, "checked_at": checked_at}

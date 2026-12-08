@@ -117,7 +117,10 @@ def run(page, base, out, assets, facts):
     page.click(submit)
     page.wait_for_load_state("networkidle")
     page.wait_for_timeout(800)
-    page.screenshot(path=str(out / "11-submitted.jpg"), type="jpeg", quality=82, clip={"x": 0, "y": 0, "width": 1440, "height": 1030})
+    # T-467：成立頁最上面多了價款明細，截到簽署方式二選一的下緣，文章說的「這次要怎麼簽」才看得到。
+    bottom = page.evaluate("()=>{const r=document.querySelector('.sign-choice').getBoundingClientRect(); return r.bottom+scrollY}")
+    page.screenshot(path=str(out / "11-submitted.jpg"), type="jpeg", quality=82, full_page=True,
+                    clip={"x": 0, "y": 0, "width": 1440, "height": max(1030, int(bottom) + 24)})
     order = re.search(r"/(\d+)/$", page.url)
     if not order:
         raise RuntimeError("沒有進到訂單成立頁：" + page.url)

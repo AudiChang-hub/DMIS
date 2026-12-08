@@ -208,7 +208,8 @@ def sign(page, base, out, assets, facts):
     name = mark(page, "text=簽署人姓名", "signer", ".field, label, div[class]")
     pad = mark(page, "canvas", "pad")
     submit = mark(page, "button:has-text('確認簽署')", "sign-submit")
-    shot(page, out / "02-documents.jpg", [{"sel": docs, "n": 3, "pad": 2}], margin=30, max_height=400)
+    # T-467：標題列下方的「訂購單版本」也要入鏡（文章第 2 步提到）。
+    shot(page, out / "02-documents.jpg", [{"sel": docs, "n": 3, "pad": 2}], margin=100, max_height=400)
     shot(page, out / "03-sign.jpg", [{"sel": name, "n": 4}, {"sel": pad, "n": 5}, {"sel": submit, "n": 6}], margin=30, max_height=900)
     return {}
 

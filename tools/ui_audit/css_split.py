@@ -83,7 +83,7 @@ BATCHES = {
         {"css": "order-list.css", "title": "訂單列表篩選與排序（T-242 自 app.css 搬出）",
          "prefixes": ("order-sort", "order-filter", "order-drilldown", "sort-chip", "order-list"),
          "pages": ("sales/order_list.html",),
-         "keep": (".order-filter-bar", ".order-filter-bar input, .order-filter-bar select", ".order-drilldown > a:not(.button)",
+         "keep": (".order-filter-bar", ".order-filter-bar input, .order-filter-bar select",
                   ".order-list-hero .hero-actions > .button", ".order-filter-open", ".order-sort-open")},
         {"css": "inventory-list.css", "title": "庫存列表（T-242 自 app.css 搬出）",
          "prefixes": ("inventory-sort", "inventory-filters", "inventory-priority", "inventory-table",

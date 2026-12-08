@@ -5459,7 +5459,7 @@ html[aria-busy="true"], html[aria-busy="true"] body { cursor: progress; }
 @keyframes order-filter-sheet-in { from { transform: translateY(32px); opacity: 0; } }
 /* T-252 擴大範圍（使用者 2026-11-19：「分類頁籤和排序也一起壓縮，只改手機版」）：
    分類頁籤改一列可橫向滑動的小標籤（目前分類反白並捲進畫面）；排序收成「排序：目前排序 ▾」，點開從底部升起面板。電腦版不變。 */
-.order-sort-open, .order-sort-sheet__head, .order-more-only { display: none; }
+.order-sort-open, .order-sort-sheet__head { display: none; }
 @media (max-width: 860px) {
   .order-results .order-scope-tabs {
     display: flex; margin-bottom: var(--space-3); padding: var(--space-1); gap: var(--space-1);
@@ -5474,8 +5474,8 @@ html[aria-busy="true"], html[aria-busy="true"] body { cursor: progress; }
     color: var(--ink); text-decoration: none;
   }
   html.has-order-sort-open { overflow: hidden; }
-  /* 追加三項（使用者 2026-11-19「三項都做」）：「訂單管理」小字收起；「未完成草稿」改在「更多操作」裡（同一權限 order_create）；
-     「共 N 張訂單」與「每頁顯示」併成一行。 */
+  /* 追加三項（使用者 2026-11-19「三項都做」）：「訂單管理」小字收起；「共 N 張訂單」與「每頁顯示」併成一行。
+     原本也放進「更多操作」的「未完成草稿」已由 T-456 移除：草稿入口只留頁籤列最後一格「草稿」（T-453）。 */
 }
 @media (prefers-reduced-motion: reduce) {.order-results .order-scope-tabs { scroll-behavior: auto; } }
 /* T-382：多了「全部」共五張卡。電腦版固定排成一列等寬（不會折成 4＋1）；601–1199px 卡片較窄，收起提示小字讓五張完整顯示。只限全部訂單頁。 */
@@ -6213,9 +6213,6 @@ main { animation: page-fade var(--dur-3) var(--ease-out); }
 .empty-state:not(:has(.empty-state__icon))::before { display: block; width: 56px; height: 56px; margin-bottom: var(--stack-gap-sm); content: ""; background: color-mix(in srgb, var(--forest) 12%, var(--surface)); border-radius: var(--radius-lg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--forest) 18%, transparent); }
 .empty-state:not(:has(.empty-state__icon))::after { position: absolute; top: calc(var(--empty-pad) + 14px); left: 50%; width: 28px; height: 28px; content: ""; background: var(--action-text); transform: translateX(-50%); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 13h4l2 3h6l2-3h4'/%3E%3Cpath d='M5 6h14l2 7v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 13h4l2 3h6l2-3h4'/%3E%3Cpath d='M5 6h14l2 7v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5z'/%3E%3C/svg%3E") center / contain no-repeat; }
 
-/* ===== 設計系統 2.0：訂單清單（捷徑膠囊） ===== */
-.order-drilldown > a:not(.button) { display: inline-flex; min-height: 36px; padding: 0 var(--space-4); align-items: center; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-pill); box-shadow: 0 1px 2px color-mix(in srgb, var(--shadow-ink) 5%, transparent); font-size: var(--text-sm-plus); font-weight: 700; text-decoration: none; transition: background-color var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out); }
-
 /* ===== 設計系統 2.0：手機底部選單（不透明底、目前頁面墨黑膠囊）與窄螢幕卡片 ===== */
 @media (max-width: 1100px) {
   .mobile-nav { background: linear-gradient(var(--header-surface), var(--header-surface)), var(--paper); border-top: 1px solid var(--header-border); box-shadow: 0 -8px 24px color-mix(in srgb, var(--shadow-ink) 6%, transparent); }
@@ -6534,7 +6531,7 @@ main { animation: page-fade var(--dur-3) var(--ease-out); }
 }
 @media (max-width: 600px) {
   /* 每顆至少半列寬；字太長放不下半列時自己佔一整列，所以每一列都是等寬兩顆或滿寬一顆。 */
-  :is(.hero-actions > .button, .hero-actions > form, .order-drilldown > a:not(.button), .order-drilldown > .button) { flex: 1 1 calc(50% - var(--space-3) / 2); min-height: var(--control-h); padding-inline: var(--space-3); justify-content: center; font-size: var(--text-sm-plus); white-space: nowrap; }
+  :is(.hero-actions > .button, .hero-actions > form, .order-drilldown > .button) { flex: 1 1 calc(50% - var(--space-3) / 2); min-height: var(--control-h); padding-inline: var(--space-3); justify-content: center; font-size: var(--text-sm-plus); white-space: nowrap; }
   .hero-actions > form > .button { width: 100%; min-height: var(--control-h); }
 }
 

@@ -144,8 +144,6 @@
   .order-sort-sheet .order-sort-mobile a:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: -2px; }
   .order-sort-sheet .sort-chip-list { margin: 0; }
   .order-list-hero .eyebrow { display: none; }
-  .order-list-hero .hero-actions > .order-more-only { display: flex; }
-  .order-drilldown > .order-drilldown__drafts { display: none; }
   .order-drilldown:not(:has(> strong)), .order-drilldown.order-drilldown--chips { display: none; }
   .order-results .order-list-summary { min-height: 0; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
   .order-results .order-list-summary__controls { width: auto; margin-left: auto; }
@@ -169,7 +167,6 @@
 .order-list-summary, .order-sort-controls { padding-inline: var(--card-pad); }
 .order-sort-table :is(th, td):first-child { padding-left: var(--card-pad); }
 .order-sort-table :is(th, td):last-child { padding-right: var(--card-pad); }
-.order-drilldown > a:not(.button):hover { background: var(--surface-soft); border-color: var(--line-strong); }
 @media (max-width: 600px) {
   .order-drilldown > strong { flex: 1 1 100%; }
 }

@@ -120,16 +120,21 @@ class OrderListTabsAndSortMobileTests(SimpleTestCase):
 class OrderListExtraCompressionTests(SimpleTestCase):
     """使用者 2026-11-19：「三項都做」——訂單數與每頁筆數一行、未完成草稿併進更多操作、收起「訂單管理」小字。"""
 
-    def test_drafts_link_moves_into_more_actions_with_same_permission(self):
+    def test_drafts_entry_is_tab_not_more_menu_item(self):
+        # T-456（使用者選 A）：草稿入口只留頁籤列最後一格「草稿」（T-453，同一個網址、顯示條件涵蓋 order_create），
+        # 「更多操作」裡重複的「未完成草稿」拿掉。頁籤本身由 test_order_list_draft_tab_t453 守住，入口照樣在。
         page = TEMPLATE.read_text(encoding="utf-8")
         actions = re.search(r'<div class="hero-actions" id="order-list-actions">(.*?)</div>', page).group(1)
-        self.assertIn("{% if_access 'order_create' %}<a class=\"button ghost order-more-only\" href=\"{% url 'order_list' %}?drafts=1#drafts\">未完成草稿</a>{% endif_access %}", actions)
+        self.assertNotIn("drafts=1", actions)
+        self.assertNotIn("order-more-only", page)
+        self.assertIn("data-order-drafts-tab", page)
 
-    def test_mobile_rules_and_desktop_hides_menu_only_link(self):
+    def test_mobile_extra_compression_rules(self):
         css = order_list_css()
-        self.assertIn(".order-sort-open, .order-sort-sheet__head, .order-more-only { display: none; }", css)
+        # T-456：.order-more-only 已沒有元素，從這條電腦版隱藏規則拿掉；排序鈕與面板標頭照舊在電腦版隱藏。
+        self.assertIn(".order-sort-open, .order-sort-sheet__head { display: none; }", css)
         block = css[css.index("/* 追加三項"):]
         self.assertIn(".order-list-hero .eyebrow { display: none; }", block)
-        self.assertIn(".order-list-hero .hero-actions > .order-more-only { display: flex; }", block)
-        self.assertIn(".order-drilldown > .order-drilldown__drafts { display: none; }", block)
         self.assertIn(".order-results .order-list-summary { min-height: 0; flex-direction: row;", block)
+        for dead in (".order-more-only", ".order-drilldown__drafts"):
+            self.assertNotIn(dead, css)

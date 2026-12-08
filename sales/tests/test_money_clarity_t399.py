@@ -41,6 +41,14 @@ def money(value):
     return f"{value:,.0f}"
 
 
+def ledger_rows(html):
+    """畫面上的價款明細（T-467，_price_ledger.html）：[(種類, 項目連同小字, 金額文字)]。"""
+    block = html.split("data-price-ledger", 1)[1].split("</dl>", 1)[0]
+    pattern = r'<div class="price-ledger__row is-(\w+)"><dt>(.*?)</dt><dd>(.*?)</dd></div>'
+    strip = lambda text: re.sub(r"<[^>]+>", "", text).strip()
+    return [(kind, strip(label), strip(value)) for kind, label, value in re.findall(pattern, block)]
+
+
 class MoneyFixtures(TestCase):
     setUp_lifecycle = lifecycle.OrderLifecycleTests.setUp
     make_order = lifecycle.OrderLifecycleTests.make_order
@@ -194,12 +202,22 @@ class IntakeBalanceA06Tests(TestCase):
     DEPOSIT = dict(deposit_amount="5000", deposit_date="2026-12-03", deposit_method="cash")
 
     def confirm_amounts(self, draft):
+        """確認頁最上面的金額：T-467 起是「價款明細」，回傳 [(種類, 項目連同小字, 金額文字)]；車行單沒有這段，回傳 None。"""
         page = self.client.get(reverse("order_create"), {"draft": draft.pk, "step": "confirm"}).content.decode()
         summary = page.split("wizard-summary", 1)[1].split("</section>", 1)[0]
-        if "wizard-summary__amounts" not in summary:
+        if "data-price-ledger" not in summary:
             return None, summary
-        block = summary.split("wizard-summary__amounts", 1)[1].split("wizard-summary__block", 1)[0]
-        return re.findall(r"<dt>(.*?)</dt><dd>(.*?)</dd>", block), summary
+        self.assertNotIn("wizard-summary__amounts", summary)  # 舊的三列金額只在加總對不上時才用
+        return ledger_rows(summary), summary
+
+    def submitted_rows(self, order):
+        """成立頁的價款明細列；與訂購單同一份（contract_ledger）。"""
+        from sales.services.contract_ledger import contract_ledger
+
+        submitted = self.client.get(reverse("order_submitted", args=[order.pk]))
+        self.assertEqual(submitted.status_code, 200)
+        self.assertEqual(submitted.context["submitted_ledger"], contract_ledger(order))
+        return ledger_rows(submitted.content.decode()), submitted.content.decode()
 
     def submit(self, draft, **changes):
         self.post("confirm", action="submit", draft=draft, **changes)
@@ -231,29 +249,30 @@ class IntakeBalanceA06Tests(TestCase):
         self.assertTrue(order.plate_insurance_auto)
         amounts = contract_payment_amounts(order)
         self.assertGreater(amounts["hidden_plate"], 0)
-        expected = [("總價（牌險另計）", f"{money(amounts['total'])} 元"), ("已收訂金", "5,000 元"),
-                    ("尾款（牌險另計）", f"{money(amounts['balance'])} 元")]
-        self.assertEqual(rows, expected)
+        # T-467：金額改成價款明細；總價、已收訂金、尾款仍與訂購單 contract_payment_amounts 相同，牌險寫「另計」。
+        self.assertIn(("charge", "牌險費", "另計"), rows)
+        self.assertIn(("total", "總價", f"${money(amounts['total'])}"), rows)
+        self.assertIn(("minus", "已收訂金2026-12-03", "−$5,000"), rows)
+        self.assertEqual(rows[-1], ("due", "尾款（牌險另計）", f"${money(amounts['balance'])}"))
         # 牌險試算金額不出現在確認頁的金額段。
-        self.assertNotIn(money(order.plate_insurance_fee) + " 元", "".join(value for _label, value in rows))
-        submitted = self.client.get(reverse("order_submitted", args=[order.pk]))
-        self.assertEqual(submitted.status_code, 200)
-        self.assertEqual(submitted.context["submitted_amounts"],
-                         [("總價（牌險另計）", amounts["total"], False), ("已收訂金", amounts["deposit"], False),
-                          ("尾款（牌險另計）", amounts["balance"], True)])
-        html = submitted.content.decode()
+        self.assertNotIn(money(order.plate_insurance_fee), "".join(value for _kind, _label, value in rows))
+        submitted_rows, html = self.submitted_rows(order)
+        self.assertEqual(submitted_rows, rows)  # 成立頁與確認頁同一份價款明細
         self.assertIn("測試車主", html)  # 一般帳號列車主
-        self.assertIn(f'<dd class="reception-confirmation__amount is-result">${money(amounts["balance"])}</dd>', html)
 
     def test_typed_plate_has_no_pending_note(self):
         from sales.services.order_contract_pdf import contract_payment_amounts
 
         draft = self.walk_to("confirm", plate_insurance_fee="1200", **self.DEPOSIT)
-        rows, _summary = self.confirm_amounts(draft)
+        rows, summary = self.confirm_amounts(draft)
         order = self.submit(draft, plate_insurance_fee="1200", **self.DEPOSIT)
         amounts = contract_payment_amounts(order)
-        self.assertEqual(rows, [("總價", f"{money(amounts['total'])} 元"), ("已收訂金", "5,000 元"),
-                                ("尾款", f"{money(amounts['balance'])} 元")])
+        self.assertNotIn("牌險另計", summary.split("data-price-ledger", 1)[1].split("</dl>", 1)[0])
+        self.assertIn(("charge", "牌險費", "$1,200"), rows)
+        self.assertIn(("total", "總價", f"${money(amounts['total'])}"), rows)
+        self.assertIn(("minus", "已收訂金2026-12-03", "−$5,000"), rows)
+        self.assertEqual(rows[-1], ("due", "尾款", f"${money(amounts['balance'])}"))
+        self.assertEqual(self.submitted_rows(order)[0], rows)
 
     def test_installment_rows_follow_contract(self):
         from sales.services.order_contract_pdf import contract_payment_amounts
@@ -263,9 +282,14 @@ class IntakeBalanceA06Tests(TestCase):
         rows, _summary = self.confirm_amounts(draft)
         order = self.submit(draft, plate_insurance_fee="", **INSTALLMENT, **self.DEPOSIT)
         amounts = contract_payment_amounts(order)
-        self.assertEqual(rows, [("總價", f"{money(amounts['total'])} 元"), ("車價分期金額", f"{money(amounts['financed'])} 元"),
-                                ("分期外應收", f"{money(amounts['receivable'])} 元"), ("已收訂金", "5,000 元"),
-                                ("尾款", f"{money(amounts['balance'])} 元")])
+        total_at = rows.index(("total", "總價", f"${money(amounts['total'])}"))
+        self.assertEqual(rows[total_at:], [
+            ("total", "總價", f"${money(amounts['total'])}"),
+            ("minus", "車價分期（由分期公司付）", f"−${money(amounts['financed'])}"),
+            ("total", "分期外應收", f"${money(amounts['receivable'])}"),
+            ("minus", "已收訂金2026-12-03", "−$5,000"),
+            ("due", "尾款", f"${money(amounts['balance'])}")])
+        self.assertEqual(self.submitted_rows(order)[0], rows)
 
     def test_dealer_orders_keep_current_screens(self):
         # 車行單應收要扣傭金、建單前算不出來（B-11 決定不顯示傭金），先不列，待使用者決定。
@@ -278,7 +302,7 @@ class IntakeBalanceA06Tests(TestCase):
         self.assertIsNone(rows)
         self.assertIn("請核對整張訂單", self.client.get(reverse("order_create"), {"draft": draft.pk, "step": "confirm"}).content.decode())
         order = self.submit(draft, **changes)
-        self.assertIsNone(self.client.get(reverse("order_submitted", args=[order.pk])).context["submitted_amounts"])
+        self.assertIsNone(self.client.get(reverse("order_submitted", args=[order.pk])).context["submitted_ledger"])
 
 
 class RefundPreviewA08Tests(MoneyFixtures):

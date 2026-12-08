@@ -5623,10 +5623,6 @@ html[aria-busy="true"], html[aria-busy="true"] body { cursor: progress; }
 .reception-confirmation {max-width:720px;margin:var(--space-6) auto;padding:clamp(24px,4vw,48px);}
 .reception-confirmation dl {display:grid;grid-template-columns:100px minmax(0,1fr);gap:var(--stack-gap-sm);}
 .reception-confirmation dd {margin:0;overflow-wrap:anywhere;}
-/* T-399 A-06：成立頁多了總價與尾款，標籤欄放得下「尾款（牌險另計）」不換行；尾款加粗。 */
-.reception-confirmation dl.reception-confirmation__money {grid-template-columns:minmax(100px,max-content) minmax(0,1fr);column-gap:var(--space-5);}
-.reception-confirmation__amount {font-variant-numeric:tabular-nums;}
-.reception-confirmation .is-result {color:var(--action-text);font-weight:800;}
 /* T-401 A-31：兩顆列印鈕的差別寫在按鈕列下方，小字、和按鈕列同寬。 */
 .reception-confirmation .form-actions-note {margin:var(--space-3) 0 0;color:var(--muted);font-size:var(--text-xs);line-height:1.6;}
 /* T-440 B 案：底色往 surface 調淡（原本 3.98:1、夜藍 2.63:1，改後淺色 5.57、深色 5.26），保留粗框與粗體和其他琥珀色狀態區隔。 */

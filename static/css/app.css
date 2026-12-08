@@ -1686,6 +1686,17 @@ input[type="file"].form-control { padding: var(--space-3); }
   border-bottom: 1px solid var(--line);
 }
 .add-row-button { width: 100%; margin-top: var(--stack-gap-sm); border-style: dashed; }
+/* 訂單頁配件區「＋ 新增配件」旁的「儲存配件」（T-468）：同一排、排高與上方間距不變；鍵上文字就是存檔狀態（order-workspace.js 切換 primary／ghost）。 */
+.accessory-actions { display: flex; gap: var(--space-3); align-items: stretch; margin-top: var(--stack-gap-sm); }
+.accessory-actions .add-row-button { flex: 1 1 auto; width: auto; min-width: 0; margin-top: 0; }
+/* 寬度容得下「✓ 已儲存 HH:MM」，切換狀態時兩顆鍵不左右跳動。 */
+.accessory-save-button { flex: 0 0 auto; min-width: 10.5rem; gap: var(--space-2); white-space: nowrap; }
+.accessory-save-button__check { display: none; flex: 0 0 auto; }
+.accessory-save-button[data-state="saved"] .accessory-save-button__check { display: inline-block; }
+.accessory-save-button[aria-disabled="true"] { opacity: .82; cursor: progress; }
+.button.accessory-save-button[data-state="error"], .button.accessory-save-button[data-state="error"]:hover { color: var(--red-ink); background: var(--red-soft); border-color: var(--red-border-strong); }
+/* 手機窄版：兩顆鍵各佔一半，文字不折行。 */
+@media (max-width: 560px) { .accessory-actions > .button { flex: 1 1 0; min-width: 0; padding-inline: var(--space-3); white-space: nowrap; } }
 .fee-subsection { padding-top: 0; }
 .registration-fee-subsection {
   padding: var(--space-4) var(--space-5) var(--space-5);

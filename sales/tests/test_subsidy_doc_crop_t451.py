@@ -53,11 +53,14 @@ def card_params(turn=0):
 
 
 def streamed(response):
-    """FileResponse 讀完要關檔，Windows 才刪得掉暫存的 media 資料夾。"""
-    try:
-        return b"".join(response.streaming_content)
-    finally:
-        response.close()
+    """FileResponse 讀完要關檔，Windows 才刪得掉暫存的 media 資料夾。
+
+    讀完 streaming_content 時，Django test client 的 closing_iterator_wrapper 會在暫時解除
+    close_old_connections 的狀態下呼叫 response.close() 關檔。不要自己再 response.close()：
+    那會觸發 request_finished → close_old_connections，在 PostgreSQL 上關掉測試交易中的連線，
+    同一個 TestCase 之後的測試都會 "the connection is closed"（SQLite 記憶體資料庫不會真的關，本機測不出）。
+    """
+    return b"".join(response.streaming_content)
 
 
 def jpeg_size(content):

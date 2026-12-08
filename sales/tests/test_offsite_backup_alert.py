@@ -99,6 +99,45 @@ class OffsiteBackupAlertTests(_OffsiteFolderMixin, SimpleTestCase):
         self.assertIn("異地備份（QNAP）最近一次執行失敗", alerts[2])
 
 
+class QnapMaintenanceAlertTests(_OffsiteFolderMixin, SimpleTestCase):
+    """QNAP 每月自動清理：正式主機每小時從異地倉庫讀到的維護紀錄寫在異地備份狀態檔裡。"""
+
+    def test_recent_successful_maintenance_has_no_alert(self):
+        backup = self.backup(maintenance_at=_iso(days=39), maintenance_status="success")
+        with self.status_folder(backup=backup):
+            self.assertEqual(backup_health_alerts(), [])
+
+    def test_old_status_format_without_maintenance_fields_is_not_judged(self):
+        with self.status_folder(backup=self.backup()):
+            self.assertEqual(offsite_backup_status()["maintenance_problem"], None)
+            self.assertEqual(backup_health_alerts(), [])
+
+    def test_failed_stale_missing_or_invalid_maintenance_is_reported(self):
+        cases = (
+            ({"maintenance_at": _iso(days=2), "maintenance_status": "failed"},
+             r"^QNAP 每月自動清理最近一次失敗，請檢查 QNAP 上的維護容器。$"),
+            ({"maintenance_at": _iso(days=41), "maintenance_status": "success"},
+             r"^QNAP 每月自動清理最近一次在 \d{4}/\d{2}/\d{2} \d{2}:\d{2}，已超過 40 天沒有執行。$"),
+            ({"maintenance_at": None, "maintenance_status": None},
+             r"^找不到 QNAP 每月自動清理紀錄，請確認 QNAP 上的維護容器已設定。$"),
+            ({"maintenance_at": "2026-12-01T10:00:00", "maintenance_status": "success"},
+             r"^QNAP 每月自動清理紀錄無法讀取，請管理者檢查。$"),
+        )
+        for fields, pattern in cases:
+            with self.subTest(fields=fields), self.status_folder(backup=self.backup(**fields)):
+                alerts = backup_health_alerts()
+                self.assertEqual(len(alerts), 1, alerts)
+                self.assertRegex(alerts[0], pattern)
+
+    def test_backup_failure_and_maintenance_failure_are_both_listed(self):
+        backup = self.backup(status="failed", maintenance_at=_iso(days=1), maintenance_status="failed")
+        with self.status_folder(backup=backup):
+            alerts = backup_health_alerts()
+        self.assertEqual(len(alerts), 2)
+        self.assertIn("異地備份（QNAP）最近一次執行失敗", alerts[0])
+        self.assertIn("QNAP 每月自動清理最近一次失敗", alerts[1])
+
+
 class DashboardOffsiteAlertTests(_OffsiteFolderMixin, TestCase):
     def setUp(self):
         self.admin = get_user_model().objects.create_superuser("t406-root", password="unused-pass-406")

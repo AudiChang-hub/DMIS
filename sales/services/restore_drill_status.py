@@ -100,12 +100,42 @@ def offsite_backup_status():
         if status not in ("success", "failed"):
             raise ValueError("未知狀態")
     except (KeyError, ValueError, TypeError, OverflowError):
-        return {"problem": "invalid", "backup_at": None}
+        return {"problem": "invalid", "backup_at": None, **_NO_MAINTENANCE_INFO}
+    maintenance = _maintenance_info(raw)
     if status == "failed":
-        return {"problem": "failed", "backup_at": backup_at}
+        return {"problem": "failed", "backup_at": backup_at, **maintenance}
     if backup_at is None or datetime.now(timezone.utc) - backup_at > OFFSITE_BACKUP_STALE_AFTER:
-        return {"problem": "stale", "backup_at": backup_at}
-    return {"problem": None, "backup_at": backup_at}
+        return {"problem": "stale", "backup_at": backup_at, **maintenance}
+    return {"problem": None, "backup_at": backup_at, **maintenance}
+
+
+OFFSITE_MAINTENANCE_STALE_AFTER = timedelta(days=40)
+_NO_MAINTENANCE_INFO = {"maintenance_problem": None, "maintenance_at": None}
+
+
+def _maintenance_info(raw):
+    """QNAP 每月自動清理（T-406）：正式主機每小時從異地倉庫讀到的維護紀錄。
+
+    舊格式沒有這兩個欄位時不判斷；有欄位時，失敗、找不到紀錄或超過 40 天都算問題。
+    """
+    if "maintenance_status" not in raw and "maintenance_at" not in raw:
+        return dict(_NO_MAINTENANCE_INFO)
+    try:
+        status = raw.get("maintenance_status")
+        when = None if raw.get("maintenance_at") is None else _aware(raw["maintenance_at"])
+        if status not in (None, "success", "failed"):
+            raise ValueError("未知狀態")
+    except (ValueError, TypeError, OverflowError):
+        return {"maintenance_problem": "invalid", "maintenance_at": None}
+    if status == "failed":
+        problem = "failed"
+    elif when is None:
+        problem = "missing"
+    elif datetime.now(timezone.utc) - when > OFFSITE_MAINTENANCE_STALE_AFTER:
+        problem = "stale"
+    else:
+        problem = None
+    return {"maintenance_problem": problem, "maintenance_at": when}
 
 
 def offsite_drill_status():

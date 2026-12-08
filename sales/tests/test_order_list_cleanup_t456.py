@@ -45,7 +45,7 @@ class MoreMenuDraftLinkRemovedTests(TestCase):
         self.assertNotIn("drafts=1", actions)
         self.assertNotIn("未完成草稿", actions)
         self.assertIn(reverse("order_export"), actions)
-        self.assertIn(f'href="{reverse("order_list")}?drafts=1#drafts" data-order-drafts-tab', html)
+        self.assertIn(f'href="{reverse("order_list")}?drafts=1" data-order-drafts-tab', html)
 
     def test_orders_only_account_gets_empty_menu_and_still_reaches_drafts(self):
         self.client.force_login(self.limited)
@@ -54,7 +54,7 @@ class MoreMenuDraftLinkRemovedTests(TestCase):
         html = response.content.decode()
         self.assertEqual(menu(html), "", "只有訂單權限時，選單裡原本只有「未完成草稿」，拿掉後是空的")
         self.assertIn('data-order-more-toggle aria-expanded="false" aria-controls="order-list-actions">更多操作', html)
-        self.assertIn(f'href="{reverse("order_list")}?drafts=1#drafts" data-order-drafts-tab', html)
+        self.assertIn(f'href="{reverse("order_list")}?drafts=1" data-order-drafts-tab', html)
 
 
 class OrderListDeadCssRemovedTests(SimpleTestCase):

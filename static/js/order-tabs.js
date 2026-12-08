@@ -41,8 +41,8 @@
       if (push) history.pushState({orderResults: true}, "", url);
       if (revealList) {
         // 換頁時只捲到列表開頭（列表已在畫面上方之外時），不回到頁首。
-        // 直接定位（新頁較短時平滑捲動會被頁高縮減打斷），並留出頂部固定選單的高度。
-        const summary = region.querySelector(".order-list-summary");
+        // 直接定位（新頁較短時平滑捲動會被頁高縮減打斷），並留出頂部固定選單的高度。草稿頁籤（T-460）以草稿區開頭為準。
+        const summary = region.querySelector(".order-list-summary, #drafts");
         const header = document.querySelector(".site-header, header");
         const offset = (header && getComputedStyle(header).position.match(/sticky|fixed/) ? header.getBoundingClientRect().height : 0) + 12;
         if (summary && summary.getBoundingClientRect().top < offset) {
@@ -61,8 +61,8 @@
   region.addEventListener("click", event => {
     if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     const tab = event.target.closest(".order-scope-tabs a[href]");
-    // T-453：「草稿」頁籤要展開列表區外面的草稿區，照一般連結整頁前往（同原「查看草稿」）。
-    if (tab && !tab.hasAttribute("data-order-drafts-tab")) {
+    // T-460：「草稿」頁籤的草稿清單也在列表區裡，和其他頁籤一樣只換這一區，焦點移到選取的頁籤。
+    if (tab) {
       event.preventDefault();
       if (tab.getAttribute("aria-current") !== "page") {
         load(tab.href).then(() => region.querySelector('.order-scope-tabs [aria-current="page"]')?.focus({preventScroll: true}));

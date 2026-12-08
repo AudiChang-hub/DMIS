@@ -79,7 +79,7 @@ class OrderListPageTests(TestCase):
         self.assertIn("<b>1</b>", html.split("order-scope-tab--drafts", 1)[1].split("</a>", 1)[0])
         self.assertNotContains(response, "order-draft-summary")
         # 草稿入口照舊在。
-        self.assertContains(response, "?drafts=1#drafts")
+        self.assertContains(response, '?drafts=1" data-order-drafts-tab')
 
 
 class OrderFormPageTests(TestCase):

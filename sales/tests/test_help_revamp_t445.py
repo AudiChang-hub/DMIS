@@ -2,6 +2,7 @@
 HelpSeen 看過紀錄與首頁 3 步導覽（非 admin 沒看過才自動跑）。"""
 import json
 from pathlib import Path
+from unittest.mock import patch
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -16,6 +17,34 @@ from sales.models import HelpSeen
 
 DAILY = [task.title for task in TASKS if not task.admin]
 ADMIN = [task.title for task in TASKS if task.admin]
+
+# 「最近的新功能」受眾過濾用的固定假版本（不是正式版本歷程），規則格式同 audience_content.RELEASE_RULES。
+FAKE_RELEASES = (
+    {"version": "9.4.0", "date": "2099-01-04", "title": "假版本 9.4.0", "changes": (
+        {"kind": "新增", "items": ("訂單列表的假新功能。", "所有人都看得到的假新功能。")},
+        {"kind": "改善", "items": ("訂單列表的假改善。",)},
+    )},
+    {"version": "9.3.0", "date": "2099-01-03", "title": "假版本 9.3.0", "changes": (
+        {"kind": "新增", "items": ("報表中心的月份堆疊圖：假說明。",)},
+    )},
+    {"version": "9.2.0", "date": "2099-01-02", "title": "假版本 9.2.0", "changes": (
+        {"kind": "改善", "items": ("所有人都看得到的假改善，不是「新增」。",)},
+    )},
+    {"version": "9.1.0", "date": "2099-01-01", "title": "假版本 9.1.0", "changes": (
+        {"kind": "新增", "items": ("配件可以一次新增很多項：假說明。",)},
+    )},
+    {"version": "9.0.0", "date": "2099-01-01", "title": "假版本 9.0.0", "changes": (
+        {"kind": "新增", "items": ("所有人都看得到的舊的假新功能。",)},
+    )},
+)
+FAKE_RELEASE_RULES = {
+    ("9.4.0", "新增"): [("order_list", "internal"), ()],
+    ("9.4.0", "改善"): [("order_list", "internal")],
+    ("9.3.0", "新增"): [("report_center", "internal")],
+    ("9.2.0", "改善"): [()],
+    ("9.1.0", "新增"): [("accessory_product_list", "internal")],
+    ("9.0.0", "新增"): [()],
+}
 
 
 def staff_user(username, *screens):
@@ -96,19 +125,25 @@ class HelpHomeTests(TestCase):
             self.assertNotContains(page, title)
         self.assertNotContains(page, f'href="{reverse("dealer_payout_list")}"')
 
+    @patch("sales.services.audience_content.RELEASE_RULES", FAKE_RELEASE_RULES)
+    @patch("sales.services.audience_content.RELEASES", FAKE_RELEASES)
     def test_recent_features_follow_the_release_audience(self):
-        """「最近的新功能」只列看得到的「新增」：報表中心的新功能不給沒有報表權限的人看。"""
+        """「最近的新功能」只列看得到的「新增」：報表中心的新功能不給沒有報表權限的人看。
+
+        用固定的假版本資料（FAKE_RELEASES）驗受眾過濾，不依賴正式版本歷程：每發一個 MINOR 版不會再壞。"""
         self.client.force_login(get_user_model().objects.create_superuser("admin", password="t445-pass"))
         admin_news = [item["version"] for item in self.client.get(reverse("user_guide")).context["news"]]
-        self.assertEqual(admin_news, ["2.56.0", "2.56.0", "2.55.0"])
+        self.assertEqual(admin_news, ["9.4.0", "9.4.0", "9.3.0"])
         self.client.force_login(staff_user("t445-staff", "orders"))
         page = self.client.get(reverse("user_guide"))
         versions = [item["version"] for item in page.context["news"]]
         self.assertTrue(versions)
-        self.assertNotIn("2.55.0", versions)
-        self.assertNotIn("2.53.0", versions)
+        self.assertNotIn("9.3.0", versions)  # 報表中心的新功能
+        self.assertNotIn("9.1.0", versions)  # 配件的新功能
         self.assertNotContains(page, "報表中心的月份堆疊圖")
         self.assertNotContains(page, "配件可以一次新增很多項")
+        # 看得到的照樣列出：跳過看不到的版本、也跳過沒有「新增」的版本，補到 3 則
+        self.assertEqual(versions, ["9.4.0", "9.4.0", "9.0.0"])
 
     def test_dashboard_black_start_card_is_removed(self):
         self.client.force_login(get_user_model().objects.create_superuser("admin", password="t445-pass"))

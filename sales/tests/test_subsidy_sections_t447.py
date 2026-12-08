@@ -134,15 +134,15 @@ class SectionLayoutTests(T447Helpers):
                     self.assertIn("data-old-owner-field hidden", self.row_tag(old, document_type))
                 self.assertNotIn('name="document_type" value="old_owner_id_front"', self.card(html))
 
-    def test_same_owner_merged_bankbook_in_new_section_and_list_unchanged(self):
+    def test_same_owner_merged_bankbook_in_new_section_and_list_empty(self):
         self.login_admin()
         html = self.page(self.make_case("same"))
         new, old = self.group(html, "new"), self.group(html, "old")
         self.assertIn('data-tradein-doc="old_owner_bankbook"', new)
         self.assertNotIn('data-tradein-doc="old_owner_bankbook"', old)
         self.assertIn("存摺封面（新舊車主同一人）", self.pair(html, "old_owner_bankbook"))
-        # 清單照 T-428 留舊車主身分證正反面（沿用下訂附件），這次不改。
-        self.assertEqual(self.list_types(html), ["old_owner_id_front", "old_owner_id_back"])
+        # T-466：清單不再重複列舊車主身分證正反面（沿用的就是上方新車主區的車主身分證）。
+        self.assertEqual(self.list_types(html), [])
 
     def test_different_owner_rows_in_old_section(self):
         self.login_admin()

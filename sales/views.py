@@ -2591,7 +2591,8 @@ def _tradein_card_documents(order, rows, documents, evidence):
     「已上傳 n／m」件數與附件分頁的文件格都照 subsidy_document_rows，不受影響。
     - 有汰舊、新舊車主不同人：舊車主證件正反面、存摺、新車主存摺、行照、報廢證明、回收管制聯都搬進卡片，清單只剩聲明書。
     - 有汰舊、同一人：新舊存摺合成一列（顯示順序 舊車主存摺 → 新車主存摺 → 下訂附件，按「拍照／上傳」存成
-      舊車主存摺封面，跟現行件數規則一致）；舊車主證件正反面照舊留在清單（沿用下訂附件）。
+      舊車主存摺封面，跟現行件數規則一致）；舊車主證件正反面不再列在清單（T-466，沿用的就是新車主區的車主身分證），
+      真的上傳過的才留在清單。
     - 沒有汰舊（T-447）：跟同一人一樣排（系統固定新舊車主同一人），新車主存摺封面與行照、報廢證明、回收管制聯在卡片；
       舊車主證件、存摺不再列在清單（沿用的其實是新車主的下訂附件），真的上傳過的才留在清單，檔案不會看不到。
     T-447（使用者 2026-12-07）：卡片分「新車主」「舊車主與舊車」兩區；新車主區最上面兩列預覽新車主下訂時的身分證正反面
@@ -2654,6 +2655,10 @@ def _tradein_card_documents(order, rows, documents, evidence):
     moved = {key for key, card in cards.items() if not card["inactive"]} | {T.NEW_OWNER_BANKBOOK}
     if not order.is_trade_in_subsidy:
         moved |= {key for key in (T.OLD_OWNER_ID_FRONT, T.OLD_OWNER_ID_BACK, T.OLD_OWNER_BANKBOOK) if not documents.get(key)}
+    elif order.old_owner_same_as_owner:
+        # T-466（使用者 2026-12-08）：同一人時「沿用下訂附件」的舊車主身分證就是上方新車主區的車主身分證，清單不再重複列；
+        # 真的上傳過的才留在清單，檔案不會看不到。件數照 subsidy_document_rows，不變。
+        moved |= {key for key in (T.OLD_OWNER_ID_FRONT, T.OLD_OWNER_ID_BACK) if not documents.get(key)}
     cards = {str(key): card for key, card in cards.items()}
     cards["new_owner_id_front"] = preview("id_front", "身分證正面", "車主身分證正面")
     cards["new_owner_id_back"] = preview("id_back", "身分證反面", "車主身分證反面")

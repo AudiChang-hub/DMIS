@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
@@ -78,6 +78,15 @@ def order_intake_attachment(request, pk):
         get_object_or_404(customer_orders(request.user), pk=attachment.order_id)
     else:
         get_object_or_404(scoped_drafts(request.user), pk=attachment.draft_id)
+    from sales.services import file_thumbnail
+    # T-450：縮圖格要 ?size=thumb（長邊 640、不帶 EXIF）；權限已在上面檢查，PDF 與其他檔照舊。
+    thumbnail = file_thumbnail.thumbnail_bytes(attachment.file, attachment.name) if file_thumbnail.wants_thumbnail(request) else None
+    if thumbnail:
+        response = HttpResponse(thumbnail, content_type="image/jpeg")
+        response["Content-Disposition"] = 'inline; filename="thumb.jpg"'
+        response["Cache-Control"] = "private, no-store"
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
     try:
         stream = attachment.file.open("rb")
     except FileNotFoundError:

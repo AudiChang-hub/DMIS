@@ -16,7 +16,13 @@
     // 替換後網址不變，瀏覽器會沿用同頁已載入的舊縮圖（T-128）；用存檔名當版本，換檔就換網址。
     if (link.dataset.previewName) url.searchParams.set('v', link.dataset.previewName);
     const button = document.createElement('button'); button.type = 'button'; button.className = 'document-thumbnail'; button.setAttribute('aria-label', `放大 ${name}`);
-    if (image) { const img = document.createElement('img'); img.src = url.href; img.alt = name; img.loading = 'lazy'; button.append(img); }
+    if (image) {
+      // T-450：縮圖格只要小圖，向伺服器要 ?size=thumb（長邊 640）；放大與「下載檔案」照舊是原檔。
+      // 已指定 card=1／size=view 的連結（車主與證件、附件分頁）維持原本網址。
+      const thumb = new URL(url.href);
+      if (!thumb.searchParams.has('card') && !thumb.searchParams.has('size')) thumb.searchParams.set('size', 'thumb');
+      const img = document.createElement('img'); img.src = thumb.href; img.alt = name; img.loading = 'lazy'; button.append(img);
+    }
     else {
       // 可解析的 PDF 才預覽；伺服器標示無法預覽時改成說明，只留下載。
       const frame = document.createElement('iframe'); frame.title = `${name} 第一頁`; frame.loading = 'lazy'; frame.tabIndex = -1; button.append(frame);

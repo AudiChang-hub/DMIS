@@ -5,6 +5,7 @@
 放到本店其他門市改用「實際位置」，車仍是庫存，不能調出（使用者 2026-11-24）。
 """
 from datetime import date
+from html.parser import HTMLParser
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -32,6 +33,32 @@ from sales.services.home_stores import home_store_choices
 from sales.services.transfer_signoff import name_suggestions
 
 HOME = ["store:yusheng", "store:yongzhan"]
+
+
+class _PickerSourceParser(HTMLParser):
+    """依頁面順序收集 <fieldset data-recipient-picker> 內 name="sources" 勾選框的 value。"""
+
+    def __init__(self):
+        super().__init__()
+        self.depth = 0
+        self.values = []
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "fieldset" and (self.depth or "data-recipient-picker" in attrs):
+            self.depth += 1
+        elif self.depth and tag == "input" and attrs.get("name") == "sources":
+            self.values.append(attrs.get("value"))
+
+    def handle_endtag(self, tag):
+        if tag == "fieldset" and self.depth:
+            self.depth -= 1
+
+
+def picker_source_values(html):
+    parser = _PickerSourceParser()
+    parser.feed(html)
+    return parser.values
 
 
 class HomeStoreChoiceTests(TestCase):
@@ -97,7 +124,9 @@ class GiftHomeStoreTests(TestCase):
     def test_picker_lists_home_stores_first_and_dealers_without_them(self):
         response = self.client.get(self.url)
         html = response.content.decode()
-        self.assertLess(html.index('value="store:yusheng"'), html.index(f'value="{self.dealer.pk}"'))
+        # 只在禮品名單 picker 內、name="sources" 的勾選框比順序：全頁搜尋數字 value 會先比對到 picker 前面其他元素（T-475）
+        values = picker_source_values(html)
+        self.assertLess(values.index("store:yusheng"), values.index(str(self.dealer.pk)))
         self.assertIn("本店：永湛", html)
         self.assertEqual(list(response.context["sources"]), [self.dealer])
 

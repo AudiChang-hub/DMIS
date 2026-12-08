@@ -178,12 +178,16 @@ def render_preview_pngs(pdf_bytes, page_indexes, scale=1.6):
     return pngs
 
 
+# 簽署頁預覽專用：A4 約 1786 px 寬，平板 820 CSS px × 2x 螢幕也清楚（T-474）。
+SIGN_PREVIEW_SCALE = 3.0
+
+
 def render_first_copy_previews(pdf_bytes, document):
     """簽署前預覽第一聯的每一頁；配件多時一聯會跨頁，客人要看得到全部內容。"""
     from pypdf import PdfReader
 
     per_copy = max(1, len(PdfReader(BytesIO(pdf_bytes)).pages) // DOCUMENTS[document]["copies"])
-    return render_preview_pngs(pdf_bytes, range(per_copy))
+    return render_preview_pngs(pdf_bytes, range(per_copy), scale=SIGN_PREVIEW_SCALE)
 
 
 @transaction.atomic

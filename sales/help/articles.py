@@ -338,7 +338,7 @@ ARTICLES = (
         steps=(
             Step("頁首 [[全部訂單]]，在「全欄位搜尋」輸入記得的片段，按 [[套用]]。大小寫、空白、「-」「/」都不影響。",
                  "輸入「示範車行丙」，列出 5 張。",
-                 Figure("find-order/01-search.jpg", "全欄位搜尋、篩選與頁籤", "① 搜尋與篩選（含車行／平台），按「套用」才查　② 頁籤：全部／進行中／已交車／已結案／已取消")),
+                 Figure("find-order/01-search.jpg", "全欄位搜尋、篩選與頁籤", "① 搜尋與篩選（含車行／平台），按「套用」才查　② 頁籤：全部／進行中／已交車／已結案／已取消／草稿")),
             Step("看是哪一格符合：列上本來就看得到的欄位（引擎／車身號碼、車號、訂單編號、車色、車行、姓名）符合時，那幾個字會標底色，下面寫「符合：引擎號碼」這類小字；不在列上的欄位在姓名下方另列提示。",
                  "搜「示範車行丙」：車行欄的「示範車行丙」標底色，下面寫「符合：車行」。",
                  Figure("find-order/03-match.jpg", "搜尋結果列上標出符合的字", "③ 符合的字標底色與「符合：…」")),
@@ -364,7 +364,7 @@ ARTICLES = (
         ),
         routes=("order_list", "customer_list", "customer_detail"), replaces=("search-orders", "order-sorting"), access=("order_list",),
         open_route="order_list", open_label="打開全部訂單",
-        depends=("sales/order_list.html",), verified="2.50.4",
+        depends=("sales/order_list.html",), verified="2.57.4",
     ),
     Article(
         slug="sign", title="讓客人簽訂購單", group="daily",

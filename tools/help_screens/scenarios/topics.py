@@ -122,7 +122,7 @@ def find_order(page, base, out, assets, facts):
     page.wait_for_timeout(600)
     search = mark(page, "input[name=q]", "search", "form")
     leaf_text(page, "還沒交車的訂單", "tab-first")
-    leaf_text(page, "含取消待退款與例外結案", "tab-last")
+    leaf_text(page, "尚未送出的下單資料", "tab-last")  # T-473：頁籤列最後一格是「草稿」（T-453），要框進 ②
     tabs = common_parent(page, "[data-help-shot=tab-first]", "[data-help-shot=tab-last]", "tabs")
     shot(page, out / "01-search.jpg", [{"sel": search, "n": 1, "pad": 4}, {"sel": tabs, "n": 2}], margin=24, max_height=820)
     counts = page.evaluate(TEXT, tabs)[:160]

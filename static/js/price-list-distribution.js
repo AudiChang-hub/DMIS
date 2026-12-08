@@ -11,11 +11,16 @@
         signal: controller.signal,
       });
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok || !payload.ok) throw new Error(payload.message || "儲存失敗，請稍後再試。");
+      if (!response.ok || !payload.ok) {
+        throw new Error(payload.message
+          || window.dmisFailure?.fromResponse(response, {what: "這次的修改沒有存進去"})
+          || "儲存失敗，請重新整理頁面確認後再試一次。");
+      }
       return payload;
     } catch (error) {
       if (error.name === "AbortError") throw new Error("儲存等待逾時，請確認網路後再試一次。");
-      throw error;
+      const offline = window.dmisFailure?.fromError(error, {what: "這次的修改沒有存進去"});
+      throw offline ? new Error(offline) : error;
     } finally {
       window.clearTimeout(timeoutId);
     }

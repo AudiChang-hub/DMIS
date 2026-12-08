@@ -90,6 +90,7 @@
       });
       const payload = await response.json().catch(() => ({}));
       if (response.status === 403) payload.message = payload.message || "沒有改位置的權限。";
+      if (!payload.message && !response.ok) payload.message = window.dmisFailure?.fromResponse(response, {what: fields.undo ? "位置沒有復原" : "位置沒有改"}) || "";
       return { ok: response.ok && payload.ok, payload };
     } catch (error) {
       return {
@@ -127,7 +128,7 @@
     delete select.dataset.locationSaving;
     if (!ok) {
       settle(select, payload);
-      showStatus(select, payload.message || "無法改位置，請稍後再試。", { tone: "error" });
+      showStatus(select, payload.message || "無法改位置，請重新整理頁面確認後再試一次。", { tone: "error" });
       return;
     }
     settle(select, payload);
@@ -155,7 +156,7 @@
     delete select.dataset.locationSaving;
     settle(select, payload);
     if (!ok) {
-      showStatus(select, payload.message || "無法復原，請稍後再試。", { tone: "error" });
+      showStatus(select, payload.message || "無法復原，請重新整理頁面確認後再試一次。", { tone: "error" });
       return;
     }
     showStatus(select, `已復原，放回 ${payload.label || previousLabel}`);

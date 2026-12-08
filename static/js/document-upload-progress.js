@@ -1,6 +1,17 @@
 (function () {
   "use strict";
 
+  // 上傳回 5xx（T-472，沿用 T-461 分流）：有查修編號是程式錯誤，重新上傳也不會好；
+  // 沒有編號的 502／503／504 是系統更新中，請店員等一下再選一次檔案（手動上傳不自動重送）。
+  function serverFailureText(request) {
+    const copy = window.dmisFailure;
+    const requestId = request.getResponseHeader("X-Request-ID") || "";
+    if (copy.kind({status: request.status, requestId}) === "unavailable") {
+      return copy.unavailableText({what: "檔案還沒上傳", next: "請等 1 分鐘再選一次檔案上傳"});
+    }
+    return copy.bugText({what: "檔案沒有上傳成功", again: "重新上傳或等待都不會好", requestId});
+  }
+
   function createProgress(form) {
     const row = form.closest(".registration-document-row, [data-upload-row]") || form;
     let panel = row.querySelector("[data-document-upload-progress]");
@@ -101,14 +112,13 @@
       }
       restoreForm(form);
       fileInput.value = "";
-      const traceId = request.getResponseHeader("X-Request-ID");
       let fallback = "上傳失敗，請確認檔案後再試一次。";
       if (request.status === 403) {
         fallback = "登入或安全憑證已失效，請重新整理頁面後再試。";
       } else if (request.status === 413) {
         fallback = "檔案太大，請縮小檔案後再試。";
-      } else if (request.status >= 500 && traceId) {
-        fallback = `系統暫時無法完成上傳（查修編號：${traceId}），請稍後再試。`;
+      } else if (request.status >= 500) {
+        fallback = serverFailureText(request);
       }
       updateProgress(
         panel,
@@ -154,6 +164,7 @@
         let message = payload.message;
         if (!message && request.status === 413) message = "檔案太大，請縮小檔案後再試。";
         if (!message && request.status === 403) message = "登入或安全憑證已失效，請重新整理頁面後再試。";
+        if (!message && request.status >= 500) message = serverFailureText(request);
         resolve({ ok: request.status >= 200 && request.status < 300 && payload.ok, message, redirect: payload.redirect_url });
       });
       request.addEventListener("timeout", () => resolve({ ok: false, message: "上傳逾時，請確認網路後再試一次。" }));

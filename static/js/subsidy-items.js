@@ -135,7 +135,9 @@ document.addEventListener("DOMContentLoaded", () => {
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.ok) {
-        throw new Error(payload.error || "補助狀態未能儲存，請稍後再試。");
+        throw new Error(payload.error
+          || window.dmisFailure?.fromResponse(response, {what: "補助狀態沒有存進去"})
+          || "補助狀態未能儲存，請重新整理頁面確認後再試一次。");
       }
       subsidyForm.dataset.wasEnabled = payload.enabled ? "true" : "false";
       subsidyForm.classList.remove("has-toggle-error");
@@ -149,7 +151,7 @@ document.addEventListener("DOMContentLoaded", () => {
       subsidyToggle.checked = previousEnabled;
       setUploadControls(previousEnabled);
       subsidyForm.classList.add("has-toggle-error");
-      if (toggleMessage) toggleMessage.textContent = error.message;
+      if (toggleMessage) toggleMessage.textContent = window.dmisFailure?.fromError(error, {what: "補助狀態沒有存進去"}) || error.message;
     } finally {
       subsidyToggle.disabled = false;
       subsidyToggle.closest("label")?.removeAttribute("aria-busy");

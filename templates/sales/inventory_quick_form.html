@@ -89,7 +89,22 @@
       color.innerHTML = '<option value="">請先選擇車型</option>';
       return;
     }
-    const response = await fetch(`${colorUrl}?model=${encodeURIComponent(modelId)}`);
+    // 讀不到車色（T-472）：選單改成提示，另跳出原因；不留下舊車型的車色。
+    const failed = reason => {
+      color.innerHTML = '<option value="">車色沒有載入，請重選車型</option>';
+      window.alert(reason);
+    };
+    let response;
+    try {
+      response = await fetch(`${colorUrl}?model=${encodeURIComponent(modelId)}`);
+    } catch (error) {
+      failed(window.dmisFailure?.fromError(error, {what: "車色沒有載入"}) || "車色沒有載入，請確認網路後重選車型。");
+      return;
+    }
+    if (!response.ok) {
+      failed(window.dmisFailure?.fromResponse(response, {what: "車色沒有載入"}) || "車色沒有載入，請重新整理頁面後再選一次車型。");
+      return;
+    }
     const data = await response.json();
     data.results.forEach(item => color.add(new Option(item.name, item.id)));
   }

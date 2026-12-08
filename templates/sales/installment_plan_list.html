@@ -277,11 +277,16 @@
     event.preventDefault(); clearCompanyErrors(); submitButton.disabled = true; submitButton.textContent = "建立中…";
     try {
       const response = await fetch(companyForm.action, {method: "POST", body: new FormData(companyForm), headers: {Accept: "application/json", "X-Requested-With": "XMLHttpRequest"}});
-      const data = await response.json();
-      if (!response.ok || !data.ok) { showCompanyErrors(data.errors || {__all__: [data.error || "暫時無法建立分期公司，請稍後再試。"]}); return; }
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.ok) {
+        showCompanyErrors(data.errors || {__all__: [data.error
+          || window.dmisFailure?.fromResponse(response, {what: "分期公司沒有建立"})
+          || "分期公司沒有建立，請重新整理頁面確認後再試一次。"]});
+        return;
+      }
       addAndSelectCompany(data.company); dialog.close();
     } catch (_error) {
-      showCompanyErrors({__all__: ["連線中斷，已填寫的分期方案仍保留，請稍後再試。"]});
+      showCompanyErrors({__all__: ["網路中斷，分期公司沒有建立；已填寫的分期方案仍保留，請確認網路後再試一次。"]});
     } finally {
       submitButton.disabled = false; submitButton.textContent = "建立並套用";
     }

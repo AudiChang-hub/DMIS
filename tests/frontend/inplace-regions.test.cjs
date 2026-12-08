@@ -49,8 +49,17 @@ test('失敗原因一律中文，伺服器錯誤附查修編號', () => {
   assert.match(failureText(0), /網路中斷/);
   assert.match(failureText(403), /登入或安全憑證已失效/);
   assert.match(failureText(413), /檔案太大/);
-  assert.match(failureText(502, 'abc123'), /查修編號：abc123/);
+  // T-472（PM 2026-12-08 Q4）：JS 提示統一用 T-461 的「查修編號 X（HH:MM）」格式。
+  assert.match(failureText(502, 'abc123'), /查修編號 abc123（\d{2}:\d{2}）/);
   assert.match(failureText(400), /請確認內容/);
+});
+
+test('5xx 依 T-461 分流：有查修編號說重試沒用，沒有編號的 502／503／504 請店員等 1 分鐘再送（T-472）', () => {
+  assert.equal(failureText(500, '7F3A2C9D1B0E', '14:32'),
+    '系統出錯，這次的修改沒有存進去；重試或等待都不會好。畫面上的輸入仍保留，請先記下剛才改了什麼，再通知管理員，並告知查修編號 7F3A2C9D1B0E（14:32）。');
+  [502, 503, 504].forEach(status => assert.equal(failureText(status),
+    '系統正在更新或暫時連不上，這次的修改還沒存。輸入都還在，請等 1 分鐘再送出一次；一直不行再通知管理員。', String(status)));
+  assert.doesNotMatch(failureText(500, '7F3A2C9D1B0E'), /稍後再試/);
 });
 
 test('同一張表單在新舊畫面中用送出網址與文件類型對應，CSRF 不影響', () => {

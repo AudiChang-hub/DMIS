@@ -257,7 +257,8 @@
         });
       });
       request.addEventListener("timeout", () => reject(new Error("上傳逾時，請確認網路後再試。")));
-      request.addEventListener("error", () => reject(new Error("網路連線中斷，檔案未上傳完成，請再試一次。")));
+      // network：讓呼叫端（例如新增訂單草稿）認得是斷線，比照 fetch 的 TypeError 走自動補存（T-472）。
+      request.addEventListener("error", () => reject(Object.assign(new Error("網路連線中斷，檔案未上傳完成，請再試一次。"), {network: true})));
       request.addEventListener("abort", () => reject(new Error("上傳已取消。")));
       request.send(body);
     });

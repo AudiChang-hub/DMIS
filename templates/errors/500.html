@@ -1,12 +1,13 @@
 {% extends "base.html" %}
-{% block title %}系統暫時無法完成操作｜車輛銷售管理{% endblock %}
+{% block title %}系統出錯｜車輛銷售管理{% endblock %}
 {% block content %}
+{# 500 是程式錯誤，重送或等待都不會好（T-461／T-472）；查修編號附伺服器時間，管理員可直接對照 log。 #}
 <section class="card error-page" role="alert">
   <p class="eyebrow">操作未完成</p>
-  <h1>系統暫時無法完成這個動作</h1>
-  <p>這不是你的操作問題。系統已記錄錯誤，請返回上一頁確認資料後再試一次。</p>
+  <h1>系統出錯，這個動作沒有完成</h1>
+  <p>這不是你的操作問題，重新送出或等待都不會好。請按「返回上一頁」看看資料有沒有存進去；沒存到的先記下來，再通知管理員。</p>
   <p class="muted">若你正在建立訂單，已完成的自動草稿仍會保留，不需要重新填寫。</p>
-  {% if request_id %}<p class="support-reference">查修編號：<strong>{{ request_id }}</strong><br><small>若再次發生，請將這組編號與操作時間告知系統管理者。</small></p>{% endif %}
+  {% if request_id %}<p class="support-reference">查修編號：<strong>{{ request_id }}</strong>（{% now "m/d H:i" %}）<br><small>通知管理員時，請附上這組編號和時間。</small></p>{% endif %}
   <div class="form-actions">
     <button class="button ghost" type="button" data-history-back data-fallback-url="{% url 'dashboard' %}">返回上一頁</button>
     <a class="button primary" href="{% url 'dashboard' %}">回到首頁</a>

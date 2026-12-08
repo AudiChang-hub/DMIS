@@ -46,11 +46,19 @@
     return hasErrorMessage ? "rejected" : "saved";
   }
 
-  function failureText(status, traceId) {
+  // 5xx 依 T-461／T-472 分流：有查修編號是程式錯誤（重試沒用），沒有編號的 502／503／504 是系統更新中。
+  // 手動送出的表單不自動重送（避免重複送出），只請店員等一下再送。
+  function failureText(status, traceId, time) {
     if (status === 0) return "網路中斷，資料尚未送出，請再試一次。";
     if (status === 403) return "登入或安全憑證已失效，請另開分頁登入後再試；目前的輸入都還在。";
     if (status === 413) return "檔案太大，請縮小檔案後再試。";
-    if (status >= 500 && traceId) return `系統暫時無法完成（查修編號：${traceId}），請稍後再試。`;
+    if (status >= 500) {
+      const copy = (typeof window !== "undefined" && window.dmisFailure) || require("./request-failure.js");
+      if (copy.kind({status, requestId: traceId}) === "unavailable") {
+        return copy.unavailableText({what: "這次的修改還沒存", next: "輸入都還在，請等 1 分鐘再送出一次"});
+      }
+      return copy.bugText({what: "這次的修改沒有存進去", keep: true, note: "剛才改了什麼", requestId: traceId, time});
+    }
     return "未能完成，請確認內容後再試一次。";
   }
 

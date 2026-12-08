@@ -22,11 +22,14 @@
       });
       const html = await response.text();
       if (mine !== version) return;
-      if (!response.ok) throw new Error("preview");
+      if (!response.ok) throw Object.assign(new Error("preview"), {response});
       target.innerHTML = html;  // 同站伺服器產生的預覽片段（套表列印同一份）
       status.textContent = "";
-    } catch (_) {
-      if (mine === version) status.textContent = "預覽產生失敗，請稍後再試；列印不受影響。";
+    } catch (error) {
+      const failure = window.dmisFailure;
+      const reason = (error.response && failure?.fromResponse(error.response, {what: "預覽沒有產生"}))
+        || failure?.fromError(error, {what: "預覽沒有產生"}) || "預覽沒有產生，請改一下備註再試一次。";
+      if (mine === version) status.textContent = `${reason}列印不受影響。`;
     } finally {
       if (mine === version) desk.setAttribute("aria-busy", "false");
     }

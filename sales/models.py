@@ -3396,6 +3396,9 @@ class SalesOrder(TimeStampedModel):
 
     @property
     def status_label(self):
+        # 中古車的領牌站叫「過戶」（T-469 Q1=A）：只改單張訂單的顯示；篩選、營運總表、匯出照舊叫「待領牌」。
+        if self.status == self.Status.ALLOCATED and self.is_used_transaction:
+            return f"待{self.registration_step_name}"
         return self.STATUS_STAGE_LABELS.get(self.status) or self.get_status_display()
 
     @property
@@ -3466,6 +3469,8 @@ class SalesOrder(TimeStampedModel):
     # 收款列的方式存中文（「刷卡」），訂金存代碼（card）。
     USED_CARD_RECEIPT_METHOD = "刷卡"
     USED_CARD_RECEIPT_ERROR = "中古車的收款不能刷卡，請選現金、匯款或其他。"
+    # 退款也不能刷卡（T-469）：取消結算、例外結案、溢收退款、交車後退車的表單與 create_refund_entry 共用。
+    USED_CARD_REFUND_ERROR = "中古車的退款不能刷卡，請選現金、匯款或其他。"
 
     class SourceType(models.TextChoices):
         STORE = "store", "本店"
@@ -4172,7 +4177,7 @@ class SalesOrder(TimeStampedModel):
     def registration_display(self):
         # 尚未按「確認完成」的日期只是預計日（T-172 A′），加「預計」字樣，避免被當成實際領牌日。
         if not self.registration_date:
-            return '—' if self.is_cancelled_sale else '未領牌'
+            return '—' if self.is_cancelled_sale else f'未{self.registration_step_name}'
         text = self.registration_date.strftime('%Y/%m/%d')
         return text if self.registration_completed_at else f'預計 {text}'
 
@@ -4436,7 +4441,7 @@ class SalesOrder(TimeStampedModel):
     def complete_registration(self, actor_name):
         self.lock_for_update()
         if self.is_registration_complete:
-            raise ValidationError("此訂單已完成領牌。")
+            raise ValidationError(f"此訂單已完成{self.registration_step_name}。")
         missing = self.missing_registration_requirements()
         if missing:
             raise ValidationError("尚缺：" + "、".join(missing))
@@ -5798,8 +5803,13 @@ class RegistrationDocument(TimeStampedModel):
         verbose_name_plural = "領牌文件"
 
     @property
+    def type_label(self):
+        """文件類型名稱；中古車的行照叫「行照照片」（T-469，同 SalesOrder.registration_document_label）。"""
+        return self.order.registration_document_label(self.document_type)
+
+    @property
     def display_name(self):
-        return self.name or self.get_document_type_display()
+        return self.name or self.type_label
 
     def delete_with_file(self):
         stored_file = self.file

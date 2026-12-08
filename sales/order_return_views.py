@@ -8,6 +8,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 from sales.access.services import is_root
+from sales.forms import hide_used_card_refund, refuse_used_card_refund
 from sales.models import OrderOperationsProfile, SalesOrder
 from sales.services.audit_note import NOTE_HELP, NOTE_LABEL
 from sales.services.order_return import (
@@ -75,6 +76,7 @@ class OrderReturnForm(forms.Form):
             self.fields["subsidy_handled"].required = True
         else:
             self.fields.pop("subsidy_handled")
+        hide_used_card_refund(self, order, "refund_method")   # 中古車退款不列刷卡（T-469）
         if confirm_tail(order, vehicle) == CONFIRM_FALLBACK:
             field = self.fields["confirm_identifier"]
             field.label, field.widget.attrs["placeholder"] = f"這台車沒有識別號碼，請輸入「{CONFIRM_FALLBACK}」", CONFIRM_FALLBACK
@@ -93,6 +95,7 @@ class OrderReturnForm(forms.Form):
         refund = manual or (self.received - forfeited)
         if "refund_method" in self.fields and refund > 0 and not data.get("refund_method"):
             self.add_error("refund_method", "有應退金額時，請選擇退款方式。")
+        refuse_used_card_refund(self, data, "refund_method")
         if data.get("confirm_identifier") and not tail_matches(self.order, self.vehicle, data["confirm_identifier"]):
             self.add_error("confirm_identifier", "號碼不符，請對照上方的引擎／車身號碼再輸入一次。")
         return data

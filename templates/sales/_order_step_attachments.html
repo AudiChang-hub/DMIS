@@ -138,7 +138,7 @@
     <div>
       <p class="eyebrow">全部檔案</p>
       <h2>各步驟已上傳的檔案</h2>
-      <small>簽署文件、證件、收款證明、領牌與補助文件都集中在這裡；傳錯的檔可直接刪除（刪除前會確認），已簽署文件保留不能刪。</small>
+      <small>簽署文件、證件、收款證明、{% if order.is_used_transaction %}過戶文件{% else %}領牌與補助文件{% endif %}都集中在這裡；傳錯的檔可直接刪除（刪除前會確認），已簽署文件保留不能刪。</small>
     </div>
   </div>
   {% for group in order_file_groups %}

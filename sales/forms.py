@@ -2539,6 +2539,20 @@ def drop_used_card_choice(choices, *, current, card=SalesOrder.USED_CARD_RECEIPT
     ]
 
 
+def hide_used_card_refund(form, order, field_name="method"):
+    """中古車退款不列刷卡（T-469）：只拿掉選單上的刷卡，欄位仍認得刷卡，送出時由 refuse_used_card_refund 給說明。
+    退款方式都是當下才選、不會有刷卡舊值，所以不用保留（原資料）。"""
+    form.used_card_refund_blocked = used_card_receipt_blocked(order)
+    if form.used_card_refund_blocked and field_name in form.fields:
+        field = form.fields[field_name]
+        field.widget.choices = drop_used_card_choice(field.choices, current=None, card=SalesOrder.PaymentMethod.CARD)
+
+
+def refuse_used_card_refund(form, cleaned, field_name="method"):
+    if getattr(form, "used_card_refund_blocked", False) and cleaned.get(field_name) == SalesOrder.PaymentMethod.CARD:
+        form.add_error(field_name, SalesOrder.USED_CARD_REFUND_ERROR)
+
+
 class PaymentRecordForm(forms.ModelForm):
     receipt_kind = forms.ChoiceField(label="款項分類", choices=PaymentRecord.ReceiptKind.choices, required=False)
     duplicate_confirmed = forms.BooleanField(
@@ -4138,6 +4152,7 @@ class RefundCompletionForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.ledger = ledger_totals(order)
         self.received = self.ledger["customer"]["net"]
+        hide_used_card_refund(self, order)
         # 沒收金額與日期不預填（T-130 第 1 層）：沒收要自己填（不沒收填 0），日期自己選。
         self.fields["forfeited_amount"].required = True
         for field in self.fields.values():
@@ -4159,6 +4174,7 @@ class RefundCompletionForm(forms.Form):
             self.add_error("forfeited_amount", f"沒收金額不可超過已收 {self.received:,.0f} 元。")
         if self.received - forfeited > 0 and not cleaned.get("method"):
             self.add_error("method", "有應退金額時，請選擇退款方式。")
+        refuse_used_card_refund(self, cleaned)
         return cleaned
 
     def clean_proof(self):
@@ -4218,6 +4234,7 @@ class ExceptionCloseForm(forms.Form):
 
         super().__init__(*args, **kwargs)
         self.received = ledger_totals(order)["customer"]["net"]
+        hide_used_card_refund(self, order)
         # 沒收金額與日期不預填（T-130 第 1 層）：沒收要自己填（不沒收填 0），日期自己選。
         self.fields["forfeited_amount"].required = True
         for field in self.fields.values():
@@ -4232,6 +4249,7 @@ class ExceptionCloseForm(forms.Form):
             self.add_error("forfeited_amount", f"沒收金額不可超過已收 {self.received:,.0f} 元。")
         if self.received - forfeited > 0 and not cleaned.get("method"):
             self.add_error("method", "有應退金額時，請選擇退款方式。")
+        refuse_used_card_refund(self, cleaned)
         return cleaned
 
     def clean_proof(self):
@@ -4279,9 +4297,15 @@ class OverpaymentRefundForm(forms.Form):
             first = choices[0][0] if choices else "customer"
             # 金額帶溢收額作建議；退款日期不預填（T-130 第 1 層）。
             self.initial.update({"kind": first, "amount": self.overpaid[first]})
+        hide_used_card_refund(self, order)
         for field in self.fields.values():
             field.widget.attrs.setdefault("class", "form-control")
         apply_mobile_keyboard_attrs(self)
+
+    def clean(self):
+        cleaned = super().clean()
+        refuse_used_card_refund(self, cleaned)
+        return cleaned
 
     @property
     def has_overpayment(self):

@@ -701,6 +701,11 @@
     "default": "此訂單已有車牌號碼、領牌完成紀錄或領牌文件，為避免車輛與文件對錯，請先確認並處理領牌資料。",
     "template": "templates/sales/order_detail.html"
   },
+  "order_detail.a86b456bb9cd": {
+    "page": "訂單內容",
+    "default": "此訂單已有車牌號碼、過戶完成紀錄或過戶文件，為避免車輛與文件對錯，請先確認並處理過戶資料。",
+    "template": "templates/sales/order_detail.html"
+  },
   "order_detail.779374150fc1": {
     "page": "訂單內容",
     "default": "目前沒有其他符合車型及車色的可售庫存。",

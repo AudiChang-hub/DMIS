@@ -117,7 +117,14 @@ def _order_overrides(profile):
     return labels, hints
 
 
-def _block(groups, profile, form, manual, overrides=({}, {})):
+def _group_titles(order):
+    """群組名稱依訂單調整（只影響顯示）：中古車的領牌步驟叫過戶，「領牌相關」改「過戶相關」（T-469）。"""
+    if order.is_used_transaction:
+        return {"領牌相關": f"{order.registration_step_name}相關"}
+    return {}
+
+
+def _block(groups, profile, form, manual, overrides=({}, {}), titles=None):
     from sales.forms import not_applicable_ledger_fields
 
     labels, hints = overrides
@@ -152,7 +159,7 @@ def _block(groups, profile, form, manual, overrides=({}, {})):
         subtotal = sum((row["amount"] for row in rows), ZERO)
         rows_total += subtotal
         built.append({
-            "title": title,
+            "title": (titles or {}).get(title, title),
             "hint": hint,
             "rows": rows,
             "subtotal": subtotal,
@@ -174,7 +181,8 @@ def finance_totals(profile):
 def finance_ledger(form, profile):
     manual = set(profile.manual_financial_fields or [])
     overrides = _order_overrides(profile)
+    titles = _group_titles(profile.order)
     return {
-        "income": _block(INCOME_GROUPS, profile, form, manual, overrides),
-        "expense": _block(EXPENSE_GROUPS, profile, form, manual, overrides),
+        "income": _block(INCOME_GROUPS, profile, form, manual, overrides, titles),
+        "expense": _block(EXPENSE_GROUPS, profile, form, manual, overrides, titles),
     }

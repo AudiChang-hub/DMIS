@@ -123,8 +123,12 @@ def reverse_payment(*, order_id, payment_id, actor_name, reason):
 
 
 def create_refund_entry(order, *, kind, amount, actor_name, reason, method_label, refunded_on, reference, item_name):
-    from sales.models import PaymentRecord
+    from sales.models import PaymentRecord, SalesOrder
 
+    # 中古車退款不能刷卡（T-469）：取消結算、例外結案、溢收退款、交車後退車都經過這裡；呼叫端都在交易內，擋下就整筆回復。
+    # 系統建立的中古車單才擋，Excel 匯入單不套用（同 T-464 收款）。
+    if method_label == SalesOrder.USED_CARD_RECEIPT_METHOD and order.applies_used_vehicle_rules:
+        raise ValidationError(SalesOrder.USED_CARD_REFUND_ERROR)
     return PaymentRecord.objects.create(
         order=order,
         entry_type=PaymentRecord.EntryType.REFUND,

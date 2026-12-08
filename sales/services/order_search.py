@@ -312,7 +312,7 @@ def build_order_match_summary(order, query, *, profit_unlocked=True, search_term
         (
             order.registration_documents.all(),
             (
-                ("領牌文件類型", "get_document_type_display"),
+                ("領牌文件類型", "type_label"),
                 ("領牌文件名稱", "name"),
                 ("領牌文件檔名", "file"),
                 ("領牌文件上傳人員", "uploaded_by"),
@@ -573,7 +573,7 @@ def build_order_search_payload(order, *, include_private=True):
             ("補助文件上傳人員", "uploaded_by"),
         )),
         (order.registration_documents.all(), (
-            ("領牌文件類型", "get_document_type_display"), ("領牌文件名稱", "name"),
+            ("領牌文件類型", "type_label"), ("領牌文件名稱", "name"),
             ("領牌文件檔名", "file"), ("領牌文件上傳人員", "uploaded_by"),
         )),
         (order.events.all(), (

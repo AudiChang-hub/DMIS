@@ -306,7 +306,8 @@ class TransferDocumentWordingTests(DocumentPageBase):
         order = self.create_used()
         response = self.upload(order, HTTP_X_REQUESTED_WITH="XMLHttpRequest")
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(response.json()["message"], "請先完成配車，再上傳過戶文件。")
+        # T-469（使用者 2026-12-08 決定）：中古車沒有配車，前半句改「確認車輛資料」。
+        self.assertEqual(response.json()["message"], "請先確認車輛資料，再上傳過戶文件。")
 
     def test_classify_label_follows_the_step_name(self):
         self.assertEqual(classify_route("registration:new_license")[3], "領牌文件／新行照照片")

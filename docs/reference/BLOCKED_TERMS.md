@@ -28,14 +28,13 @@ repo 或 commit 訊息。本文件不放任何真實名稱。
 
 - 比對邏輯：
   - `sales/reporting/source_compatibility.py` 的 `STORE_STAFF_NAMES`（報表「店內員工」）；
-  - `sales/services/dealer_workbook_sync.py` 的 `DEALER_NAME_ALIASES`；
   - `static/js/report-interactions.js` 平台總覽配色清單。
 - 已執行的 migration：
   - `sales/migrations/` 0051、0090、0091、0092、0100、0101、0104 的名稱常數；
   - 0090、0091、0100 的檔名不能改。
 - 歷史版本說明：`config/release_notes.py` 已發布版本的文字，原則上不覆寫。
 - 上述邏輯與 migration 對應的測試：
-  - `test_reporting.py`、`test_report_source_filters_t183.py`、`test_dealer_workbook_sync.py`；
+  - `test_reporting.py`、`test_report_source_filters_t183.py`；
   - `test_holiday_gift_migration.py`，以及 0090、0091、0100、0092、0101 的 migration 測試。
 
 ## 清單怎麼建

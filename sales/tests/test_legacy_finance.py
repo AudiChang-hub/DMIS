@@ -1,16 +1,11 @@
 from datetime import date
 from decimal import Decimal
-from io import StringIO
-import json
 from unittest.mock import patch
 
-from django.core.management import call_command
-from django.core.management.base import CommandError
 from django.test import TestCase, SimpleTestCase
 
-from sales.models import LegacyImportBatch, LegacyImportRow, LegacySalesSnapshot, OrderChange, OrderOperationsProfile, SalesOrder, SalesSource, VehicleColor, VehicleModel
+from sales.models import LegacyImportBatch, LegacyImportRow, LegacySalesSnapshot, OrderOperationsProfile, SalesOrder, SalesSource, VehicleColor, VehicleModel
 from sales.services.legacy_finance import BASE_MAPPING, FINANCIAL_FIELDS, import_financials, reconcile_source
-from sales.services.operations_sync import sync_order_operations
 
 
 class LegacyFinanceMappingTests(SimpleTestCase):
@@ -78,55 +73,6 @@ class LegacyFinanceRepairTests(TestCase):
         for field in FINANCIAL_FIELDS:
             setattr(self.profile, field, Decimal(str(self.raw.get(BASE_MAPPING.get(field), 0))))
         self.profile.save()
-
-    def preview(self, **kwargs):
-        out = StringIO()
-        call_command("reconcile_legacy_finance", stdout=out, **kwargs)
-        return json.loads(out.getvalue())
-
-    def test_repair_is_audited_idempotent_and_preserves_payment_and_snapshots(self):
-        payments = list(self.order.payment_records.values())
-        price_snapshot = self.order.installment_plan_snapshot
-        preview = self.preview()
-        self.assertEqual(preview["counts"], {"ready": 1})
-        self.profile.refresh_from_db()
-        self.assertEqual(self.profile.actual_disbursement, 0)
-        self.preview(apply=True, expected_digest=preview["digest"])
-        self.profile.refresh_from_db()
-        self.order.refresh_from_db()
-        self.assertEqual(self.profile.net_profit, Decimal("9574"))  # 金額一律存整數
-        self.assertEqual(list(self.order.payment_records.values()), payments)
-        self.assertEqual(self.order.installment_plan_snapshot, price_snapshot)
-        self.assertEqual(self.order.order_date, date(2020, 1, 1))
-        self.assertEqual(self.order.changes.count(), 1)
-        self.assertEqual(self.preview()["counts"], {"already_reconciled": 1})
-        sync_order_operations(self.order.pk)
-        self.profile.refresh_from_db()
-        self.assertEqual(self.profile.net_profit, Decimal("9574"))  # 金額一律存整數
-
-    def test_manual_zero_and_changed_fields_preserved(self):
-        self.profile.manual_financial_fields = ["actual_disbursement"]
-        self.profile.save()
-        self.assertEqual(self.preview()["counts"], {"preserved_changes": 1})
-        self.profile.manual_financial_fields = []
-        self.profile.other_income = 10
-        self.profile.save()
-        self.assertEqual(self.preview()["counts"], {"preserved_changes": 1})
-
-    def test_stale_preview_refused_and_transaction_rolls_back(self):
-        preview = self.preview()
-        self.profile.other_income = 1
-        self.profile.save()
-        with self.assertRaises(CommandError):
-            self.preview(apply=True, expected_digest=preview["digest"])
-        self.profile.other_income = 0
-        self.profile.save()
-        preview = self.preview()
-        with patch.object(OrderChange.objects, "create", side_effect=RuntimeError("audit failed")):
-            with self.assertRaises(RuntimeError):
-                self.preview(apply=True, expected_digest=preview["digest"])
-        self.profile.refresh_from_db()
-        self.assertEqual(self.profile.actual_disbursement, 0)
 
     def test_formation_date_is_first_save_date_not_pricing_date(self):
         from django.utils import timezone
@@ -196,4 +142,3 @@ class LegacyFinanceRepairTests(TestCase):
         self.assertEqual(self.profile.legacy_finance_reconciliation["review_reason"], "系統摘要：人工確認歷史收支")
         self.assertTrue(self.profile.profit_is_ready)
         self.assertEqual(list(self.order.payment_records.values()), before)
-        self.assertEqual(self.preview()["counts"], {"already_reconciled": 1})

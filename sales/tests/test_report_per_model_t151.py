@@ -1,15 +1,11 @@
-"""T-151 追加：大數據分析「選到幾種車型就出幾張圖」與一次性解鎖指令。"""
+"""T-151 追加：大數據分析「選到幾種車型就出幾張圖」（一次性解鎖指令已於 T-476 移除）。"""
 import json
-import tempfile
 from datetime import date
-from io import StringIO
 from pathlib import Path
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.core.management import call_command
-from django.core.management.base import CommandError
 from django.test import TestCase
 from django.urls import reverse
 
@@ -130,72 +126,3 @@ class PerModelCardTests(TestCase):
         self.assertIsNone(response.context["per_model"])
         self.assertEqual(self.titles(response), ["品牌銷售台數", "每月銷售走勢"])
         self.assertNotContains(response, "report-per-model-note")
-
-
-class UnlockAnalysisCommandTests(TestCase):
-    @classmethod
-    def setUpTestData(cls):
-        from sales.reporting.source_templates import SOURCE_TEMPLATES
-        cls.admin = get_user_model().objects.create_superuser("admin", "admin@example.invalid", "Test-Only-123")
-        for brand, number, energy in (("eReady", "EV060L", "electric"), ("eReady", "EV076S", "electric"), ("SUZUKI", "UQ125", "gas")):
-            model = VehicleModel.objects.create(brand=brand, name=number, model_number=number, energy_type=energy)
-            order(model, VehicleColor.objects.create(vehicle_model=model, name="白"))
-        cls.reports = {}
-        for key in ("model-sex", "model-color", "age-sex", "sex-model-color", "electric"):
-            config = SOURCE_TEMPLATES[key]()
-            cls.reports[key] = ReportDefinition.objects.create(draft=config, published=config, version=1)
-
-    def run_command(self, *args):
-        out = StringIO()
-        call_command("unlock_analysis_reports", *args, stdout=out)
-        return out.getvalue()
-
-    def snapshot(self):
-        return {report.pk: (report.version, report.published) for report in ReportDefinition.objects.all()}
-
-    def test_dry_run_changes_nothing(self):
-        before = self.snapshot()
-        self.assertIn("dry-run", self.run_command())
-        self.assertEqual(self.snapshot(), before)
-
-    def test_apply_needs_backup_unlocks_and_restore_reverts(self):
-        with self.assertRaises(CommandError):
-            self.run_command("--apply")
-        electric_before = ReportDefinition.objects.get(pk=self.reports["electric"].pk).published
-        with tempfile.TemporaryDirectory() as folder:
-            backup = Path(folder) / "backup.json"
-            backup.write_text("[]", encoding="utf-8")
-            with self.assertRaises(CommandError):
-                self.run_command("--apply", "--backup", str(backup))  # 不覆蓋既有備份
-            self.assertEqual(ReportDefinition.objects.get(pk=self.reports["model-sex"].pk).version, 1)
-            backup.unlink()
-            self.run_command("--apply", "--backup", str(backup))
-            self.assertEqual([row["pk"] for row in json.loads(backup.read_text(encoding="utf-8"))],
-                             sorted(self.reports[key].pk for key in ("model-sex", "model-color", "age-sex", "sex-model-color")))
-            sex = ReportDefinition.objects.get(pk=self.reports["model-sex"].pk)
-            self.assertEqual((sex.version, sex.draft == sex.published), (2, True))
-            self.assertEqual(sex.published["cards"], [{**{key: value for key, value in expected_template_card().items()}}])
-            self.assertEqual(sex.revisions.first().action, "publish")
-            age = ReportDefinition.objects.get(pk=self.reports["age-sex"].pk)
-            self.assertEqual(set(age.published["fixed_filters"]), {"model_presence", "age_scope"})
-            self.assertNotIn("EV 開頭、電車", age.published["description"])
-            self.client.force_login(self.admin)
-            # 性別 X 年齡解除後涵蓋油車（原本只算 EV 開頭的電車）。
-            self.assertEqual(self.client.get(reverse("report_display", args=[age.pk])).context["results"][1]["count"], 3)
-            self.assertEqual(len(self.client.get(reverse("report_display", args=[sex.pk])).context["results"]), 3)
-            self.assertEqual(ReportDefinition.objects.get(pk=self.reports["electric"].pk).published, electric_before)
-            self.assertIn("沒有需要解開", self.run_command())  # 可重跑，不會重複改
-            self.run_command("--restore", str(backup), "--apply")
-        restored = ReportDefinition.objects.get(pk=self.reports["model-sex"].pk)
-        self.assertEqual(restored.version, 3)
-        self.assertEqual(len(restored.published["cards"]), 4)
-        self.assertEqual(restored.revisions.first().action, "restore")
-
-
-def expected_template_card():
-    """解鎖後的範本圖卡：沿用原第一張圖的設定，拿掉車型條件、標題去掉車型前綴、標記依車型展開。"""
-    from sales.reporting.source_templates import SOURCE_TEMPLATES
-    original = SOURCE_TEMPLATES["model-sex"]()["cards"][0]
-    card = {key: value for key, value in original.items() if key != "fixed_filters"}
-    card.update(title="性別", per_model=True)
-    return card

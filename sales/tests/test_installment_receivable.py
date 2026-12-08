@@ -7,7 +7,7 @@ from django.test import TestCase
 from django.urls import reverse
 from pypdf import PdfReader
 
-from sales.models import AccessoryLine, OrderChange, PaymentRecord, SalesOrder, SalesOrderSearchIndex
+from sales.models import AccessoryLine, SalesOrder
 from sales.services.customer_receivable import customer_receivable_total, installment_customer_part
 from sales.services.operations_sync import sync_order_operations
 from sales.services.order_contract_pdf import build_order_contract_pdf
@@ -156,7 +156,7 @@ class InstallmentReceivableTests(TestCase):
 
 
 class BalancePaymentLabelTests(TestCase):
-    """收支頁系統收款列：扣訂金後的金額一律叫「尾款」；既有「分期外應收」由指令回填（只改名稱）。"""
+    """收支頁系統收款列：扣訂金後的金額一律叫「尾款」；既有「分期外應收」已於 2026-10-20 回填（指令於 T-476 移除）。"""
     setUp = flow.OrderFlowTests.setUp
     make_order = flow.OrderFlowTests.make_order
     fdd722 = InstallmentReceivableTests.fdd722
@@ -169,56 +169,6 @@ class BalancePaymentLabelTests(TestCase):
         row = self.balance_row(order)
         self.assertEqual(row.item_name, "尾款")
         self.assertEqual(row.expected_amount, Decimal("3300"))
-
-    def run_command(self, *args):
-        from io import StringIO
-        from django.core.management import call_command
-        out = StringIO()
-        call_command("rename_balance_payment_label", *args, stdout=out)
-        return out.getvalue()
-
-    def legacy_rows(self):
-        """模擬正式站：分期單尾款列仍叫「分期外應收」，其中一筆已收款確認。"""
-        from django.utils import timezone
-        first, second = self.fdd722(), self.fdd722(deposit_amount=Decimal("0"))
-        PaymentRecord.objects.filter(order__in=[first, second], system_key="balance").update(item_name="分期外應收")
-        PaymentRecord.objects.filter(order=second, system_key="balance").update(
-            received_amount=Decimal("10300"), received_on=timezone.localdate(), confirmed=True)
-        return first, second
-
-    def snapshot(self):
-        return list(PaymentRecord.objects.filter(system_key="balance").order_by("pk").values_list(
-            "pk", "expected_amount", "received_amount", "received_on", "confirmed", "payment_method"))
-
-    def test_dry_run_lists_rows_without_writing(self):
-        first, second = self.legacy_rows()
-        output = self.run_command()
-        self.assertIn("符合：2 筆（其中已收款或已確認 1 筆，只改名稱）", output)
-        self.assertIn(f"{first.number}｜收款列 #{self.balance_row(first).pk}｜分期外應收 → 尾款", output)
-        self.assertIn("dry-run：未寫入", output)
-        self.assertEqual(PaymentRecord.objects.filter(item_name="分期外應收").count(), 2)
-        self.assertFalse(OrderChange.objects.filter(actor_name__startswith="系統資料整理").exists())
-
-    def test_apply_renames_only_label_with_audit_and_search_index_then_rollback(self):
-        first, second = self.legacy_rows()
-        before = self.snapshot()
-        self.run_command("--apply")
-        self.assertEqual(self.snapshot(), before, "金額、實收、日期、確認狀態都不能變")
-        self.assertFalse(PaymentRecord.objects.filter(item_name="分期外應收").exists())
-        self.assertEqual(self.balance_row(second).item_name, "尾款")
-        changes = OrderChange.objects.filter(actor_name="系統資料整理（依使用者 2026-10-20）")
-        self.assertEqual(changes.count(), 2)
-        self.assertEqual(changes.first().changes, {"收款項目": {"before": "分期外應收", "after": "尾款"}})
-        payload = str(SalesOrderSearchIndex.objects.get(order=first).match_payload)
-        self.assertNotIn("分期外應收", payload)
-        # 已改名再跑一次不會重複寫入。
-        self.assertIn("符合：0 筆", self.run_command("--apply"))
-        self.assertEqual(changes.count(), 2)
-
-        self.run_command("--rollback")
-        self.assertEqual(PaymentRecord.objects.filter(item_name="分期外應收").count(), 2)
-        self.assertEqual(self.snapshot(), before)
-        self.assertIn("分期外應收", str(SalesOrderSearchIndex.objects.get(order=first).match_payload))
 
     def test_order_page_and_overview_call_it_tail_payment(self):
         order = self.fdd722()
@@ -258,4 +208,3 @@ class PaymentSectionLayoutTests(TestCase):
         section = payment_section(pdf_text(order)).strip()
         deposit_date = f"{order.deposit_date:%Y-%m-%d}" if order.deposit_date else "—"
         self.assertEqual(section, f"收款資料 總價 $79,800 已收訂金 $4,600 訂金收款日 {deposit_date} 尾款 $75,200")
-

@@ -305,7 +305,7 @@ def sync_order_operations(order_id, *, update_receivables=False):
             update_receivables=update_receivables,
         )
     # 這一列是扣訂金後還要收的錢，分期、現金都叫「尾款」；分期外應收是扣訂金前的金額，
-    # 只在訂購單與訂單頁另外列（使用者 2026-10-20）。舊名稱由 rename_balance_payment_label 回填。
+    # 只在訂購單與訂單頁另外列（使用者 2026-10-20）。舊名稱已於 2026-10-20 回填。
     balance_label = BALANCE_LABEL
     _upsert_system_payment(
         order,

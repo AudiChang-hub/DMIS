@@ -17,10 +17,9 @@ from django.test import SimpleTestCase
 GOLDEN = Path(__file__).resolve().parent / "fixtures" / "money_parity_t405.json"
 RECORD = os.environ.get("MONEY_PARITY_RECORD") == "1"
 
-# 18 個金額函式：15 個 `_money`、3 個 `money()`。`order_exchange.columns._money`（欄位定義）與
-# `operations_cockpit._money`（營運總表區塊）只是同名，不是金額函式，不在這裡。
+# 17 個金額函式：14 個 `_money`、3 個 `money()`（原本 18 個，T-476 刪除 convert_proxy_delivery_orders 指令後少一個）。
+# `order_exchange.columns._money`（欄位定義）與 `operations_cockpit._money`（營運總表區塊）只是同名，不是金額函式，不在這裡。
 FUNCTIONS = (
-    "sales.management.commands.convert_proxy_delivery_orders._money",
     "sales.order_exchange.reimport._money",
     "sales.services.accessory_credit._money",
     "sales.services.agency_fee._money",

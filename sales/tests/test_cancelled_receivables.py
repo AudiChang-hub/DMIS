@@ -1,13 +1,11 @@
 """已取消訂單不留系統未收應收列（使用者 2026-11-06 選 B）。
 
 取消完成時清除系統產生、未確認、實收 0 的應收列；已確認實收、退款紀錄、已入帳撥款與人工列不動；
-已取消的單之後同步不再重建；既有資料用 clear_cancelled_receivables 指令回填（dry-run／--apply／--rollback）。
+已取消的單之後同步不再重建；既有資料已於 2026-11-06 用指令回填（指令於 T-476 移除）。
 """
 from datetime import date
 from decimal import Decimal
-from io import StringIO
 
-from django.core.management import call_command
 from django.urls import reverse
 
 from sales.models import OrderChange, OrderOperationsProfile, PaymentRecord, SalesOrder
@@ -112,30 +110,6 @@ class CancelledReceivablesTests(FinanceLedgerTestBase):
         self.assertEqual(clear_cancelled_receivables(order, actor_name="測試人員"), [])
         self.assertEqual(self.keys(order), ["balance"])  # T-125：沒有訂金就沒有訂金列
 
-    def test_command_dry_run_apply_and_rollback(self):
-        order = self.make_order(source_type="store", source=self.staff, deposit_amount=Decimal("2000"),
-                                cash_receivable_v2=True)
-        before = {row["id"]: row for row in order.payment_records.values()}
-        # 模擬改版前就已取消、還留著應收列的訂單。
-        SalesOrder.objects.filter(pk=order.pk).update(status=CANCELLED)
-        out = StringIO()
-        call_command("clear_cancelled_receivables", stdout=out)
-        self.assertIn("符合：1 張已取消訂單、2 筆", out.getvalue())
-        self.assertIn("dry-run：未寫入", out.getvalue())
-        self.assertEqual(len(before), order.payment_records.count())
-
-        call_command("clear_cancelled_receivables", "--apply", stdout=StringIO())
-        self.assertEqual(self.keys(order), [])
-        self.assertTrue(OrderChange.objects.filter(order=order, reason__startswith=CLEAR_REASON).exists())
-
-        call_command("clear_cancelled_receivables", "--rollback", stdout=StringIO())
-        after = {row["id"]: row for row in order.payment_records.values()}
-        self.assertEqual(set(after), set(before), "以原編號重建")
-        for pk, row in before.items():
-            self.assertEqual({k: v for k, v in after[pk].items() if k != "updated_at"},
-                             {k: v for k, v in row.items() if k != "updated_at"})
-        self.assertTrue(order.events.filter(event_type="cancelled_receivables_restored").exists())
-
     def test_cleared_cancelled_order_is_not_unpaid_even_with_agreed_deposit(self):
         # T-113：應收列清空後，訂單上的約定訂金不能再把應收推算回來，也不出現在「未收款」篩選。
         self.client.force_login(self.admin)
@@ -169,23 +143,3 @@ class CancelledReceivablesTests(FinanceLedgerTestBase):
         PaymentRecord.objects.create(order=order, item_name="人工應收", expected_amount=Decimal("500"))
         summary = payment_summary(order)
         self.assertEqual((summary["customer_expected"], summary["customer_due"]), (Decimal("500"), Decimal("0")))
-
-    def test_command_recomputes_settled_flag_with_dry_run_apply_and_rollback(self):
-        # 模擬 1.86.66 已清除應收、但「已收清」仍是舊值的已取消訂單（正式站 31D05F 的情況）。
-        order = self.make_order(source_type="store", source=self.staff, deposit_amount=Decimal("2000"),
-                                cash_receivable_v2=True)
-        order.request_cancellation("測試人員", "")
-        OrderOperationsProfile.objects.filter(order=order).update(payment_confirmed=False)
-        out = StringIO()
-        call_command("clear_cancelled_receivables", "--order", order.number, stdout=out)
-        self.assertIn("符合：0 張已取消訂單、0 筆", out.getvalue())
-        self.assertIn(f"{order.number}（已取消）｜已收清 否→是", out.getvalue())
-        self.assertFalse(OrderOperationsProfile.objects.get(order=order).payment_confirmed, "dry-run 不寫入")
-
-        call_command("clear_cancelled_receivables", "--apply", "--order", order.number, stdout=StringIO())
-        self.assertTrue(OrderOperationsProfile.objects.get(order=order).payment_confirmed)
-        change = OrderChange.objects.get(order=order, reason__startswith="重算已取消訂單")
-        self.assertEqual(change.changes["已收清"]["before"], "否")
-
-        call_command("clear_cancelled_receivables", "--rollback", "--order", order.number, stdout=StringIO())
-        self.assertFalse(OrderOperationsProfile.objects.get(order=order).payment_confirmed)

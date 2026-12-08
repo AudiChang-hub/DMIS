@@ -4738,24 +4738,12 @@ def notification_list(request):
 
     inbox = Notification.objects.filter(recipient=request.user, channel=Notification.Channel.IN_APP).select_related("order")
     if request.method == "POST":
-        if request.POST.get("action") == "resend" and request.user.is_superuser:
-            from .services.notifications import resend_pending
-            count = resend_pending()
-            messages.success(request, f"已重新處理 {count} 筆 Email 通知。")
-        else:
-            inbox.filter(read_at__isnull=True).update(read_at=timezone.now())
-            messages.success(request, "已全部標示為已讀。")
+        inbox.filter(read_at__isnull=True).update(read_at=timezone.now())
+        messages.success(request, "已全部標示為已讀。")
         return redirect("notification_list")
-    email_issues = (
-        Notification.objects.filter(channel=Notification.Channel.EMAIL, status__in=[
-            Notification.Status.FAILED, Notification.Status.PENDING,
-        ]).select_related("recipient")[:50]
-        if request.user.is_superuser else []
-    )
     return render(request, "sales/notification_list.html", {
         "notifications": inbox[:100],
         "unread_count": inbox.filter(read_at__isnull=True).count(),
-        "email_issues": email_issues,
     })
 
 

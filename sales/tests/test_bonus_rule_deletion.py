@@ -1,12 +1,10 @@
 from datetime import date
-from io import StringIO
 from threading import Event, Thread
 from unittest.mock import patch
 import time
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.core.management import call_command, CommandError
 from django.db import close_old_connections, connection, transaction
 from django.db.models.deletion import ProtectedError
 from django.test import Client, TestCase, TransactionTestCase, skipUnlessDBFeature
@@ -180,33 +178,6 @@ class BonusRuleDeletionTests(TestCase):
         rule.brand = 'SYM'
         rule.save()
         self.assertEqual(rule.display_name, '年度合作方案')
-
-    def test_name_repair_is_explicit_guarded_and_idempotent(self):
-        rule = self.rule(name='示範車行戊／SUZUKI／2026/04/01', brand='SUZUKI')
-        other = self.rule(name='其他名稱')
-        before = DealerVolumeBonusRule.objects.filter(pk=rule.pk).values().get()
-        args = dict(rule_id=rule.pk, expected_name=rule.name, stdout=StringIO())
-        call_command('reset_bonus_rule_name', **args)
-        self.assertEqual(before, DealerVolumeBonusRule.objects.filter(pk=rule.pk).values().get())
-        with self.assertRaises(CommandError):
-            call_command('reset_bonus_rule_name', rule_id=rule.pk, expected_name='wrong', apply=True)
-        call_command('reset_bonus_rule_name', **args, apply=True)
-        rule.refresh_from_db()
-        self.assertEqual(rule.name, '')
-        self.assertEqual(rule.display_name, 'SUZUKI 台數獎金')
-        after = DealerVolumeBonusRule.objects.filter(pk=rule.pk).values().get()
-        for field in before.keys() - {'name', 'updated_at'}:
-            self.assertEqual(before[field], after[field])
-        call_command('reset_bonus_rule_name', **args, apply=True)
-        other.refresh_from_db()
-        self.assertEqual(other.name, '其他名稱')
-
-    def test_settled_name_repair_is_blocked(self):
-        self.order()
-        rule = self.rule(dealer=self.a)
-        create_volume_bonus_settlement(rule, 'test')
-        with self.assertRaisesMessage(CommandError, '已有結算'):
-            call_command('reset_bonus_rule_name', rule_id=rule.pk, expected_name=rule.name, apply=True)
 
 
 class BonusDeletionConcurrencyTests(TransactionTestCase):

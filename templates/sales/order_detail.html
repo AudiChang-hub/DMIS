@@ -213,7 +213,7 @@
       </div>
       <p>{% site_text 'order_detail.8f7144ef61f6' %}</p>
       <div class="document-archive-card__actions">
-        {% if_access 'contract_print' order.pk %}<a class="button ghost" href="{% url 'contract_print' order.pk %}" target="_blank">列印空白合約</a>{% endif_access %}
+        {% if_access 'contract_print' order.pk %}<a class="button ghost" href="{% url 'contract_print' order.pk %}" target="_blank">列印空白合約</a><a class="button ghost" href="{% url 'contract_print' order.pk %}?contract_version=table" target="_blank">列印舊版空白合約</a>{% endif_access %}
         {% if order.signed_contract %}{% if_access 'protected_media' 'order' order.pk 'signed_contract' %}<a class="button ghost" href="{% url 'protected_media' 'order' order.pk 'signed_contract' %}" data-preview-name="{{ order.signed_contract.name }}" target="_blank">查看目前附件</a>{% endif_access %}{% endif %}{% if order.signed_contract %}{% if_access 'order_file_delete' order.pk 'signed_contract' %}<form class="inline-delete-form" method="post" action="{% url 'order_file_delete' order.pk 'signed_contract' %}" data-inplace-form data-confirm="確定刪除訂購合約簽署檔嗎？刪除後訂單回到未簽署，無法復原。">{% csrf_token %}<button class="button danger-outline" type="submit">刪除簽署檔</button></form>{% endif_access %}{% endif %}
       </div>
       <form class="document-upload-form" data-document-upload data-auto-upload method="post" enctype="multipart/form-data" action="{% url 'contract_upload' order.pk %}">

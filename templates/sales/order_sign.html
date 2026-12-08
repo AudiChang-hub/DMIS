@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% load static %}
 {% block title %}客戶簽署 · {{ order.number }}{% endblock %}
-{% block head %}<link rel="stylesheet" href="{% static 'css/signing.css' %}">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/signing.css' %}"><link rel="stylesheet" href="{% static 'css/price-ledger.css' %}">{% endblock %}
 {% block content %}
 <div class="signing-page">
 {% url 'order_detail' order.pk as order_detail_url %}
@@ -11,8 +11,16 @@
 
 {% if errors %}<div class="card signing-errors" role="alert">{% for error in errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
 
+{% comment %}T-467（使用者 2026-12-08 選 B）：訂購單版本每次簽署前選、預設新版，不存在訂單上；切換用 GET 重新載入預覽（只讀），
+選項放在「車輛訂購單」標題列，以 form 屬性歸到這個 GET 表單；簽署時由隱藏欄位帶上，寫進簽署事件紀錄。{% endcomment %}
+<form method="get" id="contract-version-form" data-contract-version-form></form>
 <form method="post" class="signing-form" data-signing-form>
   {% csrf_token %}
+  <input type="hidden" name="contract_version" value="{{ contract_version }}">
+  <section class="section-block signing-ledger" aria-labelledby="signing-ledger-title">
+    <div class="section-title"><div><h2 id="signing-ledger-title">價款明細</h2><small>與下方車輛訂購單的金額相同。</small></div></div>
+    <div class="section-body">{% include "sales/_price_ledger.html" with ledger=price_ledger %}</div>
+  </section>
   {% for doc in documents %}
   <section class="section-block signing-document">
     <div class="section-title">
@@ -21,6 +29,11 @@
       </div>
       <label class="signing-document__pick"><input type="checkbox" name="documents" value="{{ doc.key }}"{% if doc.checked %} checked{% endif %}> 簽署這份文件</label>
     </div>
+    {% if doc.key == "contract" %}<fieldset class="contract-version" data-contract-version>
+      <legend>訂購單版本</legend>
+      {% for key, label in contract_versions.items %}<label><input type="radio" name="contract_version" value="{{ key }}" form="contract-version-form"{% if key == contract_version %} checked{% endif %}> {{ label }}</label>{% endfor %}
+      <button type="submit" class="button secondary small" form="contract-version-form" data-contract-version-apply>換成這個版本</button>
+    </fieldset>{% endif %}
     <input type="hidden" name="fingerprint_{{ doc.key }}" value="{{ doc.fingerprint }}">
     <div class="section-body signing-document__pages">{% for preview in doc.previews %}<img class="signing-document__preview" src="{{ preview }}" alt="{{ doc.label }} 內容預覽{% if doc.previews|length > 1 %}（第 {{ forloop.counter }} 頁）{% endif %}">{% endfor %}</div>
   </section>

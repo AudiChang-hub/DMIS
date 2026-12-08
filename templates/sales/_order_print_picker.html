@@ -7,6 +7,12 @@
     {% endif %}<label><input type="checkbox" name="part" value="privacy"{% if not copy_only %} checked{% endif %}> 個資同意書</label>
     {% if order|needs_tax_consent %}<label><input type="checkbox" name="part" value="tax_consent"{% if not copy_only %} checked{% endif %}> 欣鈴退稅同意書</label>{% endif %}
   </fieldset>
+  {% if not print_only and not copy_only %}{# T-467：沒簽過的訂購單印新版或舊版，預設新版；已電子簽署的印當時簽的檔案。 #}
+  <fieldset>
+    <legend>訂購單版本</legend>
+    <label><input type="radio" name="contract_version" value="ledger" checked> 新版（價款明細）</label>
+    <label><input type="radio" name="contract_version" value="table"> 舊版（明細表）</label>
+  </fieldset>{% endif %}
   {% if print_only %}<p class="muted">印出空白文件，交給客人填寫或留存。</p>{% else %}<p class="muted">已電子簽署的文件會印出含簽名的版本；尚未簽署的文件印空白供紙本簽名。</p>{% endif %}
   {% if order|needs_tax_consent and not order.tax_consent_is_electronic %}<p class="muted">退稅同意書預覽與列印時帶入補助撥款帳戶，並記入訂單處理紀錄。</p>{% endif %}
   <div class="form-actions">

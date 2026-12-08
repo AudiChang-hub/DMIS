@@ -61,7 +61,8 @@
   region.addEventListener("click", event => {
     if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     const tab = event.target.closest(".order-scope-tabs a[href]");
-    if (tab) {
+    // T-453：「草稿」頁籤要展開列表區外面的草稿區，照一般連結整頁前往（同原「查看草稿」）。
+    if (tab && !tab.hasAttribute("data-order-drafts-tab")) {
       event.preventDefault();
       if (tab.getAttribute("aria-current") !== "page") {
         load(tab.href).then(() => region.querySelector('.order-scope-tabs [aria-current="page"]')?.focus({preventScroll: true}));

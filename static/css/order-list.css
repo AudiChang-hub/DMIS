@@ -301,3 +301,22 @@
 .order-owner-line .search-hit-note, .order-number-stack .search-hit-note { display: block; }
 /* T-449：有篩選卻 0 張時的說明（_order_list_filter_empty.html）。表格裡和卡片空狀態一樣，說明與「清除所有篩選」之間留 --stack-gap-sm。 */
 .order-sort-table .order-filter-empty { margin: var(--space-1) 0 var(--stack-gap-sm); }
+/* T-453（使用者選 C）：草稿入口改成頁籤列最後一格「草稿」。草稿不是訂單狀態，用琥珀色系＋虛線框和訂單頁籤區隔；選中時反轉成深琥珀底。
+   只用既有 token：淺色 amber-ink／amber-soft 7.3:1、深色主題 8.6:1、高對比 7.1:1，選中與未選中都過 WCAG AA。 */
+.order-scope-tabs .order-scope-tab--drafts { color: var(--amber-ink); background: var(--amber-soft); border: 1px dashed var(--amber-border-strong); }
+.order-scope-tabs .order-scope-tab--drafts small { color: var(--amber-ink); }
+.order-scope-tabs .order-scope-tab--drafts b { color: var(--amber-soft); background: var(--amber-ink); }
+.order-scope-tabs .order-scope-tab--drafts:not(.is-active):hover { background: var(--amber-soft); border-color: var(--amber-ink); }
+.order-scope-tabs .order-scope-tab--drafts.is-active { color: var(--amber-soft); background: var(--amber-ink); border: 1px solid var(--amber-ink); box-shadow: var(--shadow); }
+.order-scope-tabs .order-scope-tab--drafts.is-active small { color: var(--amber-soft); }
+.order-scope-tabs .order-scope-tab--drafts.is-active b { color: var(--amber-ink); background: var(--amber-soft); }
+.order-scope-tabs .order-scope-tab--drafts:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+/* 拿掉小按鈕後，沒有篩選時篩選下方的列是空的：整列不佔位。電腦版篩選卡片與頁籤列之間改用 --stack-gap，和原本篩選→捷徑列→頁籤列的間距一致（有篩選列時邊界重疊，仍是 --stack-gap）。 */
+.order-drilldown:empty { display: none; }
+@media (min-width: 860.02px) { .order-filter-bar { margin-bottom: var(--stack-gap); } }
+/* 手機多了「草稿」共六格：延用 T-433 一列放滿的排法（名稱上、數字下），不用橫滑；七格以上照舊回到 T-252 一列橫滑。 */
+@media (max-width: 860px) {
+  .order-results .order-scope-tabs:has(> :nth-child(6)):not(:has(> :nth-child(7))) { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; overflow: visible; scroll-snap-type: none; }
+  .order-results .order-scope-tabs:has(> :nth-child(6)):not(:has(> :nth-child(7))) .inventory-scope-tab { flex-direction: column; justify-content: center; min-width: 0; min-height: 56px; padding: var(--space-1) 2px; gap: 2px; white-space: normal; text-align: center; }
+  .order-results .order-scope-tabs:has(> :nth-child(6)):not(:has(> :nth-child(7))) .inventory-scope-tab strong { font-size: var(--text-sm); line-height: 1.25; overflow-wrap: anywhere; }
+}

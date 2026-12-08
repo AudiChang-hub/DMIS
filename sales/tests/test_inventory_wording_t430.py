@@ -45,6 +45,6 @@ class InventoryWordingTests(TestCase):
         html = self.html("inventory_edit", self.vehicle.pk)
         self.assertIn('<p class="eyebrow">放在哪裡</p><h2 id="transfer-history-title">位置異動</h2>', html)
         self.assertIn("改「實際位置」（放本店、放車行）的紀錄。調給別家（車改成已調出）看庫存頁首的「調出紀錄」。", html)
-        self.assertIn("<strong>尚無位置異動</strong>", html)
+        self.assertIn('<h3 class="empty-state__title" data-empty-title>還沒有位置異動</h3>', html)  # T-480：共用空狀態
         for old in ("調車歷程", "車輛調度", "尚無調車紀錄"):
             self.assertNotIn(old, html)

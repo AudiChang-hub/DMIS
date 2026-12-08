@@ -317,3 +317,6 @@
   .order-results .order-scope-tabs:has(> :nth-child(6)):not(:has(> :nth-child(7))) .inventory-scope-tab { flex-direction: column; justify-content: center; min-width: 0; min-height: 56px; padding: var(--space-1) 2px; gap: 2px; white-space: normal; text-align: center; }
   .order-results .order-scope-tabs:has(> :nth-child(6)):not(:has(> :nth-child(7))) .inventory-scope-tab strong { font-size: var(--text-sm); line-height: 1.25; overflow-wrap: anywhere; }
 }
+/* T-460（使用者選 A）：草稿區搬進列表區，取代訂單列表；和訂單列表同一個 .section-block，頁籤列下方與區塊下方都是 --stack-gap。
+   首頁、營運總表的「?drafts=1#drafts」落點留出頂欄高度，「未完成草稿」標題不被蓋住。 */
+.order-results #drafts { scroll-margin-top: calc(var(--app-header-height, 72px) + var(--space-4)); }

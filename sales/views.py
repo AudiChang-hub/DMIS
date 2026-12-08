@@ -1423,15 +1423,28 @@ def order_list(request):
         filtered = (query or request.GET.get("status") or any(request.GET.get(key) for key in ORDER_LIST_FILTER_KEYS if key != "brand")
                     or has_source_filter(request.GET) or has_brand_filter(request.GET))
         order_tab = "all" if filtered else "open"
+    # T-460（使用者選 A）：「草稿」是頁籤列最後一格的真正頁籤。選中時列表區換成草稿清單，訂單頁籤都不標選取；
+    # 訂單頁籤的網址拿掉 drafts／draft_page，切回去就換回訂單列表。
+    # 舊網址 ?status=draft 照舊在訂單列表上方列出草稿（T-449 的篩選提示不變），但不算選了草稿頁籤。
+    drafts_tab_active = request.GET.get("drafts") == "1"
+    show_drafts = drafts_tab_active or request.GET.get("status") == "draft"
     order_tabs = []
     # T-382（使用者 2026-12-01）：最前面加「全部」，對資料時不用因為階段不同來回切換；數字＝目前條件下全部符合的筆數。
     for key, label, hint in (("all", "全部", "所有階段"), *tab_rules.TABS):
         params = request.GET.copy()
         params.pop("page", None)
         params.pop("status", None)  # 頁籤本身就是狀態分類，切換時不保留狀態篩選，避免切過去是空的。
+        params.pop("drafts", None)
+        params.pop("draft_page", None)
         params["tab"] = key
         order_tabs.append({"key": key, "label": label, "hint": hint, "count": (orders if key == "all" else orders.filter(tab_rules.tab_filter(key))).count(),
-                           "url": f"{reverse('order_list')}?{params.urlencode()}", "active": key == order_tab})
+                           "url": f"{reverse('order_list')}?{params.urlencode()}", "active": key == order_tab and not drafts_tab_active})
+    # 草稿頁籤保留搜尋（草稿依 q 篩選）與其他條件，拿掉訂單頁籤、頁碼與狀態；不帶 #drafts，切換時不捲動。
+    drafts_params = request.GET.copy()
+    for key in ("tab", "page", "status", "draft_page"):
+        drafts_params.pop(key, None)
+    drafts_params["drafts"] = "1"
+    drafts_tab_url = f"{reverse('order_list')}?{drafts_params.urlencode()}"
     if order_tab != "all":
         orders = orders.filter(tab_rules.tab_filter(order_tab))
     from sales.services.order_sorting import default_sort, parse_sort, sort_context, sort_orders
@@ -1479,11 +1492,12 @@ def order_list(request):
     draft_rows = scoped_drafts(request.user)
     if query:
         draft_rows = draft_rows.filter(Q(data__owner_name__icontains=query) | Q(data__owner_phone__icontains=query) | Q(created_by__icontains=query))
-    show_drafts = request.GET.get("drafts") == "1" or request.GET.get("status") == "draft"
     # T-449：狀態不放進 FILTER_KEYS（每頁筆數表單另帶 status，放進去會重複），這裡自己判斷；有狀態篩選也顯示「已套用篩選條件」，
     # 0 張時空狀態說明是篩選造成的（例如舊狀態 status=draft 一律 0 張）。
     filter_context = analysis_filter_context(request.GET)
     status_filter = status_filter_label(request.GET["status"]) if request.GET.get("status") else ""
+    # T-460：drafts 是草稿頁籤，不是訂單篩選；只在這裡排除，不動 order_filters.FILTER_KEYS。
+    list_filtered = any(key != "drafts" for key, _value in filter_context["analysis_filters"]) or bool(status_filter)
     return render(
         request,
         "sales/order_list.html",
@@ -1499,12 +1513,13 @@ def order_list(request):
             "per_page": per_page,
             "per_page_options": ORDER_LIST_PAGE_SIZE_OPTIONS,
             **filter_context,
-            "status_filter": status_filter, "list_filtered": filter_context["has_analysis_filters"] or bool(status_filter),
+            "status_filter": status_filter, "list_filtered": list_filtered,
             # 品牌（T-384）：多選，選項沿用車型主檔的品牌清單（_brand_choices，T-347 同一份）；網址帶的品牌不在清單時照樣列出。
             "brand_filter": brand_filter_context(request.GET.get("brand")),
             "source_filter": source_filter_context(request.GET.get("src")),
             "drafts": Paginator(draft_rows, 25).get_page(request.GET.get("draft_page")) if show_drafts else [],
             "draft_count": draft_rows.count(), "show_drafts": show_drafts,
+            "drafts_tab_active": drafts_tab_active, "drafts_tab_url": drafts_tab_url,
             "order_tabs": order_tabs, "order_tab": order_tab,
             **sort_context(request.GET, sort_tokens, profit_unlocked=profit_visible),
             "default_sort_label": default_sort_label,

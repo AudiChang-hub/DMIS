@@ -35,7 +35,7 @@ class OrderListDraftLinkT452Tests(TestCase):
         response = self.client.get(reverse("order_list"))
         self.assertEqual(response.context["draft_count"], 1)
         tab = draft_tab(response)
-        self.assertIn(f'href="{reverse("order_list")}?drafts=1#drafts"', tab)
+        self.assertIn(f'href="{reverse("order_list")}?drafts=1"', tab)
         self.assertNotIn("status=draft", tab)
 
     def test_following_view_drafts_keeps_orders_listed(self):

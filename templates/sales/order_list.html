@@ -81,7 +81,6 @@
   </dialog>
 </form>
 <div class="order-drilldown{% if list_filtered and not hidden_filters and not request.GET.include_cancelled and not request.GET.drafts %} order-drilldown--chips{% endif %}">{% if list_filtered %}<strong>已套用篩選條件{% if status_filter or hidden_filters or source_filter.summary %}：{% if status_filter %}狀態「{{ status_filter }}」{% if hidden_filters or source_filter.summary %}、{% endif %}{% endif %}{% for key, value, label in hidden_filters %}{{ label }}{% if not forloop.last or source_filter.summary %}、{% endif %}{% endfor %}{% if source_filter.summary %}{{ source_filter.label }}「{{ source_filter.summary }}」{% endif %}{% endif %}</strong>{% if source_filter.summary %}<a class="button ghost small" href="{% querystring src=None page=None %}" title="{{ source_filter.names }}">清除{{ source_filter.label }}</a>{% endif %}<a class="button ghost small" href="{% url 'order_list' %}">清除所有篩選</a>{% endif %}</div>
-{% if show_drafts %}<section class="section-block" id="drafts"><div class="section-title"><h2>未完成草稿</h2><span>{{ drafts.paginator.count }} 筆</span></div>{% for draft in drafts %}<article class="draft-row"><span><strong>{{ draft.display_name }}</strong><small>{{ draft.display_vehicle }} · {{ draft.updated_by|default:"未知人員" }}</small></span><time>{{ draft.updated_at|date:"Y/m/d H:i" }}</time>{% if draft.is_reception_draft %}{% if draft.owner_account_id == user.pk %}<a class="button ghost" href="{% url 'order_start' %}?draft={{ draft.pk }}">接續填單</a>{% else %}<small class="draft-row__note">由草稿建立人接續填寫</small>{% endif %}{% else %}{% if_access 'order_create' %}<a class="button ghost" href="{% url 'order_create' %}?draft={{ draft.pk }}">接續填單</a>{% endif_access %}{% endif %}</article>{% empty %}<div class="empty-state small"><p>目前沒有符合搜尋條件的草稿。</p></div>{% endfor %}{% pagination drafts page_param='draft_page' aria_label="草稿分頁" %}</section>{% endif %}
 {# 頁籤切換只換這一區（static/js/order-tabs.js），不整頁重新載入、不跳回頁首。 #}
 <div class="order-results" data-order-results>
 <nav class="inventory-scope-tabs order-scope-tabs" aria-label="訂單分類">{% for tab in order_tabs %}
@@ -90,13 +89,16 @@
     <b>{{ tab.count }}</b>
   </a>{% endfor %}{% can_access 'order_create' as can_create_orders %}{% if can_create_orders or draft_count %}
   {# T-453（使用者選 C）：草稿入口只留頁籤列最後一格，取代篩選下方的小按鈕與「未完成草稿 · N 筆」卡片。筆數＝draft_count，不受訂單篩選與頁籤影響；沒有草稿顯示 0。 #}
-  {# 草稿區在列表區外面，這格走整頁連結（order-tabs.js 以 data-order-drafts-tab 略過），網址同原「查看草稿」。草稿不是訂單狀態，用琥珀色系區隔（order-list.css）。 #}
-  <a class="inventory-scope-tab order-scope-tab--drafts{% if show_drafts %} is-active{% endif %}" href="{% url 'order_list' %}?drafts=1#drafts" data-order-drafts-tab{% if show_drafts %} aria-current="true"{% endif %}>
+  {# T-460（使用者選 A）：草稿是真正的頁籤，和其他頁籤一樣只換這一區（order-tabs.js）；選中時下方換成草稿清單，只有這格是選取狀態。 #}
+  {# 網址由 view 產生（drafts_tab_url）。草稿不是訂單狀態，用琥珀色系區隔（order-list.css）。 #}
+  <a class="inventory-scope-tab order-scope-tab--drafts{% if drafts_tab_active %} is-active{% endif %}" href="{{ drafts_tab_url }}" data-order-drafts-tab{% if drafts_tab_active %} aria-current="page"{% endif %}>
     <span><strong>草稿</strong><small>尚未送出的下單資料</small></span>
     <b>{{ draft_count }}</b>
   </a>{% endif %}
 </nav>
-{% if order_tab == 'all' %}<p class="muted order-scope-note">依目前搜尋與篩選列出全部符合的訂單；點上方頁籤可只看進行中、已交車、已結案或已取消。</p>{% endif %}
+{% if show_drafts %}<section class="section-block" id="drafts"><div class="section-title"><h2>未完成草稿</h2><span>{{ drafts.paginator.count }} 筆</span></div>{% for draft in drafts %}<article class="draft-row"><span><strong>{{ draft.display_name }}</strong><small>{{ draft.display_vehicle }} · {{ draft.updated_by|default:"未知人員" }}</small></span><time>{{ draft.updated_at|date:"Y/m/d H:i" }}</time>{% if draft.is_reception_draft %}{% if draft.owner_account_id == user.pk %}<a class="button ghost" href="{% url 'order_start' %}?draft={{ draft.pk }}">接續填單</a>{% else %}<small class="draft-row__note">由草稿建立人接續填寫</small>{% endif %}{% else %}{% if_access 'order_create' %}<a class="button ghost" href="{% url 'order_create' %}?draft={{ draft.pk }}">接續填單</a>{% endif_access %}{% endif %}</article>{% empty %}<div class="empty-state small"><p>目前沒有符合搜尋條件的草稿。</p></div>{% endfor %}{% pagination drafts page_param='draft_page' aria_label="草稿分頁" %}</section>{% endif %}
+{# 選了草稿頁籤時，草稿清單取代下方的訂單列表；舊網址 ?status=draft 則草稿與訂單列表都列。 #}
+{% if not drafts_tab_active %}{% if order_tab == 'all' %}<p class="muted order-scope-note">依目前搜尋與篩選列出全部符合的訂單；點上方頁籤可只看進行中、已交車、已結案或已取消。</p>{% endif %}
 <div class="section-block">
   <div class="inventory-list-summary order-list-summary">
     <strong>共 {{ page_obj.paginator.count }} 張訂單</strong>
@@ -169,7 +171,7 @@
   {% endfor %}
   </div>
 </div>
-{% pagination page_obj aria_label="訂單分頁" %}
+{% pagination page_obj aria_label="訂單分頁" %}{% endif %}
 </div>
 {# T-256：每列「訂單總覽」在這裡開同一份唯讀總覽（order-overview.js），標題跟著點的那張訂單換；清單頁不用快捷鍵 O。 #}
 <dialog class="order-overview-dialog" aria-labelledby="order-overview-title" data-order-overview-dialog data-overview-shortcut="off">

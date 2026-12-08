@@ -49,7 +49,7 @@ class OrderListDraftTabT453Tests(TestCase):
         response = self.client.get(reverse("order_list"))
         tab = draft_tab(response)
         self.assertTrue(tab, "頁籤列應有「草稿」頁籤")
-        self.assertIn(f'href="{reverse("order_list")}?drafts=1#drafts"', tab)
+        self.assertIn(f'href="{reverse("order_list")}?drafts=1"', tab)  # T-460：不帶 #drafts，和其他頁籤一樣只換列表區
         self.assertIn("data-order-drafts-tab", tab)
         self.assertIn("<strong>草稿</strong>", tab)
         self.assertIn("<small>尚未送出的下單資料</small>", tab)
@@ -96,8 +96,8 @@ class OrderListDraftTabT453Tests(TestCase):
         self.assertContains(response, "合成草稿車主")
         tab = draft_tab(response)
         self.assertIn("order-scope-tab--drafts is-active", tab)
-        self.assertIn('aria-current="true"', tab)
-        # 訂單頁籤照舊只有一個 aria-current="page"。
+        self.assertIn('aria-current="page"', tab)
+        # T-460：草稿是真正的頁籤，整列只有它是 aria-current="page"。
         self.assertEqual(tabs_nav(response).count('aria-current="page"'), 1)
 
     def test_drilldown_empty_without_filters_and_hidden(self):

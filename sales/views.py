@@ -240,10 +240,30 @@ def _protect_private_response(response, *, preview=False):
     return response
 
 
+def _private_thumbnail_response(request, field_file, filename):
+    """檔案縮圖（T-450）：同一個受保護路徑加 ?size=thumb，呼叫端已做完與原檔相同的權限檢查。
+
+    長邊 640、已轉正、不帶 EXIF；PDF、非圖片、讀不到時回傳 None，照舊給原檔。標頭維持 private, no-store。
+    """
+    from sales.services import file_thumbnail
+
+    if not file_thumbnail.wants_thumbnail(request):
+        return None
+    data = file_thumbnail.thumbnail_bytes(field_file, filename)
+    if not data:
+        return None
+    response = HttpResponse(data, content_type="image/jpeg")
+    response["Content-Disposition"] = f'inline; filename="{Path(field_file.name).stem}_thumb.jpg"'
+    return _protect_private_response(response)
+
+
 def _private_file_response(request, field_file, filename=None):
     """可預覽的檔案照舊內嵌；無法解析的 PDF 只提供下載、縮圖改顯示說明。"""
     filename = filename or Path(field_file.name).name
     preview = request.GET.get("preview") == "1"
+    thumbnail = _private_thumbnail_response(request, field_file, filename)
+    if thumbnail:
+        return thumbnail
     if is_unpreviewable_pdf(field_file, filename):
         if preview:
             return preview_unavailable_response()

@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load sales_format %}{% load static %}
+{% extends "base.html" %}{% load empty_state %}{% load sales_format %}{% load static %}
 {% block title %}原廠車型比對{% endblock %}
 {% block page_class %}page-shell--wide{% endblock %}
 {% block head %}{% if any_running %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
@@ -26,7 +26,7 @@
 {% endif %}
 
 {% if not has_entries %}
-<div class="empty-state"><span class="empty-state__icon" aria-hidden="true">＋</span><h3>尚未檢查過 {{ brand|upper }} 官網</h3><p>按右上角「兩家一起檢查」或「只檢查 {{ brand|upper }}」，約 2～3 分鐘後這裡會列出官網車型，再逐款確認對應的系統車型。</p></div>
+{% with brand_label=brand|upper %}{% with t="還沒有檢查過 "|add:brand_label|add:" 官網" %}{% emptystate "none" icon="plus" title=t %}按右上角「兩家一起檢查」或「只檢查 {{ brand_label }}」，約 2～3 分鐘後這裡會列出官網車型，再逐款確認對應的系統車型。{% endemptystate %}{% endwith %}{% endwith %}
 {% else %}
 <nav class="account-tabs official-tabs" aria-label="比對結果分類">
   {% for key, label, count in tabs %}<a href="?brand={{ brand }}&amp;tab={{ key }}"{% if key == tab %} aria-current="page"{% endif %}>{{ label }} <span>{{ count }}</span></a>{% endfor %}
@@ -94,7 +94,7 @@
   </div>
 </article>
 {% endwith %}{% empty %}
-<div class="empty-state small"><h3>{% if tab == "pending" %}沒有待對應的車型{% elif tab == "changes" %}官網沒有新的變動{% elif tab == "images" %}沒有可補的圖片{% elif tab == "linked" %}還沒有確認任何對應{% else %}沒有忽略的車型{% endif %}</h3><p>{% if tab == "images" %}已對應車型的車色都有圖片，或官網車色名稱／色號無法唯一對應到系統車色。{% elif tab == "pending" %}官網車型都已對應或忽略。{% else %}重新檢查官網後會更新這裡。{% endif %}</p></div>
+{% if tab == "pending" %}{% emptystate "none" icon="check" size="small" title="沒有待對應的車型" %}官網車型都已對應或忽略。{% endemptystate %}{% elif tab == "changes" %}{% emptystate "none" icon="check" size="small" title="官網沒有新的變動" %}重新檢查官網後會更新這裡。{% endemptystate %}{% elif tab == "images" %}{% emptystate "none" icon="check" size="small" title="沒有可補的圖片" %}已對應車型的車色都有圖片，或官網車色名稱／色號無法唯一對應到系統車色。{% endemptystate %}{% elif tab == "linked" %}{% emptystate "none" size="small" title="還沒有確認任何對應" %}重新檢查官網後會更新這裡。{% endemptystate %}{% else %}{% emptystate "none" size="small" title="沒有忽略的車型" %}重新檢查官網後會更新這裡。{% endemptystate %}{% endif %}
 {% endfor %}
 {% endif %}
 {% endblock %}

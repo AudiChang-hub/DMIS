@@ -7,13 +7,8 @@ from django.test import RequestFactory, SimpleTestCase
 
 TEMPLATES = Path(__file__).resolve().parents[2] / "templates"
 
-# 還沒改用 {% emptystate %}、仍直接寫 class="empty-state" 的模板。改完就從這裡移除；新模板不得加進來。
-# 留下的原因（T-480）：選車與官網比對頁和圖片工作（T-470）重疊，等合版後再換。
-LEGACY_EMPTY_STATE_TEMPLATES = {
-    "sales/catalog_manage.html",
-    "sales/catalog_photo_board.html",
-    "sales/official_catalog.html",
-}
+# 還沒改用 {% emptystate %}、仍直接寫 class="empty-state" 的模板（T-480 已全部換完）。新模板不得加進來。
+LEGACY_EMPTY_STATE_TEMPLATES = set()
 RAW_EMPTY_STATE = re.compile(r'class="[^"]*\bempty-state\b')
 
 

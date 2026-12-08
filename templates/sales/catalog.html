@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load site_copy %}{% load pagination_tags sales_format static %}
+{% extends "base.html" %}{% load empty_state %}{% load site_copy %}{% load pagination_tags sales_format static %}
 {% block title %}建立訂單・選擇車款｜馭盛{% endblock %}
 {% block content %}
 {% site_navigation %}
@@ -33,7 +33,7 @@
   </dl>{% else %}<p class="catalog-prices catalog-prices--empty">售價請洽馭盛</p>{% endif %}
   {% if intake_can_submit %}<a class="button primary" href="{% url 'order_start' %}?model={{ card.model.pk }}&amp;color={{ card.color.pk }}">選這台接單</a>{% elif user.is_authenticated %}<a class="button primary" href="{% url 'catalog_detail' card.model.pk %}?color={{ card.color.pk }}">查看車款與分期</a>{% else %}<a class="button primary" href="{% url 'login' %}?next={% url 'order_start' %}%3Fmodel%3D{{ card.model.pk }}%26color%3D{{ card.color.pk }}">登入後接單</a>{% endif %}
 </article>
-{% empty %}<div class="card"><h2>目前沒有符合條件的啟用車色</h2><p>{% site_text 'catalog.ea9ea39f13c5' %}</p></div>{% endfor %}</div>
+{% empty %}{% emptystate "filtered" heading=2 extra_class="card" title="目前沒有符合條件的啟用車色" %}{% site_text 'catalog.ea9ea39f13c5' %}{% endemptystate %}{% endfor %}</div>
 {% pagination page_obj aria_label="車色選項分頁" %}
 </div>
 {{ filter_options|json_script:"catalog-filter-options" }}

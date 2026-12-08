@@ -130,7 +130,8 @@ class OrderCardViewTests(TestCase):
 
     def card_image(self, response):
         self.assertEqual(response["Content-Type"], "image/jpeg")
-        self.assertIn("no-store", response["Cache-Control"])
+        self.assertEqual(response["Cache-Control"], "private, no-cache")  # T-470 A 案：衍生圖每次用 ETag 向伺服器確認
+        self.assertIn("ETag", response)
         return Image.open(io.BytesIO(response.content))
 
     def test_card_without_saved_params_is_detected_and_not_written(self):

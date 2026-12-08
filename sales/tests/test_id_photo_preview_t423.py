@@ -76,7 +76,8 @@ class IdPhotoPreviewTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "image/jpeg")
-        self.assertIn("no-store", response["Cache-Control"])
+        self.assertEqual(response["Cache-Control"], "private, no-cache")  # T-470 A 案：衍生圖每次用 ETag 向伺服器確認
+        self.assertIn("ETag", response)
         data = body(response)
         self.assertLess(len(data), len(self.front) / 3)
         with Image.open(io.BytesIO(data)) as image:
@@ -104,12 +105,16 @@ class IdPhotoPreviewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(body(response), broken)
 
-    def test_non_id_field_ignores_view_size(self):
+    def test_non_id_field_also_has_view_size(self):
+        # T-470（D）：放大先看長邊 2000，所有訂單圖片都有 ?size=view，不再只限證件。
         self.order.signed_contract = ContentFile(phone_photo(orientation=None), name="contract.jpg")
         self.order.save(update_fields=["signed_contract"])
         original = body(self.client.get(self.url("signed_contract")))
+        view = body(self.client.get(self.url("signed_contract"), {"size": "view"}))
 
-        self.assertEqual(body(self.client.get(self.url("signed_contract"), {"size": "view"})), original)
+        self.assertNotEqual(view, original)
+        with Image.open(io.BytesIO(view)) as image:
+            self.assertEqual((image.format, max(image.size)), ("JPEG", 2000))
 
     def test_view_size_has_same_access_check_as_original(self):
         other = get_user_model().objects.create_user("t423-other", password="test-only")

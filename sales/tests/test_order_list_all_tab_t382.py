@@ -57,7 +57,7 @@ class OrderListAllTabTests(TestCase):
         html = response.content.decode()
         nav = html.split('aria-label="訂單分類">', 1)[1].split("</nav>", 1)[0]
         cards = re.findall(r"<a class=\"inventory-scope-tab[^\"]*\" href=\"[^\"]+\"[^>]*>\s*<span><strong>([^<]+)</strong>", nav)
-        self.assertEqual(cards, ["全部", "進行中", "已交車", "已結案", "已取消"])
+        self.assertEqual(cards, ["全部", "進行中", "已交車", "已結案", "已取消", "草稿"])  # T-453：最後一格是草稿頁籤
         self.assertRegex(nav, r'<a class="inventory-scope-tab is-active" href="[^"]*tab=all[^"]*" aria-current="page">\s*'
                               r'<span><strong>全部</strong>')
         self.assertEqual(nav.count('aria-current="page"'), 1)

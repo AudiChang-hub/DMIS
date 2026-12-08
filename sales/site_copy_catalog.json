@@ -766,6 +766,11 @@
     "default": "車輛結算成本會依機種與實際領牌日期判斷。",
     "template": "templates/sales/order_detail.html"
   },
+  "order_detail.6baa7b8ad750": {
+    "page": "訂單內容",
+    "default": "報表依實際過戶日期統計；車輛成本照收支填的收購價，不鎖定。",
+    "template": "templates/sales/order_detail.html"
+  },
   "order_detail.f76d73826e85": {
     "page": "訂單內容",
     "default": "支援拍照或選擇 JPG、PNG、WebP、PDF；上傳錯誤時可刪除或直接替換。",

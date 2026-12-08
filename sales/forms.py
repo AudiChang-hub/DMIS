@@ -840,6 +840,11 @@ class SalesOrderForm(forms.ModelForm):
             data["used_vehicle_identifier"] = self.cleaned_data["used_vehicle_identifier"] = ""
         if used_rules and source_type and source_type != SalesOrder.SourceType.STORE:
             self.add_error("source_type", self.USED_SOURCE_ERROR)
+        # 中古車訂金不能刷卡（T-464）：建單、精靈都擋；已存的刷卡舊值不擋（模型有同樣的檢查）。
+        if (used_rules and data.get("deposit_method") == SalesOrder.PaymentMethod.CARD
+                and not (self.instance.pk and self.instance.deposit_method == SalesOrder.PaymentMethod.CARD
+                         and self.instance.transaction_type == SalesOrder.TransactionType.USED)):
+            self.add_error("deposit_method", SalesOrder.USED_CARD_RECEIPT_ERROR)
         if is_used:
             # 中古車沒有汰舊與補助（T-443）：不能選補助方案或填其他補助；畫面已收起，這裡擋直接送出的資料。
             if data.get("subsidy_programs") or (data.get("subsidy_other") or "").strip():
@@ -2520,6 +2525,20 @@ def check_duplicate_receipt(form, cleaned, *, order, kind):
         )
 
 
+def used_card_receipt_blocked(order):
+    """中古車收款不能刷卡（T-464）：系統建立的中古車單才擋，Excel 匯入單不套用（同 T-443 的付款方式明細）。"""
+    return order is not None and order.applies_used_vehicle_rules
+
+
+def drop_used_card_choice(choices, *, current, card=SalesOrder.USED_CARD_RECEIPT_METHOD, keep_label=None):
+    """中古車的收款選單不列刷卡；已存的刷卡舊值保留在選單（顯示 keep_label），不在載入時悄悄改掉。"""
+    return [
+        (value, keep_label or label) if value == card else (value, label)
+        for value, label in choices
+        if value != card or (current == card)
+    ]
+
+
 class PaymentRecordForm(forms.ModelForm):
     receipt_kind = forms.ChoiceField(label="款項分類", choices=PaymentRecord.ReceiptKind.choices, required=False)
     duplicate_confirmed = forms.BooleanField(
@@ -2573,11 +2592,15 @@ class PaymentRecordForm(forms.ModelForm):
             })
         original_method = self.initial.get("payment_method")
         widget = self.fields["payment_method"].widget
-        if original_method and original_method not in {key for key, _label in widget.choices}:
-            widget.choices = [*widget.choices, (original_method, f"{original_method}（原資料）")]
         # 收款明細 formset 會把同一張訂單傳進來（parent_order），同一張單就直接用，不逐列再查訂單（T-281）。
         same_order = self.parent_order is not None and self.parent_order.pk == self.instance.order_id
         order = self.instance.order if self.instance.order_id and not same_order else self.parent_order
+        # 中古車收款不列刷卡（T-464）；已存的刷卡舊值由下面補成「刷卡（原資料）」。
+        self.used_card_blocked = used_card_receipt_blocked(order)
+        if self.used_card_blocked:
+            widget.choices = drop_used_card_choice(widget.choices, current=None)
+        if original_method and original_method not in {key for key, _label in widget.choices}:
+            widget.choices = [*widget.choices, (original_method, f"{original_method}（原資料）")]
         if order is not None and order.source_type == SalesOrder.SourceType.DEALER:
             # 車行單向車行收錢：款項分類顯示「車行收款」，資料值仍是 customer（T-125 問題 2 方案 A）。
             self.fields["receipt_kind"].choices = [
@@ -2621,6 +2644,9 @@ class PaymentRecordForm(forms.ModelForm):
                 self.add_error(name, "收款金額不可為負數；退款請使用退款流程。")
         if card_fee and cleaned.get("payment_method") != "刷卡":
             self.add_error("payment_method", "填寫刷卡手續費時，付款方式必須選擇「刷卡」。")
+        if (self.used_card_blocked and cleaned.get("payment_method") == SalesOrder.USED_CARD_RECEIPT_METHOD
+                and self.initial.get("payment_method") != SalesOrder.USED_CARD_RECEIPT_METHOD):
+            self.add_error("payment_method", SalesOrder.USED_CARD_RECEIPT_ERROR)
         # 收款明細可直接刪除（使用者 2026-10-21 T-47 方案 A）：檢查在表單組 clean（刪除列不跑單列驗證）；
         # 刪除寫入處理紀錄快照、不能還原，系統列（訂金、尾款、分期撥款）刪除後由同步重建為未收的應收列。
         if self.read_only and self.has_changed():
@@ -2697,6 +2723,14 @@ class DeliveryPaymentForm(forms.ModelForm):
             allowed_methods = {value for value, _label in self.PAYMENT_METHOD_CHOICES}
             if self.instance.payment_method not in allowed_methods:
                 self.initial["payment_method"] = ""
+        # 中古車收款不列刷卡（T-464）：只拿掉選單上的刷卡，欄位仍認得刷卡，送出時由 clean 給說明；
+        # 已存的刷卡舊值保留顯示「刷卡（原資料）」。
+        order = self.instance.order if self.instance.order_id else None
+        self.used_card_blocked = used_card_receipt_blocked(order)
+        if self.used_card_blocked:
+            self.fields["payment_method"].widget.choices = drop_used_card_choice(
+                self.fields["payment_method"].choices, current=self.instance.payment_method,
+                keep_label=f"{SalesOrder.USED_CARD_RECEIPT_METHOD}（原資料）")
         for field in self.fields.values():
             field.widget.attrs.setdefault("class", "form-control")
         self.fields["confirmed"].widget.attrs["class"] = "form-check"
@@ -2717,6 +2751,9 @@ class DeliveryPaymentForm(forms.ModelForm):
                 self.add_error("received_on", "已有實收金額時，請填寫收款日期。")
             if not cleaned.get("payment_method"):
                 self.add_error("payment_method", "已有實收金額時，請選擇收款方式。")
+        if (self.used_card_blocked and cleaned.get("payment_method") == SalesOrder.USED_CARD_RECEIPT_METHOD
+                and self.instance.payment_method != SalesOrder.USED_CARD_RECEIPT_METHOD):
+            self.add_error("payment_method", SalesOrder.USED_CARD_RECEIPT_ERROR)
         if self.due is not None:
             if self.due > 0 and received < self.due:
                 self.add_error("received_amount", f"應收 {self.due:,.0f} 元，實收金額不得少於應收（尚差 {self.due - received:,.0f} 元）。")
@@ -2759,11 +2796,17 @@ class DepositStepForm(forms.Form):
         self.order, self.payment = order, payment
         self.fields["method"].choices = [("", "請選擇"), *SalesOrder.PaymentMethod.choices]
         confirmed = bool(payment.confirmed)
+        # 中古車訂金不列刷卡（T-464）：只拿掉選單上的刷卡，送出時由 clean 給說明；已存的刷卡舊值保留在選單。
+        self.used_card_blocked = used_card_receipt_blocked(order)
+        self.original_method = method_value(order, payment.payment_method) if confirmed else order.deposit_method
+        if self.used_card_blocked:
+            self.fields["method"].widget.choices = drop_used_card_choice(
+                self.fields["method"].choices, current=self.original_method, card=SalesOrder.PaymentMethod.CARD)
         self.initial.update({
             "amount": (payment.received_amount if confirmed else order.deposit_amount) or None,
             # 不再預填今天（T-130 第 1 層）：沒有日期就留空，標記已收妥前必須選。
             "received_on": payment.received_on or order.deposit_date,
-            "method": method_value(order, payment.payment_method) if confirmed else order.deposit_method,
+            "method": self.original_method,
             "note": payment.note,
             "confirmed": confirmed,
         })
@@ -2799,6 +2842,9 @@ class DepositStepForm(forms.Form):
         limit_error = deposit_limit_error(self.order, amount)
         if limit_error:
             self.add_error("amount", limit_error)
+        if (self.used_card_blocked and cleaned.get("method") == SalesOrder.PaymentMethod.CARD
+                and self.original_method != SalesOrder.PaymentMethod.CARD):
+            self.add_error("method", SalesOrder.USED_CARD_RECEIPT_ERROR)
         if cleaned.get("confirmed"):
             if amount <= 0:
                 self.add_error("amount", "請先填訂金金額，才能標記已收妥。")

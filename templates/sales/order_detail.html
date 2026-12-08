@@ -453,7 +453,7 @@
         <label for="{{ registration_form.registration_date.id_for_label }}">{% if order.is_registration_complete %}實際{{ order.registration_step_name }}日期 <span class="ledger-tag ledger-tag--locked">已確認</span>{% else %}{{ order.registration_step_name }}日期 <span class="ledger-tag ledger-tag--estimate">預計</span>{% endif %}</label>
         {{ registration_form.registration_date }}
       </div>
-      <small class="field-help registration-data-form__help">{% if order.is_registration_complete %}{% site_text 'order_detail.b03ace01bdda' %}{% else %}可先填預計日；實際{{ order.registration_step_name }}後按下方「確認完成」才算實際{{ order.registration_step_name }}日，報表與獎勵資格依確認後的日期。{% endif %}</small>
+      <small class="field-help registration-data-form__help">{% if order.is_registration_complete %}{% if order.is_used_transaction %}{% site_text 'order_detail.6baa7b8ad750' %}{% else %}{% site_text 'order_detail.b03ace01bdda' %}{% endif %}{% else %}可先填預計日；實際{{ order.registration_step_name }}後按下方「確認完成」才算實際{{ order.registration_step_name }}日，報表與獎勵資格依確認後的日期。{% endif %}</small>
       <div class="registration-data-form__plate">
         <label for="{{ registration_form.final_plate_number.id_for_label }}">車牌號碼{% if order.is_registration_complete %} <span class="required-inline">必填</span>{% endif %}</label>
         {{ registration_form.final_plate_number }}
@@ -563,7 +563,7 @@
             {% if row.document %}
               {% if_access 'registration_document_file' row.document.pk %}<a class="button ghost compact" href="{% url 'registration_document_file' row.document.pk %}" data-preview-name="{{ row.document.file.name }}" target="_blank">查看</a>{% endif_access %}
               {% if order.status != 'cancelled' and order.status != 'exception_closed' %}{% if_access 'registration_document_delete' order.pk row.document.pk %}
-              <form method="post" action="{% url 'registration_document_delete' order.pk row.document.pk %}" data-inplace-form data-confirm="確定刪除這份領牌文件嗎？刪除後無法復原。">
+              <form method="post" action="{% url 'registration_document_delete' order.pk row.document.pk %}" data-inplace-form data-confirm="確定刪除這份{{ order.registration_step_name }}文件嗎？刪除後無法復原。">
                 {% csrf_token %}
                 <button class="button danger-outline compact" type="submit">刪除</button>
               </form>

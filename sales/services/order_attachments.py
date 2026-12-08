@@ -111,7 +111,8 @@ def collect_order_file_groups(order, request):
         for record in order.payment_records.exclude(proof="").order_by("pk")
     ])
     registration_locked = order.status in {SalesOrder.Status.CANCELLED, SalesOrder.Status.EXCEPTION_CLOSED}
-    group("領牌文件", [
+    # 中古車叫「過戶文件」（T-464）；ZIP 資料夾名稱跟著群組標題。
+    group(f"{order.registration_step_name}文件", [
         (url := _allowed(policy, "registration_document_file", [document.pk]))
         and OrderFile(
             document.display_name, Path(document.file.name).name, url,
@@ -279,14 +280,14 @@ def document_slots(order, request, registration_rows=(), subsidy_rows=()):
     if not order.has_vehicle_assignment:   # 中古車確認車輛資料後開放（T-443）
         registration_open, registration_note = False, "配車後開放上傳"
     elif order.status in {SalesOrder.Status.CANCELLED, SalesOrder.Status.EXCEPTION_CLOSED}:
-        registration_open, registration_note = False, "已取消或例外結案的訂單無法修改領牌文件"
+        registration_open, registration_note = False, f"已取消或例外結案的訂單無法修改{order.registration_step_name}文件"
     else:
         registration_open, registration_note = True, ""
     for row in registration_rows:
         document = row["document"]
         slot_open = registration_open
         slots.append(DocumentSlot(
-            key=f"registration:{row['type']}", group="領牌文件", label=row["label"],
+            key=f"registration:{row['type']}", group=f"{order.registration_step_name}文件", label=row["label"],
             required=row["required"], status="已上傳" if document else ("缺少" if row["required"] else "未上傳"),
             done=bool(document),
             route="registration_document_upload", field_name="file", document_type=row["type"],
@@ -336,8 +337,9 @@ def group_slots(slots):
     ]
 
 
-def classify_route(target):
-    """「歸類到…」的目標 → (路由名稱, 檔案欄位, 文件類型, 顯示名稱)；未知目標回傳 None。"""
+def classify_route(target, step_name="領牌"):
+    """「歸類到…」的目標 → (路由名稱, 檔案欄位, 文件類型, 顯示名稱)；未知目標回傳 None。
+    step_name：訂單的領牌步驟名稱，中古車傳「過戶」（T-464）。"""
     from sales.models import RegistrationDocument, SubsidyDocument
 
     if target == "contract":
@@ -349,7 +351,7 @@ def classify_route(target):
     prefix, _, document_type = target.partition(":")
     if prefix == "registration" and document_type in set(RegistrationDocument.active_fixed_document_types()):
         label = dict(RegistrationDocument.DocumentType.choices)[document_type]
-        return "registration_document_upload", "file", document_type, f"領牌文件／{label}"
+        return "registration_document_upload", "file", document_type, f"{step_name}文件／{label}"
     if prefix == "subsidy" and document_type in SubsidyDocument.DocumentType.values:
         label = dict(SubsidyDocument.DocumentType.choices)[document_type]
         return "subsidy_document_upload", "file", document_type, f"補助文件／{label}"

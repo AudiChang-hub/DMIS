@@ -14,7 +14,7 @@
 - title（必填）、icon（inbox／search／check／lock／chart／doc／car／plus）、size（""／"small"）
 - heading：標題層級 2～4；有 colspan（表格內）時預設 0，改用 <p>
 - clear_url／clear_for／clear_label、action_url／action_label／action_style
-- colspan：包成 <tr class="empty-state-row"><td colspan>
+- colspan：包成 <tr><td colspan>（不帶 class，樣式用 td:has(> [data-empty-state])）
 - live：內容會被局部更新或 JS 換掉時加 role="status"
 - hidden、hook（輸出 data-<hook>，給既有 JS 找）、extra_class、template（輸出成 <template>，給 empty-state.js 複製）
 """

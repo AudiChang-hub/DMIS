@@ -3,5 +3,5 @@
 <link rel="stylesheet" href="{% static 'css/app.css' %}"><link rel="stylesheet" href="{% static 'css/reporting.css' %}">
 <style>body{margin:0;padding:0;background:transparent}.report-chart{margin:0;border:0;box-shadow:none;height:auto!important;overflow:visible!important}.report-chart-controls{display:none}</style>
 </head><body>{% include 'sales/reporting/result.html' %}
-<script src="{% static 'js/reporting.js' %}" defer></script><script src="{% static 'js/report-interactions.js' %}" defer></script>
+{% include "sales/_empty_state_templates.html" %}<script src="{% static 'js/empty-state.js' %}" defer></script><script src="{% static 'js/reporting.js' %}" defer></script><script src="{% static 'js/report-interactions.js' %}" defer></script>
 </body></html>

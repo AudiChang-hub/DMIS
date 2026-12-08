@@ -10,7 +10,6 @@ TEMPLATES = Path(__file__).resolve().parents[2] / "templates"
 # 還沒改用 {% emptystate %}、仍直接寫 class="empty-state" 的模板。每批改完就從這裡移除；新模板不得加進來。
 # 留下的多半和進行中的工作重疊（訂單頁配件／補助、原廠代墊…），等那些工作合併後再補。
 LEGACY_EMPTY_STATE_TEMPLATES = {
-    "help/home.html",
     "sales/_home_news.html",
     "sales/_incentive_campaign_backfill.html",
     "sales/_incentive_campaign_results.html",
@@ -39,7 +38,6 @@ LEGACY_EMPTY_STATE_TEMPLATES = {
     "sales/installment_company_list.html",
     "sales/intake_drafts.html",
     "sales/inventory_form.html",
-    "sales/inventory_list.html",
     "sales/inventory_receipt_list.html",
     "sales/inventory_shortage.html",
     "sales/manufacturer_advance_campaign_list.html",
@@ -51,7 +49,6 @@ LEGACY_EMPTY_STATE_TEMPLATES = {
     "sales/order_list.html",
     "sales/price_list_distribution.html",
     "sales/price_list_distribution_assignments.html",
-    "sales/reconciliation_list.html",
     "sales/reporting/center.html",
     "sales/reporting/dealer_payouts.html",
     "sales/sales_source_holiday_gift_manage.html",
@@ -102,7 +99,7 @@ class EmptyStateTagTests(SimpleTestCase):
 
     def test_colspan_wraps_table_row_and_uses_paragraph_title(self):
         html = render('{% emptystate "filtered" title="沒有符合條件的車" colspan=7 %}說明{% endemptystate %}')
-        self.assertTrue(html.strip().startswith('<tr class="empty-state-row"><td colspan="7">'))
+        self.assertTrue(html.strip().startswith('<tr><td colspan="7"><div class="empty-state'))
         self.assertIn('<p class="empty-state__title" data-empty-title>', html)
         self.assertNotIn("<h3", html)
 

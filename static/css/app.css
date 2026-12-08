@@ -1125,10 +1125,10 @@ h2 { margin-bottom: 0; font-size: var(--text-md); font-weight: 750; letter-spaci
 .empty-state.small .empty-state__icon svg { width: 22px; height: 22px; }
 .empty-state.small .empty-state__title { font-size: var(--text-base); }
 .empty-state.small .empty-state__text { font-size: var(--text-sm); }
-/* 表格內（colspan）：整列一格；手機卡片模式不顯示欄名、不加底色。 */
-.empty-state-row > td { padding: 0 !important; background: none !important; }
-.empty-state-row > td::before { content: none !important; }
-.empty-state-row:hover > td { background: none !important; }
+/* 表格內（colspan，輸出不帶 class 的 <tr><td colspan>）：整列一格；手機卡片模式不顯示欄名、不加底色。 */
+td:has(> .empty-state[data-empty-state]) { padding: 0 !important; background: none !important; }
+td:has(> .empty-state[data-empty-state])::before { content: none !important; }
+tr:hover > td:has(> .empty-state[data-empty-state]) { background: none !important; }
 /* ── 共用空狀態元件 結束 ── */
 .filter-bar { display: flex; margin-bottom: var(--stack-gap-sm); gap: var(--space-3); }
 .filter-bar label { display: flex; align-items: center; gap: var(--space-3); font-size: var(--text-sm-plus); font-weight: 800; }

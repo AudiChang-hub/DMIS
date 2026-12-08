@@ -68,19 +68,16 @@ function reportOverviewSeriesColor(data, label, fallback, {layout, legendColors,
 function reportMonthSummary(label, segments, total) {
   return [label, ...segments.filter(item => Number(item.value)).map(item => `${item.label}：${item.display}`), `總計：${total}`].join('\n');
 }
-/* 空狀態（T-182）：沒有資料時給圖示、原因與下一步，不只留一行小字。 */
+/* 空狀態（T-182；T-480 改用共用元件 EmptyState，結構與全站 {% emptystate %} 相同）：給圖示、原因與清除篩選。
+   報表內嵌頁（canvas_frame／designer_frame）也載入 empty-state.js 與樣板。 */
 function reportEmptyState(chart) {
   const doc = chart.ownerDocument;
-  const box = doc.createElement('div'); box.className = 'report-empty'; box.setAttribute('role', 'status');
-  box.innerHTML = '<span class="report-empty__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 19.5h16M7 16v-5M12 16V7M17 16v-3"/></svg></span>';
-  const title = doc.createElement('strong'); title.textContent = '這個範圍沒有可呈現的資料';
-  const text = doc.createElement('p'); text.textContent = '目前沒有可呈現的正值資料。調整篩選條件，或清除篩選後再看。';
-  box.append(title, text);
   const clear = doc.querySelector('.report-active-filters__clear, .report-active-filters [data-report-clear-filter]');
-  if (clear) {
-    const link = doc.createElement('a'); link.className = 'button ghost small'; link.href = clear.getAttribute('href'); link.dataset.reportClearFilter = '';
-    link.textContent = clear.classList.contains('report-active-filters__clear') ? '全部清除篩選' : '移除篩選'; box.append(link);
-  }
+  const box = doc.defaultView.EmptyState.create({kind: 'filtered', size: 'small', live: true, doc,
+    title: '這個範圍沒有資料',
+    text: '目前的日期或篩選條件下，沒有訂單可以畫成這張圖。換個日期範圍，或清除篩選看全部。',
+    clear: clear ? {href: clear.getAttribute('href'), label: '清除篩選', data: {reportClearFilter: ''}} : null});
+  box.classList.add('report-chart__empty');
   return box;
 }
 /* T-311 月份切換圖的圖例與註記：圖例每個細分加上合計（T-418 起只寫張數，占比看浮動提示與圓餅）；圖下一行說明進行中的月份與未填日期。只做顯示用加總。
@@ -559,7 +556,7 @@ function initReportVisuals(root) {
   root.querySelectorAll(".report-chart").forEach((chart, chartIndex) => {
     const rows = [...chart.querySelectorAll("[data-point-value]")];
     // 空狀態（T-182）：表格只剩「此範圍沒有符合的訂單」或堆疊沒有任何列時，換成有圖示與下一步的空狀態（圓環圖另行處理）。
-    if (chart.dataset.chart !== 'donut' && chart.dataset.chart !== 'score' && !rows.length && !chart.querySelector('.report-empty')
+    if (chart.dataset.chart !== 'donut' && chart.dataset.chart !== 'score' && !rows.length && !chart.querySelector('[data-empty-state]')
         && (chart.querySelector('.report-results tbody td[colspan]') || chart.querySelector('.report-stacks > p'))) {
       chart.querySelectorAll('.report-table-wrap, .report-stacks, .report-series-legend, [data-line-chart]').forEach(item => { item.hidden = true; });
       (chart.querySelector('.report-card-foot') || chart.lastElementChild).before(reportEmptyState(chart));

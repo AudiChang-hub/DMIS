@@ -33,7 +33,7 @@
             <span class="id-card-view__action"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14"></path><path d="M18 22V8a2 2 0 0 0-2-2H2"></path></svg>調整裁切／旋轉</span></span>
           </button>
           {# T-423：預覽載入長邊 2000 的縮圖（畫面清晰度與原圖相同）；data-source-* 是原圖尺寸，裁切參數用它。查看原圖照舊連原檔。 #}
-          <img class="identity-preview" data-photo-preview="id_front" {% if document_source.id_front %}src="{% url 'protected_media' document_model document_source.pk 'id_front' %}?size=view"{% id_photo_source_attrs document_source.id_front %}{% else %}hidden{% endif %} alt="證件正面預覽">
+          <img class="identity-preview" loading="lazy" data-photo-preview="id_front" {% if document_source.id_front %}src="{% url 'protected_media' document_model document_source.pk 'id_front' %}?size=view"{% id_photo_source_attrs document_source.id_front %}{% else %}hidden{% endif %} alt="證件正面預覽">
           {# T-413：預覽圖傳輸中斷時自動重試一次；仍失敗就藏起破圖，改顯示這段說明。 #}
           <div class="photo-load-error" data-photo-error="id_front" role="status" hidden>
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 2l20 20"></path><path d="M9 9H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h14"></path><path d="M21 15V7a2 2 0 0 0-2-2h-6"></path><circle cx="12" cy="13" r="3"></circle></svg>
@@ -69,7 +69,7 @@
             <span class="id-card-view__bar"><span class="id-card-view__badge" data-id-card-badge></span>
             <span class="id-card-view__action"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14"></path><path d="M18 22V8a2 2 0 0 0-2-2H2"></path></svg>調整裁切／旋轉</span></span>
           </button>
-          <img class="identity-preview" data-photo-preview="id_back" {% if document_source.id_back %}src="{% url 'protected_media' document_model document_source.pk 'id_back' %}?size=view"{% id_photo_source_attrs document_source.id_back %}{% else %}hidden{% endif %} alt="證件反面預覽">
+          <img class="identity-preview" loading="lazy" data-photo-preview="id_back" {% if document_source.id_back %}src="{% url 'protected_media' document_model document_source.pk 'id_back' %}?size=view"{% id_photo_source_attrs document_source.id_back %}{% else %}hidden{% endif %} alt="證件反面預覽">
           {# T-413：預覽圖傳輸中斷時自動重試一次；仍失敗就藏起破圖，改顯示這段說明。 #}
           <div class="photo-load-error" data-photo-error="id_back" role="status" hidden>
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 2l20 20"></path><path d="M9 9H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h14"></path><path d="M21 15V7a2 2 0 0 0-2-2h-6"></path><circle cx="12" cy="13" r="3"></circle></svg>

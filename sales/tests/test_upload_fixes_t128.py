@@ -60,7 +60,8 @@ class ReplacePreviewAndSubsidyUploadTests(inplace.InplaceUploadTests.__bases__[0
 
     def test_preview_url_changes_with_file(self):
         script = Path("static/js/document-previews.js").read_text(encoding="utf-8")
-        self.assertIn("url.searchParams.set('v', link.dataset.previewName)", script)
+        # T-470：v 只取檔名（各分頁同一個檔同一個網址），換檔時存檔名不同，網址照樣會換。
+        self.assertIn("url.searchParams.set('v', link.dataset.previewName.split('/').pop())", script)
 
     def test_subsidy_documents_uploadable_without_trade_in(self):
         SalesOrder.objects.filter(pk=self.order.pk).update(is_trade_in_subsidy=False)

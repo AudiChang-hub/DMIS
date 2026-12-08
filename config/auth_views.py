@@ -106,3 +106,16 @@ class ThrottledAdminLoginView(ThrottledLoginView):
     """Apply the same throttle to Django admin without admitting non-staff users."""
 
     form_class = AdminAuthenticationForm
+
+
+class ClearCacheLogoutView(auth_views.LogoutView):
+    """登出時請瀏覽器清掉本站的 HTTP 快取（T-470，使用者 2026-12-08 選）。
+
+    訂單圖片的縮圖、放大版、裁切圖改成 private, no-cache 加 ETag 後會留在裝置上；店內電腦可能共用，
+    登出就用 Clear-Site-Data 清掉，下一位登入的人不會從快取看到前一位看過的圖。只清快取，不動 cookie 與 storage。
+    """
+
+    def post(self, request, *args, **kwargs):
+        response = super().post(request, *args, **kwargs)
+        response["Clear-Site-Data"] = '"cache"'
+        return response

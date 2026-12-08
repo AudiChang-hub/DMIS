@@ -1,8 +1,7 @@
 from django.contrib import admin
-from django.contrib.auth import views as auth_views
 from django.urls import include, path
 
-from .auth_views import ThrottledAdminLoginView, ThrottledLoginView
+from .auth_views import ClearCacheLogoutView, ThrottledAdminLoginView, ThrottledLoginView
 
 handler400 = "sales.views.bad_request"
 handler403 = "sales.views.permission_denied"
@@ -21,7 +20,7 @@ urlpatterns = [
         ThrottledLoginView.as_view(template_name="registration/login.html"),
         name="login",
     ),
-    path("logout/", auth_views.LogoutView.as_view(), name="logout"),
+    path("logout/", ClearCacheLogoutView.as_view(), name="logout"),
     path("", include("sales.urls")),
 ]
 

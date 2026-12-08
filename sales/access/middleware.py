@@ -4,6 +4,8 @@ from django.shortcuts import redirect
 from django.utils.cache import patch_cache_control, patch_vary_headers
 from django.utils.deprecation import MiddlewareMixin
 
+from sales.services.image_cache import REVALIDATE_ATTR
+
 from .registry import LOOKUPS, PERSONAL, REPORT_ROUTES, ROOT_ONLY, ROUTES, SPECIAL
 from .services import is_root, policy_for
 
@@ -101,6 +103,9 @@ class ScreenAccessMiddleware(MiddlewareMixin):
 
     def process_response(self, request, response):
         if getattr(request, "user", None) and request.user.is_authenticated:
-            patch_cache_control(response, private=True, no_store=True)
+            # T-470：只有訂單圖片的衍生圖（縮圖、放大版、裁切圖）自己標記 private, no-cache 加 ETag，
+            # 每次仍經過權限檢查；其餘回應照舊一律 no-store。
+            if not getattr(response, REVALIDATE_ATTR, False):
+                patch_cache_control(response, private=True, no_store=True)
             patch_vary_headers(response, ("Cookie",))
         return response

@@ -174,7 +174,8 @@ class SaveAndServeTests(CropHelpers):
         response = self.client.get(url, {"card": "1"})
         self.assertEqual(response["Content-Type"], "image/jpeg")
         self.assertEqual(jpeg_size(response.content), ("JPEG", document_crop.document_size(paper_params())))
-        self.assertIn("no-store", response["Cache-Control"])
+        self.assertEqual(response["Cache-Control"], "private, no-cache")  # T-470 A 案：衍生圖每次用 ETag 向伺服器確認
+        self.assertIn("ETag", response)
         view = self.client.get(url, {"size": "view"})
         self.assertEqual(view["Content-Type"], "image/jpeg")
         self.assertEqual(jpeg_size(streamed(view) if view.streaming else view.content)[1], SCENE)  # 不到長邊 2000：原圖

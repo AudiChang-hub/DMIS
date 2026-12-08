@@ -3,7 +3,7 @@
 訂單頁的檔案縮圖原本直接下載手機原圖（最大約 3.9 MB），經 Cloudflare Tunnel 要好幾秒。
 - 同一個受保護網址加 `?size=thumb`：轉正、長邊 640、JPEG、不帶 EXIF；權限檢查與原圖完全相同。
 - 套用到 protected_media 全部欄位、補助文件、領牌文件、訂單附件、下訂附件。
-- PDF、非圖片、壞檔照舊；標頭維持 private, no-store。
+- PDF、非圖片、壞檔照舊 private, no-store；縮圖本身 T-470 起改 private, no-cache 加 ETag。
 - 快取一定有 TTL（正式 Redis noeviction），key 含版本與檔案識別，換檔就換 key。
 """
 import io
@@ -86,7 +86,8 @@ class FileThumbnailTests(TestCase):
     def assert_thumbnail(self, response, original):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "image/jpeg")
-        self.assertIn("no-store", response["Cache-Control"])
+        self.assertEqual(response["Cache-Control"], "private, no-cache")  # T-470 A 案：衍生圖每次用 ETag 向伺服器確認
+        self.assertIn("ETag", response)
         self.assertIn("private", response["Cache-Control"])
         self.assertEqual(response["X-Content-Type-Options"], "nosniff")
         data = body(response)

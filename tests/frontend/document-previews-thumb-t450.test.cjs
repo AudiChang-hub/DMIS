@@ -61,29 +61,28 @@ test('圖片縮圖請求 ?preview=1&size=thumb 並保留 v=檔名；下載連結
   assert.equal(img.tagName, 'IMG');
   assert.equal(params(img.src).get('preview'), '1');
   assert.equal(params(img.src).get('size'), 'thumb');
-  assert.equal(params(img.src).get('v'), 'orders/ids/front.jpg');
+  assert.equal(params(img.src).get('v'), 'front.jpg');  // T-470：v 只取檔名，各分頁同一個網址
   assert.equal(item.href, 'https://dmis.test/files/order/1/id_front/');
   assert.equal(item.textContent, '下載檔案');
 });
 
-test('點縮圖放大載入原圖（不帶 size=thumb）', () => {
+test('點縮圖放大載入長邊 2000 的放大版（T-470：size=view，不是 size=thumb）', () => {
   const item = link('/orders/intake-attachments/5/', 'bankbook.png');
-  const {body} = run([item]);
+  const {fetched} = run([item]);
   thumbButton(item).listeners.click.forEach(fn => fn());
-  const dialog = body.children.find(child => child.tagName === 'DIALOG');
-  const content = dialog.children.find(child => child.tagName === 'IMG');
-  assert.equal(params(content.src).get('size'), null);
-  assert.equal(params(content.src).get('preview'), '1');
-  assert.equal(params(content.src).get('v'), 'bankbook.png');
+  assert.equal(fetched.length, 1);
+  assert.equal(params(fetched[0]).get('size'), 'view');
+  assert.equal(params(fetched[0]).get('preview'), '1');
+  assert.equal(params(fetched[0]).get('v'), 'bankbook.png');
 });
 
-test('已指定 card=1 或 size=view 的連結維持原本網址', () => {
+test('card=1 的縮圖也加 size=thumb（T-470）；已指定 size=view 的連結維持原本網址', () => {
   const card = link('/files/order/1/id_front/?card=1&c=abc', 'orders/ids/front.jpg');
   const view = link('/files/order/1/id_back/?size=view', 'orders/ids/back.jpg');
   run([card, view]);
   const cardImg = thumbButton(card).children[0];
   assert.equal(params(cardImg.src).get('card'), '1');
-  assert.equal(params(cardImg.src).get('size'), null);
+  assert.equal(params(cardImg.src).get('size'), 'thumb');
   const viewImg = thumbButton(view).children[0];
   assert.equal(params(viewImg.src).get('size'), 'view');
 });

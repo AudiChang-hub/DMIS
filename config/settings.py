@@ -190,6 +190,22 @@ if os.environ.get("POSTGRES_HOST"):
             "PORT": os.environ.get("POSTGRES_PORT", "5432"),
         }
     }
+    # T-477：daphne（ASGI）每個請求換執行緒，CONN_MAX_AGE 無法重用連線還會累積，改用 Django 內建連線池。
+    # 只在設定 DJANGO_DB_POOL_MAX_SIZE 的程序啟用（正式站只有 web-blue／web-green）；CONN_MAX_AGE 必須維持 0。
+    if os.environ.get("DJANGO_DB_POOL_MAX_SIZE"):
+        try:
+            _pool = {
+                "min_size": int(os.environ.get("DJANGO_DB_POOL_MIN_SIZE", "2")),
+                "max_size": int(os.environ["DJANGO_DB_POOL_MAX_SIZE"]),
+                "timeout": float(os.environ.get("DJANGO_DB_POOL_TIMEOUT", "10")),
+            }
+        except ValueError as error:
+            raise ImproperlyConfigured("DJANGO_DB_POOL_* 必須是數字。") from error
+        if not 0 <= _pool["min_size"] <= _pool["max_size"] or _pool["max_size"] < 1 or _pool["timeout"] <= 0:
+            raise ImproperlyConfigured("連線池設定不合理：需 0 ≤ 最小 ≤ 最大、最大 ≥ 1、等待秒數 > 0。")
+        DATABASES["default"].update(
+            {"CONN_MAX_AGE": 0, "CONN_HEALTH_CHECKS": True, "OPTIONS": {"pool": _pool}}
+        )
 else:
     DATABASES = {
         "default": {

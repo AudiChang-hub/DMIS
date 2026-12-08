@@ -844,7 +844,9 @@ class SalesOrderForm(forms.ModelForm):
             # 中古車沒有汰舊與補助（T-443）：不能選補助方案或填其他補助；畫面已收起，這裡擋直接送出的資料。
             if data.get("subsidy_programs") or (data.get("subsidy_other") or "").strip():
                 self.add_error("subsidy_programs" if "subsidy_programs" in self.fields else None, self.USED_SUBSIDY_ERROR)
-            if not (self.instance.pk and self.instance.is_trade_in_subsidy):
+            # 訂單頁自動儲存與回匯會拿掉這個欄位（T-454）：沒有欄位時不寫進 cleaned_data，已存值不動，
+            # 否則 construct_instance 會取 form["is_trade_in_subsidy"] 而 KeyError。
+            if "is_trade_in_subsidy" in self.fields and not (self.instance.pk and self.instance.is_trade_in_subsidy):
                 data["is_trade_in_subsidy"] = self.cleaned_data["is_trade_in_subsidy"] = False
         # 舊版表單／草稿未帶新開關時，保留已存歸屬；明確關閉才清除。
         enabled = data.get("assign_commission_to_other")

@@ -10,22 +10,32 @@ from pypdf import PdfReader
 from sales.models import AccessoryLine, SalesOrder
 from sales.services.customer_receivable import customer_receivable_total, installment_customer_part
 from sales.services.operations_sync import sync_order_operations
-from sales.services.order_contract_pdf import build_order_contract_pdf
+from sales.services.order_contract_pdf import VERSION_LEDGER, VERSION_TABLE, build_order_contract_pdf
 from sales.tests import test_order_flow as flow
 from sales.tests.order_form_page import order_form_text
 
 
-def pdf_text(order):
-    return "\n".join(page.extract_text() or "" for page in PdfReader(BytesIO(build_order_contract_pdf(order))).pages)
+def pdf_text(order, version=VERSION_TABLE):
+    """預設讀舊版（明細表）訂購單：「收款資料」表只有舊版有（T-467 新版併入價款明細，見 ledger_section）。"""
+    pdf = build_order_contract_pdf(order, version=version)
+    return "\n".join(page.extract_text() or "" for page in PdfReader(BytesIO(pdf)).pages)
 
 
 def payment_section(text):
-    """訂購單第一聯「收款資料」表的文字（兩聯內容相同）。"""
+    """舊版訂購單第一聯「收款資料」表的文字（兩聯內容相同）。"""
     start = text.index("收款資料")
     return text[start:text.index("確認事項", start)].replace(chr(10), " ")
 
 
+def ledger_section(order):
+    """新版訂購單（T-467，預設）第一聯「價款明細」的文字；pypdf 把項目與金額拆成兩行，空白合併成一格。"""
+    text = pdf_text(order, VERSION_LEDGER)
+    start = text.index("價款明細")
+    return " ".join(text[start:text.index("確認事項", start)].split())
+
+
 def assert_in_order(test, text, parts):
+    test.assertEqual([part for part in parts if part not in text], [], text)  # 找不到時印出整段文字方便對照
     positions = [text.index(part) for part in parts]
     test.assertEqual(positions, sorted(positions), parts)
 
@@ -66,6 +76,13 @@ class InstallmentReceivableTests(TestCase):
         self.assertNotIn("預估尾款", text)
         # 總價等於「車價與費用明細」逐列合計，不需要補調整列。
         self.assertNotIn("應收調整", text)
+        self.assertEqual(len(PdfReader(BytesIO(build_order_contract_pdf(order, version=VERSION_TABLE))).pages), 2)
+        # T-467 新版：同一組金額依序排成價款明細，折扣列印使用者填的名稱。
+        ledger = ledger_section(order)
+        assert_in_order(self, ledger, ["費用合計 $91,100", "配件金折抵 －$1,000", "總價 $90,100",
+                                       "車價分期（由分期公司付） －$79,800", "分期外應收 $10,300",
+                                       "已收訂金", "－$7,000", "尾款 $3,300"])
+        self.assertNotIn("應收調整", ledger)
         self.assertEqual(len(PdfReader(BytesIO(build_order_contract_pdf(order))).pages), 2)
 
     def test_order_page_and_overview_show_receivable_then_deposit_then_balance(self):
@@ -88,6 +105,11 @@ class InstallmentReceivableTests(TestCase):
         self.assertEqual(order.customer_balance_due, Decimal("10300"))
         assert_in_order(self, payment_section(pdf_text(order)),
                         ["總價 $90,100", "車價分期金額 $79,800", "分期外應收 $10,300", "已收訂金 $0", "尾款 $10,300"])
+        # T-467 新版：訂金 0 元不列「已收訂金」（使用者 2026-12-08）。
+        ledger = ledger_section(order)
+        assert_in_order(self, ledger, ["總價 $90,100", "車價分期（由分期公司付） －$79,800", "分期外應收 $10,300",
+                                       "尾款 $10,300"])
+        self.assertNotIn("已收訂金", ledger)
 
     def test_deposit_over_customer_part_keeps_receivable_at_customer_part(self):
         # 訂金多於客人自付部分：尾款停在 0，分期外應收仍是自付部分，不把多收的訂金當應收。
@@ -105,6 +127,10 @@ class InstallmentReceivableTests(TestCase):
         self.assertNotIn("應收調整", text)
         assert_in_order(self, payment_section(text), ["總價 $91,600", "車價分期金額 $79,800", "分期外應收 $11,800",
                                                       "已收訂金 $7,000", "尾款 $4,800"])
+        ledger = ledger_section(order)
+        assert_in_order(self, ledger, ["分期開辦費 $1,500", "總價 $91,600", "車價分期（由分期公司付） －$79,800",
+                                       "分期外應收 $11,800", "已收訂金", "－$7,000", "尾款 $4,800"])
+        self.assertNotIn("應收調整", ledger)
 
     def test_custom_installment_and_cash_split_count_customer_vehicle_part(self):
         # 自訂分期（不套車型方案）＋客人先付現金 20,000、其餘 59,800 分期：自付車款算進分期外應收。
@@ -117,6 +143,9 @@ class InstallmentReceivableTests(TestCase):
         self.assertEqual(order.customer_balance_due, Decimal("23300"))
         assert_in_order(self, payment_section(pdf_text(order)),
                         ["總價 $90,100", "車價分期金額 $59,800", "分期外應收 $30,300", "已收訂金 $7,000", "尾款 $23,300"])
+        assert_in_order(self, ledger_section(order),
+                        ["總價 $90,100", "車價分期（由分期公司付） －$59,800", "分期外應收 $30,300", "已收訂金", "－$7,000",
+                         "尾款 $23,300"])
 
     def test_saved_receivable_override_carries_into_receivable_total(self):
         # 收支頁人工調整過應收：分期外應收跟著保存的尾款加回訂金，兩個數字對得起來。
@@ -130,6 +159,9 @@ class InstallmentReceivableTests(TestCase):
         self.assertIn("應收調整", text)
         self.assertIn("-500", text)
         assert_in_order(self, payment_section(text), ["總價 $89,600", "分期外應收 $9,800", "尾款 $2,800"])
+        # 新版：差額同樣列成「應收調整」（排在總價前），總價、分期外應收、尾款不變。
+        assert_in_order(self, ledger_section(order), ["應收調整 －$500", "總價 $89,600", "分期外應收 $9,800",
+                                                      "尾款 $2,800"])
 
     def test_cash_order_reads_total_then_deposit_then_balance(self):
         order = self.make_order()  # 車價 79,800、訂金 4,600、尾款 75,200
@@ -138,6 +170,9 @@ class InstallmentReceivableTests(TestCase):
         section = payment_section(text)
         assert_in_order(self, section, ["總價 $79,800", "已收訂金 $4,600", "訂金收款日", "尾款 $75,200"])
         self.assertNotIn("車價分期金額", section)
+        ledger = ledger_section(order)
+        assert_in_order(self, ledger, ["總價 $79,800", "已收訂金", "－$4,600", "尾款 $75,200"])
+        self.assertNotIn("車價分期", ledger)
         self.assertNotIn("分期外應收", section)
         self.assertNotIn("預估尾款", text)
 

@@ -25,7 +25,7 @@ class ContractSlides1020Tests(TestCase):
     setUp = correction_tests.CompletedOrderCorrectionTests.setUp
     order = correction_tests.CompletedOrderCorrectionTests.order
 
-    def contract_text(self, **overrides):
+    def contract_text(self, version="ledger", **overrides):
         company, _ = PrintCompany.objects.update_or_create(key="home", defaults=dict(
             legal_name="測試機車行", tax_id="12345678", address="測試地址", phone="02-1234"))
         data = dict(source_type="store", source=None, vehicle_price=75000, actual_balance=76396,
@@ -35,17 +35,25 @@ class ContractSlides1020Tests(TestCase):
                         "legal_name": "測試機車行", "tax_id": "12345678", "address": "測試地址", "phone": "02-1234"})
         data.update(overrides)
         order = self.order(**data)
-        return order, pdf_text(build_order_contract_pdf(SalesOrder.objects.get(pk=order.pk)))
+        return order, pdf_text(build_order_contract_pdf(SalesOrder.objects.get(pk=order.pk), version=version))
 
     def test_system_plate_fee_is_not_printed_or_derivable(self):
         # T-20：留空照系統算的牌險不印金額，應收與尾款也扣掉、註明牌險另計，客人無法相減推算。
-        order, text = self.contract_text(plate_insurance_auto=True)
+        order, text = self.contract_text(version="table", plate_insurance_auto=True)
         self.assertEqual(order.customer_balance_due, 76396)
         self.assertNotIn("1,396", text)
         self.assertNotIn("76,396", text)
         self.assertIn("稅金 牌險 1 另計 另計", text)
         self.assertIn("總價 $75,000（牌險另計）", text)
         self.assertIn("尾款 $75,000（牌險另計）", text)
+        self.assertNotIn("預估尾款", text)
+        # 新版（T-467 預設）：牌險費寫「另計」、不計入，尾款註明（牌險另計）。
+        _order, text = self.contract_text(plate_insurance_auto=True)
+        self.assertNotIn("1,396", text)
+        self.assertNotIn("76,396", text)
+        self.assertIn("牌險費 另計", text)
+        self.assertIn("總價 $75,000", text)
+        self.assertIn("尾款 （牌險另計） $75,000", text)
         self.assertNotIn("預估尾款", text)
 
     def test_registered_system_plate_fee_hides_rate_details(self):

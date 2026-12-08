@@ -81,10 +81,16 @@ class OrderFixes1622Tests(TestCase):
         order.print_company = company
         order.print_company_snapshot = {"legal_name": "測試機車行", "tax_id": "12345678", "address": "測試地址", "phone": "02-1234"}
         order.save(update_fields=["print_company", "print_company_snapshot"])
-        text = pdf_text(build_order_contract_pdf(order))
+        text = pdf_text(build_order_contract_pdf(order, version="table"))
         self.assertNotIn("不同人", text)
         self.assertNotIn("舊車主姓名", text)
         self.assertIn("訂金收款日", text)
+        # 新版（T-467 預設）：同樣不列新舊車主關係；訂金 0 元不列「已收訂金」（使用者 2026-12-08）。
+        text = pdf_text(build_order_contract_pdf(order))
+        self.assertNotIn("不同人", text)
+        self.assertNotIn("舊車主姓名", text)
+        self.assertIn("價款明細", text)
+        self.assertNotIn("已收訂金", text)
 
     def test_change_reason_is_optional_on_order_edit(self):
         order = self.order()

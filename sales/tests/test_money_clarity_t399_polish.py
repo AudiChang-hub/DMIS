@@ -45,8 +45,11 @@ class SubmittedOwnerTests(TestCase):
         return self.client.get(result.url)
 
     def money_block(self, response):
+        """價款明細（T-467）下方的車主與車款資料。"""
         html = response.content.decode()
-        return html.split('class="reception-confirmation__money"', 1)[1].split("</dl>", 1)[0]
+        self.assertIn("data-price-ledger", html)
+        card = html.split('class="card reception-confirmation"', 1)[1]
+        return card.split("<dl>", 1)[1].split("</dl>", 1)[0]
 
     def assert_owner_shown(self, user):
         self.client.force_login(user)
@@ -99,6 +102,14 @@ class ConfirmTotalsPlateBasisTests(TestCase):
         return rows, summary
 
     @staticmethod
+    def ledger(summary):
+        """確認頁最上面的價款明細（T-467）：{項目: 金額文字}。"""
+        from sales.tests.test_money_clarity_t399 import ledger_rows
+
+        return {re.sub(r"[（(].*$", "", label) if kind == "due" else label: value
+                for kind, label, value in ledger_rows(summary)}
+
+    @staticmethod
     def yuan(text):
         return Decimal(re.search(r"[\d,]+", text).group().replace(",", ""))
 
@@ -115,7 +126,12 @@ class ConfirmTotalsPlateBasisTests(TestCase):
         self.assertIn('優惠前總價<span class="wizard-summary__note">（牌險另計）</span>', summary)
         before = self.yuan(rows["優惠前總價（牌險另計）"])
         after = self.yuan(rows["優惠後總價（牌險另計）"])
-        total = self.yuan(rows["總價（牌險另計）"])
+        # T-467：最上面改成價款明細，「總價」列不加註，牌險另計註在牌險費與尾款。
+        ledger = self.ledger(summary)
+        total = self.yuan(ledger["總價"])
+        self.assertEqual(ledger["牌險費"], "另計")
+        self.assertEqual(self.yuan(ledger["費用合計"]), before)
+        self.assertEqual(self.yuan(ledger["已核准優惠"]), Decimal("1800"))
         self.assertEqual(before - after, Decimal("1800"))
         self.assertEqual(after, total)  # 優惠後總價與最上面的總價同一口徑，相減為 0
 
@@ -128,6 +144,7 @@ class ConfirmTotalsPlateBasisTests(TestCase):
         self.assertEqual(order.approved_discount_amount, Decimal("1800"))
         # 畫面上任兩個金額相減都不等於試算牌險。
         values = {self.yuan(value) for label, value in rows.items() if re.search(r"\d", value) and "元" in value}
+        values |= {self.yuan(value) for value in ledger.values() if re.search(r"\d", value)}
         self.assertFalse({a - b for a in values for b in values} & {plate})
         self.assertNotIn(f"{money(plate)} 元", summary)
 
@@ -137,7 +154,9 @@ class ConfirmTotalsPlateBasisTests(TestCase):
         rows, summary = self.confirm_rows(draft)
         self.assertNotIn("牌險另計", summary)
         before, after = self.yuan(rows["優惠前總價"]), self.yuan(rows["優惠後總價"])
-        self.assertEqual(after, self.yuan(rows["總價"]))
+        ledger = self.ledger(summary)
+        self.assertEqual(after, self.yuan(ledger["總價"]))
+        self.assertEqual(before, self.yuan(ledger["費用合計"]))
         order = self.submit(draft, **changes)
         self.assertFalse(order.plate_insurance_auto)
         self.assertEqual(order.plate_insurance_fee, Decimal("1200"))

@@ -3560,10 +3560,12 @@ def contract_print(request, pk):
         ).prefetch_related("accessories", "other_fees"),
         pk=pk,
     )
+    from sales.services.order_contract_pdf import contract_version
     from sales.services.print_company import ensure_order_company
     ensure_order_company(order)
     try:
-        pdf = build_order_contract_pdf(order)
+        # T-467：新版（價款明細，預設）或舊版（?contract_version=table）；GET 只讀，不存在訂單上。
+        pdf = build_order_contract_pdf(order, version=contract_version(request.GET.get("contract_version")))
     except ValidationError:
         from sales.print_company_views import print_company_missing
         return _protect_private_response(print_company_missing(request, order))
@@ -3624,7 +3626,9 @@ def order_documents_print(request, pk):
     if not parts and not with_tax_consent:
         messages.error(request, "請至少勾選一份要列印的文件。")
         return redirect(_order_detail_section_url(pk, "signed-documents"))
-    pdf = build_selected_pdf(order, parts) if parts else None
+    from sales.services.order_contract_pdf import contract_version
+    version = contract_version((request.POST if request.method == "POST" else request.GET).get("contract_version"))
+    pdf = build_selected_pdf(order, parts, version=version) if parts else None
     if with_tax_consent and order.tax_consent_is_electronic:
         # T-174：已電子簽署就印含簽名的檔案（帳號欄依簽署時留白），不另帶入帳戶。
         with order.tax_consent.open("rb") as handle:
@@ -3682,12 +3686,12 @@ def _signing_client_ip(request):
     )[:64]
 
 
-def _signing_documents_context(order):
+def _signing_documents_context(order, version=None):
     documents = []
     for key in applicable_documents(order):
         meta = SIGNING_DOCUMENTS[key]
         state = document_state(order, key)
-        pdf = build_document_pdf(order, key)
+        pdf = build_document_pdf(order, key, version=version)
         documents.append({
             "key": key,
             "label": meta["label"],
@@ -3720,6 +3724,11 @@ def order_sign(request, pk):
     except ValidationError:
         from sales.print_company_views import print_company_missing
         return _protect_private_response(print_company_missing(request, order))
+    from sales.services.contract_ledger import contract_ledger
+    from sales.services.order_contract_pdf import VERSIONS, contract_version
+
+    # T-467（使用者 2026-12-08 選 B）：訂購單版本每次簽署前選，預設新版；切換是 GET（只讀），送出時一併帶上。
+    version = contract_version((request.POST if request.method == "POST" else request.GET).get("contract_version"))
     errors = []
     signer_name = order.owner_name
     selected = None
@@ -3755,18 +3764,20 @@ def order_sign(request, pk):
                 actor=user.get_username(),
                 client_ip=_signing_client_ip(request),
                 user_agent=request.META.get("HTTP_USER_AGENT", ""),
+                version=version,
             )
             for field, previous in replaced.items():
                 _schedule_model_file_cleanup(SalesOrder, field, previous)
             return redirect("order_sign_done", pk=pk)
-    documents = _signing_documents_context(order)
+    documents = _signing_documents_context(order, version)
     if selected is not None:
         for item in documents:
             item["checked"] = item["key"] in selected
     response = render(
         request,
         "sales/order_sign.html",
-        {"order": order, "documents": documents, "signer_name": signer_name, "errors": errors},
+        {"order": order, "documents": documents, "signer_name": signer_name, "errors": errors,
+         "contract_version": version, "contract_versions": VERSIONS, "price_ledger": contract_ledger(order)},
         status=400 if errors else 200,
     )
     return _protect_private_response(response)

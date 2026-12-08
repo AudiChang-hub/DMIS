@@ -213,7 +213,7 @@
       </div>
       <p>{% site_text 'order_detail.8f7144ef61f6' %}</p>
       <div class="document-archive-card__actions">
-        {% if_access 'contract_print' order.pk %}<a class="button ghost" href="{% url 'contract_print' order.pk %}" target="_blank">列印空白合約</a>{% endif_access %}
+        {% if_access 'contract_print' order.pk %}<a class="button ghost" href="{% url 'contract_print' order.pk %}" target="_blank">列印空白合約</a><a class="button ghost" href="{% url 'contract_print' order.pk %}?contract_version=table" target="_blank">列印舊版空白合約</a>{% endif_access %}
         {% if order.signed_contract %}{% if_access 'protected_media' 'order' order.pk 'signed_contract' %}<a class="button ghost" href="{% url 'protected_media' 'order' order.pk 'signed_contract' %}" data-preview-name="{{ order.signed_contract.name }}" target="_blank">查看目前附件</a>{% endif_access %}{% endif %}{% if order.signed_contract %}{% if_access 'order_file_delete' order.pk 'signed_contract' %}<form class="inline-delete-form" method="post" action="{% url 'order_file_delete' order.pk 'signed_contract' %}" data-inplace-form data-confirm="確定刪除訂購合約簽署檔嗎？刪除後訂單回到未簽署，無法復原。">{% csrf_token %}<button class="button danger-outline" type="submit">刪除簽署檔</button></form>{% endif_access %}{% endif %}
       </div>
       <form class="document-upload-form" data-document-upload data-auto-upload method="post" enctype="multipart/form-data" action="{% url 'contract_upload' order.pk %}">
@@ -622,12 +622,17 @@
 {% if workspace_finance %}<section class="section-block delivery-prep" aria-labelledby="delivery-prep-title">
   <div class="section-title"><div><p class="eyebrow">交車資料</p><h2 id="delivery-prep-title">交車前確認</h2></div>{% if order.is_electric_vehicle %}{% if order.operations.vehicle_control_confirmed_at %}<span class="archive-status done">✓ 已確認</span>{% else %}<span class="archive-status">交車時確認</span>{% endif %}{% endif %}</div>
   <p class="muted">拿這份清單對照實車，逐項確認配件已安裝、{% if order.is_electric_vehicle %}車控、電池合約已處理、{% endif %}贈品已備齊。{% if order.is_electric_vehicle %}車控與電池合約可在這裡先確認，或完成交車時在下方一起勾選。{% endif %}</p>
-  {% with lines=order.delivery_accessory_lines %}<div class="delivery-accessories" data-delivery-accessories>
-    <div class="delivery-accessories__head"><strong>配件清單</strong><span>{% if lines %}共 {{ lines|length }} 項{% else %}本單沒有配件{% endif %}</span></div>
-    {% if lines %}<ul class="delivery-accessories__list">{% for line in lines %}
-      <li><span class="delivery-accessories__qty" aria-label="數量 {{ line.quantity }}">×{{ line.quantity }}</span><span class="delivery-accessories__name">{{ line.name }}{% if line.note %}<small>{{ line.note }}</small>{% endif %}</span><span class="delivery-accessories__type{% if line.line_type == 'gift' %} is-gift{% endif %}">{{ line.get_line_type_display }}</span></li>
-    {% endfor %}</ul>{% endif %}
-  </div>{% endwith %}
+  {% comment %}T-467（使用者 2026-12-08 同意示意圖）：數量｜品名｜金額，金額與贈送標示同價款明細；
+  最後一列「配件總額（贈送不計）」＝價款明細的「配件」，有配件金時多一列折抵。{% endcomment %}
+  {% with checklist=order|delivery_checklist %}{% with lines=checklist.lines %}<div class="delivery-accessories" data-delivery-accessories>
+    <div class="delivery-accessories__head"><strong>配件清單</strong><span>{% if lines %}共 {{ lines|length }} 項{% if checklist.gifts %}，其中 {{ checklist.gifts }} 項贈送{% endif %}{% else %}本單沒有配件{% endif %}</span></div>
+    {% if lines %}<div class="delivery-accessories__table" role="table" aria-label="配件清單">
+      <div class="delivery-accessories__row is-head" role="row"><span role="columnheader" class="delivery-accessories__qty">數量</span><span role="columnheader">品名</span><span role="columnheader" class="delivery-accessories__amount">金額</span></div>
+      {% for line in lines %}<div class="delivery-accessories__row is-line" role="row"><span role="cell" class="delivery-accessories__qty"><strong>{{ line.quantity }}</strong></span><span role="cell" class="delivery-accessories__name">{{ line.name }}{% if line.note %}<small>{{ line.note }}</small>{% endif %}</span><span role="cell" class="delivery-accessories__amount">{% if line.line_type == 'gift' %}<span class="delivery-accessories__gift">贈送</span>{% else %}{{ line.line_total|signed_money }}{% endif %}</span></div>
+      {% endfor %}{% if checklist.credit_applied %}<div class="delivery-accessories__row is-credit" role="row"><span role="cell"></span><span role="cell">配件金折抵</span><span role="cell" class="delivery-accessories__amount">−${{ checklist.credit_applied|number_with_commas }}</span></div>{% endif %}
+      <div class="delivery-accessories__row is-total" role="row"><span role="cell"></span><span role="cell">配件總額<small>贈送不計</small></span><span role="cell" class="delivery-accessories__amount">{{ checklist.total|signed_money }}</span></div>
+    </div>{% endif %}
+  </div>{% endwith %}{% endwith %}
   {# 贈品與履約拿掉後（使用者 2026-10-21 T-57），交車前確認只剩電動車的車控與電池合約。 #}
   {% if order.is_electric_vehicle %}{% include "sales/_ops_section_form.html" with section_form=operations_fulfillment_form section_key="fulfillment" fields_template="sales/_ops_fulfillment_fields.html" submit_label="儲存交車前確認" %}{% endif %}
 </section>{% endif %}

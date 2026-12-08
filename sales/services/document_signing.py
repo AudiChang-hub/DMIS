@@ -146,7 +146,8 @@ def decode_signature(data_url):
     return output.getvalue()
 
 
-def build_document_pdf(order, document, signature=None):
+def build_document_pdf(order, document, signature=None, version=None):
+    """version 只對訂購單有效：新版（價款明細，預設）或舊版（明細表），見 order_contract_pdf.contract_version。"""
     from sales.services.order_contract_pdf import build_order_contract_pdf
     from sales.services.privacy_consent_pdf import build_privacy_consent_pdf
     from sales.services.tax_consent_pdf import build_tax_consent_pdf
@@ -154,8 +155,9 @@ def build_document_pdf(order, document, signature=None):
         # 電子簽署版的銀行／郵局帳號留白：簽署頁預覽不顯示完整帳號（GET 不留查看紀錄），
         # 客人簽的內容要和看到的一樣；帳號以附上的存摺影本為準。
         return build_tax_consent_pdf(order, signature=signature)
-    builder = build_order_contract_pdf if document == "contract" else build_privacy_consent_pdf
-    return builder(order, signature=signature)
+    if document == "contract":
+        return build_order_contract_pdf(order, signature=signature, version=version)
+    return build_privacy_consent_pdf(order, signature=signature)
 
 
 def render_preview_pngs(pdf_bytes, page_indexes, scale=1.6):
@@ -191,9 +193,15 @@ def render_first_copy_previews(pdf_bytes, document):
 
 
 @transaction.atomic
-def sign_documents(order, *, documents, signature_png, signer_name, staff_name, actor, client_ip, user_agent):
-    """產生含簽名的 PDF 存回原附件欄位；回傳被取代的舊檔名供交易後清理。"""
+def sign_documents(order, *, documents, signature_png, signer_name, staff_name, actor, client_ip, user_agent,
+                   version=None):
+    """產生含簽名的 PDF 存回原附件欄位；回傳被取代的舊檔名供交易後清理。
+
+    version 是這次簽的訂購單版本（T-467，使用者選 B：不存在訂單上），寫進訂購單的簽署事件紀錄。"""
     from sales.models import OrderEvent, SalesOrder, SignatureMethod
+    from sales.services.order_contract_pdf import VERSIONS, contract_version
+
+    version = contract_version(version)
 
     order = (
         SalesOrder.objects.select_for_update(of=("self",))
@@ -214,7 +222,7 @@ def sign_documents(order, *, documents, signature_png, signer_name, staff_name, 
             fingerprint=fingerprint,
             staff_name=staff_name,
         )
-        pdf = build_document_pdf(order, document, signature)
+        pdf = build_document_pdf(order, document, signature, version=version)
         replaced[field] = getattr(order, field).name or ""
         getattr(order, field).save(
             f"{order.number}-{document}-esign-{signed_at:%Y%m%d%H%M%S}.pdf",
@@ -232,6 +240,7 @@ def sign_documents(order, *, documents, signature_png, signer_name, staff_name, 
                 f"客戶於店內行動裝置電子簽署{DOCUMENTS[document]['label']}。簽署人：{signer_name}；"
                 f"經手：{staff_name}；IP：{client_ip or '未知'}；裝置：{(user_agent or '未知')[:160]}；"
                 f"內容指紋：{fingerprint}；檔案 SHA-256：{hashlib.sha256(pdf).hexdigest()}"
+                + (f"；訂購單版本：{VERSIONS[version]}" if document == "contract" else "")
             ),
             actor_name=actor,
         )
@@ -248,8 +257,8 @@ def record_paper_upload(order, document):
     setattr(order, f"{field}_fingerprint", order.document_fingerprint(document))
 
 
-def build_selected_pdf(order, parts):
-    """依選擇的聯別合併列印；有效電子簽署用已簽檔，否則印空白供紙本簽名。"""
+def build_selected_pdf(order, parts, version=None):
+    """依選擇的聯別合併列印；有效電子簽署用已簽檔，否則印空白供紙本簽名（訂購單依 version 選新版或舊版）。"""
     from pypdf import PdfReader, PdfWriter
 
     writer = PdfWriter()
@@ -263,7 +272,7 @@ def build_selected_pdf(order, parts):
                 with getattr(order, field).open("rb") as handle:
                     content = handle.read()
             else:
-                content = build_document_pdf(order, document)
+                content = build_document_pdf(order, document, version=version)
             readers[document] = PdfReader(BytesIO(content))
         pages = readers[document].pages
         per_copy = max(1, len(pages) // DOCUMENTS[document]["copies"])

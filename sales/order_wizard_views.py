@@ -235,8 +235,8 @@ def _discount_rows(form, formset, fee_formset):
     ]
 
 
-def confirm_amounts(form, formset, fee_formset):
-    """T-399 A-06（使用者 2026-12-03 選 A）：確認頁最上面的「金額」，與訂購單「收款資料」同一組項目與順序。
+def confirm_amount_values(form, formset, fee_formset):
+    """T-399 A-06（使用者 2026-12-03 選 A）：確認頁的總價、分期、訂金與尾款，與訂購單「收款資料」同一口徑。
 
     總價＝折扣前總價（intake_pre_discount_total）扣下單優惠；牌險照系統算時不顯示試算金額，總價與尾款都扣掉它並註明
     「（牌險另計）」（10-20 決定，同 contract_payment_amounts）。分期單再列車價分期金額與分期外應收。
@@ -251,24 +251,44 @@ def confirm_amounts(form, formset, fee_formset):
     if before is None:
         return None
     total = before
+    zero = Decimal("0")
+    discount = zero
     preview = intake_discount_preview(form, formset, fee_formset)
     if preview is not None and not discount_error(preview["amount"], preview["before"]):
         total = preview["after"]
-    zero = Decimal("0")
+        discount = preview["amount"]
     hidden_plate = _hidden_plate(form, formset)
-    note = "（牌險另計）" if hidden_plate else ""
     total -= hidden_plate
     deposit = form.cleaned_data.get("deposit_amount") or zero
     financed = instance.installment_split_amount if instance.payment_type == SalesOrder.PaymentType.INSTALLMENT else zero
     receivable = total - financed
     # 尾款與訂購單同一口徑：含牌險的應收扣訂金後停在 0，再扣掉不顯示的牌險。
     balance = max(receivable + hidden_plate - deposit, zero) - hidden_plate
+    return {"discount": discount, "total": total, "financed": financed, "receivable": receivable,
+            "deposit": deposit, "balance": balance, "hidden_plate": hidden_plate}
+
+
+def confirm_amounts(form, formset, fee_formset):
+    """確認頁最上面的金額。T-467（使用者 2026-12-08）起改成「價款明細」（contract_ledger.intake_ledger，與訂購單同一份列）；
+    逐項加總對不上時（理論上不會發生）退回 T-399 的總價、已收訂金、尾款三列，確認頁不會因此少了金額。
+    回傳 ("ledger", 列) 或 ("rows", [(標籤, 金額文字, 是否結果)])；車行單或算不出來時回傳 None。"""
+    from sales.services.contract_ledger import intake_ledger
+
+    values = confirm_amount_values(form, formset, fee_formset)
+    if values is None:
+        return None
+    ledger = intake_ledger(form, formset, fee_formset, values)
+    if ledger is not None:
+        return "ledger", ledger
+    total, financed, receivable = values["total"], values["financed"], values["receivable"]
+    deposit, balance = values["deposit"], values["balance"]
+    note = "（牌險另計）" if values["hidden_plate"] else ""
     yuan = lambda value: f"{value:,.0f} 元"
     rows = [(f"總價{note}", yuan(total), False)]
     if financed:
         rows += [("車價分期金額", yuan(financed), False), (f"分期外應收{note}", yuan(receivable), False)]
     rows += [("已收訂金", yuan(deposit), False), (f"尾款{note}", yuan(balance), True)]
-    return rows
+    return "rows", rows
 
 
 def build_summary(form, formset, fee_formset, draft):
@@ -339,7 +359,9 @@ def build_summary(form, formset, fee_formset, draft):
                  if form.cleaned_data.get("transaction_type") == SalesOrder.TransactionType.USED else [])
     amounts = confirm_amounts(form, formset, fee_formset)
     return [
-        *([{"step": "", "label": "金額", "amounts": amounts}] if amounts else []),
+        *([{"step": "", "label": "價款明細" if amounts[0] == "ledger" else "金額",
+            "ledger": amounts[1] if amounts[0] == "ledger" else None,
+            "amounts": amounts[1] if amounts[0] == "rows" else None}] if amounts else []),
         {"step": "vehicle", "label": wizard.STEP_LABELS["vehicle"],
          "rows": vehicle_rows + _rows(form, ("transaction_type", "source_type", "source")) + used_rows + payment_rows},
         {"step": "owner", "label": wizard.STEP_LABELS["owner"], "rows": owner_rows},

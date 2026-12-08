@@ -86,3 +86,15 @@
   });
   resize();
 })();
+
+// T-467：訂購單版本（新版／舊版）切換後直接重新載入預覽（GET，只讀）；沒有 JS 時按「換成這個版本」。
+(() => {
+  const versionForm = document.querySelector("[data-contract-version-form]");
+  const picker = document.querySelector("[data-contract-version]");
+  if (!versionForm || !picker) return;
+  const apply = picker.querySelector("[data-contract-version-apply]");
+  if (apply) apply.hidden = true;
+  picker.querySelectorAll('input[type="radio"]').forEach((radio) => {
+    radio.addEventListener("change", () => versionForm.requestSubmit());
+  });
+})();

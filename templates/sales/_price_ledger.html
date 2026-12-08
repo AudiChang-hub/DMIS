@@ -1,0 +1,6 @@
+{% load sales_format %}{% comment %}價款明細（T-467）：列資料來自 sales/services/contract_ledger.py，與訂購單 PDF 同一份；
+樣式在 static/css/price-ledger.css。簽署頁、建單確認頁、成立頁共用，標題由各頁自己放。{% endcomment %}
+<dl class="price-ledger" data-price-ledger>
+  {% for row in ledger %}<div class="price-ledger__row is-{{ row.kind }}"><dt>{{ row.label }}{% if row.hint %}<span class="price-ledger__hint">{% if row.kind == "due" %}（{{ row.hint }}）{% else %}{{ row.hint }}{% endif %}</span>{% endif %}</dt><dd>{% if row.text == "贈送" %}<span class="price-ledger__gift">贈送</span>{% elif row.text %}{{ row.text }}{% else %}{{ row.amount|signed_money }}{% endif %}</dd></div>
+  {% endfor %}
+</dl>

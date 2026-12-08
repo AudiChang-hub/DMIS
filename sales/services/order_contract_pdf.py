@@ -56,6 +56,17 @@ MUTED = HexColor("#5E6B64")
 LINE = HexColor("#CBD5CF")
 RED = HexColor("#B23A30")
 
+# 訂購單版本（T-467，使用者 2026-12-08 選 B）：每次簽署、列印前選，預設新版；不存在訂單上。
+# 舊版就是 T-467 之前的明細表版面，程式原封不動；已簽署的檔案存的是當時的 PDF，不受影響。
+VERSION_LEDGER = "ledger"
+VERSION_TABLE = "table"
+VERSIONS = {VERSION_LEDGER: "新版（價款明細）", VERSION_TABLE: "舊版（明細表）"}
+
+
+def contract_version(value):
+    """網址參數或表單送來的版本；沒選或不認得時用新版。"""
+    return value if value in VERSIONS else VERSION_LEDGER
+
 body_style = ParagraphStyle(
     "body",
     fontName="MSJH",
@@ -300,7 +311,180 @@ class CopyLayout:
         self.y -= height
 
 
-def draw_order_copy(c, order, copy_label, first_page, total_pages, printed_at, signature=None):
+def subsidy_table(order):
+    """汰舊／補助資料表格（新舊版訂購單共用）。"""
+    subsidy_data = [
+        [
+            p("<b>補助類型</b>"),
+            # 補助類型：列出訂單的補助項目（訂車時選的補助方案）；沒有項目時沿用汰舊補助類型。
+            p(safe("、".join(item.item_name for item in order.subsidy_items.all())
+                   or (order.subsidy_type if order.is_trade_in_subsidy else "") or "無")),
+            p("<b>新舊車主</b>"),
+            # 沒有申請補助就沒有新舊車主，不預設為「不同人」。
+            p(("同一人" if order.old_owner_same_as_owner else "不同人") if order.is_trade_in_subsidy else "—"),
+        ]
+    ]
+    # 舊車主姓名與舊車車牌訂單階段不會填，訂購單不再列，汰舊區只剩一列（使用者 2026-10-20）；訂單欄位與內容指紋照舊。
+    # 補助項目多時換行撐高該列，不再固定列高。
+    subsidy_widths = [25 * mm, 68 * mm, 25 * mm, 68 * mm]
+    return make_table(
+        subsidy_data,
+        subsidy_widths,
+        row_heights=[fitted_row_height(row, subsidy_widths) for row in subsidy_data],
+        styles=[
+            ("BACKGROUND", (0, 0), (0, -1), GREEN_LIGHT),
+            ("BACKGROUND", (2, 0), (2, -1), GREEN_LIGHT),
+        ],
+    )
+
+
+def draw_terms_table(c):
+    """確認事項表格（新舊版訂購單共用）。"""
+    terms = [
+        [
+            p(
+                escape(print_copy(c, "contract.qualification", "□ 本人（或本公司）已自行審閱並詳讀中央或地方政府公告之補助辦法，包括申請資格、過戶限制及應備文件等。")),
+                small_style,
+            )
+        ],
+        [
+            p(
+                escape(print_copy(c, "contract.subsidy", "□ 本人（或本公司）了解店方僅協助代辦補助申請，補助金額及核准與否以主管機關審核結果為準。")),
+                small_style,
+            )
+        ],
+        [
+            p(
+                escape(print_copy(c, "contract.confirmation", "□ 本人（或本公司）了解並確認本訂購單所載車型、車色、價款、配件、付款方式及其他需求均屬正確。")),
+                small_style,
+            )
+        ],
+        [
+            p(
+                escape(print_copy(c, "contract.registration", "□ 本人（或本公司）了解機車屬於財產登記制，經領牌不再是新車，領牌後無法辦理退換貨。")),
+                small_style,
+            )
+        ],
+    ]
+    return make_table(
+        terms,
+        [CONTENT_W],
+        row_heights=[7 * mm, 7 * mm, 7 * mm, 7 * mm],
+        styles=[("BACKGROUND", (0, 0), (-1, -1), HexColor("#FBFCFB"))],
+    )
+
+
+def finish_copy(c, layout, first_page, signature):
+    """附註、承辦人員與客戶簽名、頁尾，回傳這一聯的頁數（新舊版訂購單共用）。"""
+    c.setFillColor(MUTED)
+    c.setFont("MSJH", 6.6)
+    c.drawString(
+        MARGIN_X,
+        layout.y - 4 * mm,
+        "本訂購單為交易內容確認文件；實際配車、領牌、交車及補助辦理進度依系統紀錄為準。",
+    )
+
+    # Signatures
+    signature_y = 18 * mm
+    c.setStrokeColor(INK)
+    c.setFillColor(INK)
+    c.setFont("MSJH-Bold", 8)
+    c.drawString(MARGIN_X + 3 * mm, signature_y + 5 * mm, "承辦人員：")
+    c.line(MARGIN_X + 21 * mm, signature_y + 4.5 * mm, MARGIN_X + 67 * mm, signature_y + 4.5 * mm)
+    c.drawString(MARGIN_X + 90 * mm, signature_y + 5 * mm, "客戶簽名：")
+    c.line(MARGIN_X + 108 * mm, signature_y + 4.5 * mm, PAGE_W - MARGIN_X, signature_y + 4.5 * mm)
+    if signature:
+        c.setFont("MSJH", 8)
+        c.drawString(MARGIN_X + 23 * mm, signature_y + 5.3 * mm, signature.staff_name)
+        draw_signature_image(
+            c, signature, MARGIN_X + 109 * mm, signature_y + 5 * mm,
+            PAGE_W - MARGIN_X - (MARGIN_X + 110 * mm), 12 * mm,
+        )
+        draw_signature_note(c, signature, "MSJH", MARGIN_X, 8 * mm)
+    layout.footer()
+    c.showPage()
+    return layout.page - first_page + 1
+
+
+# 新版「價款明細」各種列的字型、字級與顏色：尾款最大、總價次之，配件子項小字灰色（比照交車頁「應收怎麼算」）。
+LEDGER_FONTS = {
+    "charge": ("MSJH", 8.6, INK), "item": ("MSJH", 7.6, MUTED), "minus": ("MSJH", 8.6, INK),
+    "subtotal": ("MSJH-Bold", 8.8, INK), "total": ("MSJH-Bold", 10, INK), "due": ("MSJH-Bold", 12.5, INK),
+}
+LEDGER_AMOUNT_W = 42 * mm
+
+
+def ledger_amount(row):
+    """金額欄：「另計」「贈送」照印；負數用全形「－」（U+FF0D，兩套 PDF 字型都有字形，T-313），例「－$1,000」。"""
+    if row.text:
+        return row.text
+    return ("－" if row.amount < 0 else "") + f"${money(abs(row.amount))}"
+
+
+def ledger_table(rows):
+    """價款明細的兩欄表：左邊項目（旁邊小字說明）、右邊金額靠右。"""
+    data, commands = [], [
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 4), ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+        ("TOPPADDING", (0, 0), (-1, -1), 2.4), ("BOTTOMPADDING", (0, 0), (-1, -1), 2.4),
+    ]
+    for index, row in enumerate(rows):
+        font, size, color = LEDGER_FONTS[row.kind]
+        label_style = ParagraphStyle(f"ledger-{row.kind}", fontName=font, fontSize=size, leading=size + 3,
+                                     textColor=color, wordWrap="CJK")
+        hint = row.hint if row.kind != "due" or not row.hint else f"（{row.hint}）"
+        label = escape(row.label) + (f'<font name="MSJH" size="7" color="#5E6B64">　{escape(hint)}</font>' if hint else "")
+        amount_color = GREEN if row.text == "贈送" else color
+        amount_style = ParagraphStyle(f"ledger-{row.kind}-amount", parent=label_style, alignment=TA_RIGHT,
+                                      textColor=amount_color)
+        data.append([Paragraph(label, label_style), Paragraph(escape(ledger_amount(row)), amount_style)])
+        if row.kind == "item":
+            commands.append(("LEFTPADDING", (0, index), (0, index), 7 * mm))
+            commands += [("TOPPADDING", (0, index), (-1, index), 1), ("BOTTOMPADDING", (0, index), (-1, index), 1)]
+        if row.kind in ("subtotal", "total"):
+            commands.append(("LINEABOVE", (0, index), (-1, index), .8, INK))
+        elif row.kind == "due":
+            # 尾款上方雙線、淺綠底，和交車頁「應收」一樣是全頁最醒目的數字。
+            commands += [("LINEABOVE", (0, index), (-1, index), .6, INK, None, None, None, 2, 1.4),
+                         ("BACKGROUND", (0, index), (-1, index), HexColor("#DDEFE6")),
+                         ("TOPPADDING", (0, index), (-1, index), 4), ("BOTTOMPADDING", (0, index), (-1, index), 4)]
+        elif index and row.kind != "item":
+            commands.append(("LINEABOVE", (0, index), (-1, index), .35, LINE))
+    table = Table(data, colWidths=[CONTENT_W - LEDGER_AMOUNT_W, LEDGER_AMOUNT_W])
+    table.setStyle(TableStyle(commands))
+    return table
+
+
+def draw_ledger_copy_rest(c, order, layout, y, first_page, signature):
+    """新版訂購單在「訂單與車主資料」之後：汰舊／補助 → 價款明細 → 確認事項 → 簽名。
+
+    價款明細的「總價」到「尾款」這一段一定和確認事項、簽名在同一頁；配件多時前段（車價、配件…）可以跨頁，
+    後段放不下就整段移到下一頁，並在新頁寫「價款明細（續）」。"""
+    from sales.services.contract_ledger import TITLE, contract_ledger
+
+    layout.y = y
+    layout.draw_section("汰舊／補助資料", subsidy_table(order))
+    rows = contract_ledger(order)
+    split = next(index for index, row in enumerate(rows) if row.kind == "total")
+    head, tail = ledger_table(rows[:split]), ledger_table(rows[split:])
+    terms_table = draw_terms_table(c)
+    note_height = 5 * mm
+    layout.y -= SECTION_GAP
+    layout.ensure(7.2 * mm + 8 * mm)  # 標題至少跟第一列同頁
+    layout.y = draw_section_title(c, layout.y, TITLE)
+    layout.draw_table(head)
+    page = layout.page
+    layout.ensure(table_height(c, tail) + SECTION_GAP + 7.2 * mm + table_height(c, terms_table) + note_height,
+                  SIGNATURE_TOP)
+    if layout.page != page:
+        layout.y = draw_section_title(c, layout.y, f"{TITLE}（續）")
+    layout.draw_table(tail)
+    layout.draw_section("確認事項", terms_table, keep_with=note_height, bottom=SIGNATURE_TOP)
+    return finish_copy(c, layout, first_page, signature)
+
+
+def draw_order_copy(c, order, copy_label, first_page, total_pages, printed_at, signature=None,
+                    version=VERSION_LEDGER):
     """畫一聯（可能多頁），回傳實際頁數。"""
     layout = CopyLayout(c, order, copy_label, first_page, total_pages)
     y = PAGE_H - 11 * mm
@@ -435,6 +619,8 @@ def draw_order_copy(c, order, copy_label, first_page, total_pages, printed_at, s
             ("BACKGROUND", (1, 4), (5, 4), white),
         ],
     )
+    if version == VERSION_LEDGER:
+        return draw_ledger_copy_rest(c, order, layout, y, first_page, signature)
 
     # Price details
     price_header = [
@@ -614,30 +800,7 @@ def draw_order_copy(c, order, copy_label, first_page, total_pages, printed_at, s
     layout.y = draw_section_title(c, layout.y, "車價與費用明細")
     layout.draw_table(price_table)
 
-    # Subsidy
-    subsidy_data = [
-        [
-            p("<b>補助類型</b>"),
-            # 補助類型：列出訂單的補助項目（訂車時選的補助方案）；沒有項目時沿用汰舊補助類型。
-            p(safe("、".join(item.item_name for item in order.subsidy_items.all())
-                   or (order.subsidy_type if order.is_trade_in_subsidy else "") or "無")),
-            p("<b>新舊車主</b>"),
-            # 沒有申請補助就沒有新舊車主，不預設為「不同人」。
-            p(("同一人" if order.old_owner_same_as_owner else "不同人") if order.is_trade_in_subsidy else "—"),
-        ]
-    ]
-    # 舊車主姓名與舊車車牌訂單階段不會填，訂購單不再列，汰舊區只剩一列（使用者 2026-10-20）；訂單欄位與內容指紋照舊。
-    # 補助項目多時換行撐高該列，不再固定列高。
-    subsidy_widths = [25 * mm, 68 * mm, 25 * mm, 68 * mm]
-    layout.draw_section("汰舊／補助資料", make_table(
-        subsidy_data,
-        subsidy_widths,
-        row_heights=[fitted_row_height(row, subsidy_widths) for row in subsidy_data],
-        styles=[
-            ("BACKGROUND", (0, 0), (0, -1), GREEN_LIGHT),
-            ("BACKGROUND", (2, 0), (2, -1), GREEN_LIGHT),
-        ],
-    ))
+    layout.draw_section("汰舊／補助資料", subsidy_table(order))
 
     # Payment
     # 沿用原本「標籤｜值」三組一列的格線表格，由左到右、由上到下讀成一條算式（使用者 2026-10-20）：
@@ -682,39 +845,7 @@ def draw_order_copy(c, order, copy_label, first_page, total_pages, printed_at, s
         styles=payment_styles,
     )
 
-    # Terms
-    terms = [
-        [
-            p(
-                escape(print_copy(c, "contract.qualification", "□ 本人（或本公司）已自行審閱並詳讀中央或地方政府公告之補助辦法，包括申請資格、過戶限制及應備文件等。")),
-                small_style,
-            )
-        ],
-        [
-            p(
-                escape(print_copy(c, "contract.subsidy", "□ 本人（或本公司）了解店方僅協助代辦補助申請，補助金額及核准與否以主管機關審核結果為準。")),
-                small_style,
-            )
-        ],
-        [
-            p(
-                escape(print_copy(c, "contract.confirmation", "□ 本人（或本公司）了解並確認本訂購單所載車型、車色、價款、配件、付款方式及其他需求均屬正確。")),
-                small_style,
-            )
-        ],
-        [
-            p(
-                escape(print_copy(c, "contract.registration", "□ 本人（或本公司）了解機車屬於財產登記制，經領牌不再是新車，領牌後無法辦理退換貨。")),
-                small_style,
-            )
-        ],
-    ]
-    terms_table = make_table(
-        terms,
-        [CONTENT_W],
-        row_heights=[7 * mm, 7 * mm, 7 * mm, 7 * mm],
-        styles=[("BACKGROUND", (0, 0), (-1, -1), HexColor("#FBFCFB"))],
-    )
+    terms_table = draw_terms_table(c)
     # 收款資料、確認事項與附註整段排在簽名區之上，放不下就一起移到下一頁，客人簽名的那頁一定看得到金額。
     note_height = 5 * mm
     layout.draw_section(
@@ -723,48 +854,23 @@ def draw_order_copy(c, order, copy_label, first_page, total_pages, printed_at, s
     )
     layout.draw_section("確認事項", terms_table, keep_with=note_height, bottom=SIGNATURE_TOP)
 
-    c.setFillColor(MUTED)
-    c.setFont("MSJH", 6.6)
-    c.drawString(
-        MARGIN_X,
-        layout.y - 4 * mm,
-        "本訂購單為交易內容確認文件；實際配車、領牌、交車及補助辦理進度依系統紀錄為準。",
-    )
-
-    # Signatures
-    signature_y = 18 * mm
-    c.setStrokeColor(INK)
-    c.setFillColor(INK)
-    c.setFont("MSJH-Bold", 8)
-    c.drawString(MARGIN_X + 3 * mm, signature_y + 5 * mm, "承辦人員：")
-    c.line(MARGIN_X + 21 * mm, signature_y + 4.5 * mm, MARGIN_X + 67 * mm, signature_y + 4.5 * mm)
-    c.drawString(MARGIN_X + 90 * mm, signature_y + 5 * mm, "客戶簽名：")
-    c.line(MARGIN_X + 108 * mm, signature_y + 4.5 * mm, PAGE_W - MARGIN_X, signature_y + 4.5 * mm)
-    if signature:
-        c.setFont("MSJH", 8)
-        c.drawString(MARGIN_X + 23 * mm, signature_y + 5.3 * mm, signature.staff_name)
-        draw_signature_image(
-            c, signature, MARGIN_X + 109 * mm, signature_y + 5 * mm,
-            PAGE_W - MARGIN_X - (MARGIN_X + 110 * mm), 12 * mm,
-        )
-        draw_signature_note(c, signature, "MSJH", MARGIN_X, 8 * mm)
-    layout.footer()
-    c.showPage()
-    return layout.page - first_page + 1
+    return finish_copy(c, layout, first_page, signature)
 
 
-def build_order_contract_pdf(order, signature=None):
+def build_order_contract_pdf(order, signature=None, version=VERSION_LEDGER):
+    """version：新版（價款明細，預設）或舊版（明細表）；見 `contract_version`。"""
+    version = contract_version(version)
     output = BytesIO()
     printed_at = timezone.localtime(signature.signed_at) if signature else timezone.localtime()
     # 先試排一次取得每聯頁數，頁次才能印總頁數；兩聯內容相同、頁數一致。
     pages_per_copy = draw_order_copy(
-        canvas.Canvas(BytesIO(), pagesize=A4), order, "店家留存聯", 1, None, printed_at, signature
+        canvas.Canvas(BytesIO(), pagesize=A4), order, "店家留存聯", 1, None, printed_at, signature, version
     )
     total_pages = pages_per_copy * 2
     c = canvas.Canvas(output, pagesize=A4)
     c.setTitle(f"{order.number} 車輛訂購單")
     c.setAuthor(validate_header(order.print_company_snapshot)["legal_name"])
-    draw_order_copy(c, order, "店家留存聯", 1, total_pages, printed_at, signature)
-    draw_order_copy(c, order, "客戶留存聯", pages_per_copy + 1, total_pages, printed_at, signature)
+    draw_order_copy(c, order, "店家留存聯", 1, total_pages, printed_at, signature, version)
+    draw_order_copy(c, order, "客戶留存聯", pages_per_copy + 1, total_pages, printed_at, signature, version)
     c.save()
     return output.getvalue()

@@ -87,7 +87,7 @@ def order_files(order):
     for record in order.payment_records.exclude(proof="").order_by("pk"):
         add(f"收款證明_{record.received_on:%Y%m%d}" if record.received_on else "收款證明", record.proof)
     for document in order.registration_documents.all():
-        add(f"領牌文件_{document.get_document_type_display()}", document.file)
+        add(f"{order.registration_step_name}文件_{document.type_label}", document.file)
     for document in order.subsidy_documents.all():
         add(f"補助文件_{document.get_document_type_display()}", document.file)
     for attachment in order.other_attachments.all():

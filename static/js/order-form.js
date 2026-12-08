@@ -373,6 +373,11 @@
       const hidden = used && !document.querySelector("[data-wizard-panel]");
       number.textContent = String(hidden ? base - 1 : base);
     });
+    // 中古車訂金也不能刷卡（T-464）：建單／精靈的訂金付款方式拿掉「刷卡」，原本選刷卡就改回「請選擇」；切回其他交易類型放回。
+    const depositMethod = byId("id_deposit_method");
+    if (DmisPaymentMethods.syncMethodSelect(depositMethod, {usedVehicle: used})) {
+      depositMethod.dispatchEvent(new Event("change", {bubbles: true}));
+    }
     if (used) {
       document.querySelectorAll('input[name="subsidy_programs"]:checked, #subsidy-other-toggle:checked').forEach(input => {
         input.checked = false;

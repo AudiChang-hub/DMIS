@@ -701,6 +701,11 @@
     "default": "此訂單已有車牌號碼、領牌完成紀錄或領牌文件，為避免車輛與文件對錯，請先確認並處理領牌資料。",
     "template": "templates/sales/order_detail.html"
   },
+  "order_detail.a86b456bb9cd": {
+    "page": "訂單內容",
+    "default": "此訂單已有車牌號碼、過戶完成紀錄或過戶文件，為避免車輛與文件對錯，請先確認並處理過戶資料。",
+    "template": "templates/sales/order_detail.html"
+  },
   "order_detail.779374150fc1": {
     "page": "訂單內容",
     "default": "目前沒有其他符合車型及車色的可售庫存。",
@@ -764,6 +769,11 @@
   "order_detail.b03ace01bdda": {
     "page": "訂單內容",
     "default": "車輛結算成本會依機種與實際領牌日期判斷。",
+    "template": "templates/sales/order_detail.html"
+  },
+  "order_detail.6baa7b8ad750": {
+    "page": "訂單內容",
+    "default": "報表依實際過戶日期統計；車輛成本照收支填的收購價，不鎖定。",
     "template": "templates/sales/order_detail.html"
   },
   "order_detail.f76d73826e85": {

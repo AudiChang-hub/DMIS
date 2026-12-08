@@ -3396,6 +3396,9 @@ class SalesOrder(TimeStampedModel):
 
     @property
     def status_label(self):
+        # 中古車的領牌站叫「過戶」（T-469 Q1=A）：只改單張訂單的顯示；篩選、營運總表、匯出照舊叫「待領牌」。
+        if self.status == self.Status.ALLOCATED and self.is_used_transaction:
+            return f"待{self.registration_step_name}"
         return self.STATUS_STAGE_LABELS.get(self.status) or self.get_status_display()
 
     @property
@@ -3462,6 +3465,12 @@ class SalesOrder(TimeStampedModel):
     # 不計台數的交易類型（T-443，使用者 2026-12-07）：上面兩類再加中古車。中古車不算台數，但車價、成本、淨利照算，
     # 所以只用在台數類口徑（營運總表台數、人員業績、賣速、平均車價等）；代交車、中獎車的收支規則仍只看上面那組。
     NON_UNIT_TRANSACTION_TYPES = NON_PERFORMANCE_TRANSACTION_TYPES + (TransactionType.USED,)
+    # 中古車收款不能刷卡（T-464，使用者 2026-12-08 選 A）：訂金、收款列、交車尾款都擋；表單與模型共用這組。
+    # 收款列的方式存中文（「刷卡」），訂金存代碼（card）。
+    USED_CARD_RECEIPT_METHOD = "刷卡"
+    USED_CARD_RECEIPT_ERROR = "中古車的收款不能刷卡，請選現金、匯款或其他。"
+    # 退款也不能刷卡（T-469）：取消結算、例外結案、溢收退款、交車後退車的表單與 create_refund_entry 共用。
+    USED_CARD_REFUND_ERROR = "中古車的退款不能刷卡，請選現金、匯款或其他。"
 
     class SourceType(models.TextChoices):
         STORE = "store", "本店"
@@ -4168,7 +4177,7 @@ class SalesOrder(TimeStampedModel):
     def registration_display(self):
         # 尚未按「確認完成」的日期只是預計日（T-172 A′），加「預計」字樣，避免被當成實際領牌日。
         if not self.registration_date:
-            return '—' if self.is_cancelled_sale else '未領牌'
+            return '—' if self.is_cancelled_sale else f'未{self.registration_step_name}'
         text = self.registration_date.strftime('%Y/%m/%d')
         return text if self.registration_completed_at else f'預計 {text}'
 
@@ -4432,7 +4441,7 @@ class SalesOrder(TimeStampedModel):
     def complete_registration(self, actor_name):
         self.lock_for_update()
         if self.is_registration_complete:
-            raise ValidationError("此訂單已完成領牌。")
+            raise ValidationError(f"此訂單已完成{self.registration_step_name}。")
         missing = self.missing_registration_requirements()
         if missing:
             raise ValidationError("尚缺：" + "、".join(missing))
@@ -4818,7 +4827,7 @@ class SalesOrder(TimeStampedModel):
         previous = type(self).objects.filter(pk=self.pk).values(
             "source_type", "source_id", "commission_recipient_id",
             "vehicle_model_id", "registration_date", "registration_completed_at", "status",
-            "transaction_type", "is_trade_in_subsidy",
+            "transaction_type", "is_trade_in_subsidy", "deposit_method",
         ).first() if self.pk else None
         # 代交車、中獎車（T-320）：只能本店現金單、不能指定歸屬車行；結案後不能改交易類型。表單有同樣的檢查。
         # Excel 匯入單是已結清的歷史，不回頭檢查。
@@ -4843,6 +4852,11 @@ class SalesOrder(TimeStampedModel):
             if self.is_trade_in_subsidy and not (previous and previous["is_trade_in_subsidy"]
                                                  and previous["transaction_type"] == self.TransactionType.USED):
                 errors["is_trade_in_subsidy"] = "中古車沒有汰舊與補助。"
+            # 中古車訂金不能刷卡（T-464）：不能新選；已存的刷卡舊值不擋其他欄位存檔。
+            if self.deposit_method == self.PaymentMethod.CARD and not (
+                    previous and previous["deposit_method"] == self.PaymentMethod.CARD
+                    and previous["transaction_type"] == self.TransactionType.USED):
+                errors["deposit_method"] = self.USED_CARD_RECEIPT_ERROR
         if previous and previous["transaction_type"] != self.transaction_type and self.is_closed:
             errors["transaction_type"] = "已結案的訂單不能改交易類型。"
         elif previous and previous["transaction_type"] != self.transaction_type:
@@ -4850,6 +4864,11 @@ class SalesOrder(TimeStampedModel):
                 errors["transaction_type"] = "已配新車庫存的訂單不能改成中古車交易，請先取消配車。"
             elif self.is_used_transaction and self.subsidy_items.exists():
                 errors["transaction_type"] = "已有補助項目的訂單不能改成中古車交易，請先移除補助。"
+            elif self.applies_used_vehicle_rules and self.payment_records.filter(
+                    entry_type=PaymentRecord.EntryType.RECEIPT, payment_method=self.USED_CARD_RECEIPT_METHOD,
+                    reversal_entries__isnull=True).exists():
+                # 中古車收款不能刷卡（T-464）：還有沒沖銷的刷卡收款就不能改成中古車。
+                errors["transaction_type"] = "已有刷卡收款的訂單不能改成中古車交易，請先沖銷或改收款方式。"
             elif (previous["transaction_type"] == self.TransactionType.USED and not self.allocated_vehicle_id
                   and self.allocated_at and not hasattr(self, "legacy_snapshot")):
                 errors["transaction_type"] = "已確認中古車車輛資料的訂單不能改成其他交易類型。"
@@ -5492,7 +5511,7 @@ class PaymentRecord(TimeStampedModel):
 
     @transaction.atomic
     def save(self, *args, **kwargs):
-        SalesOrder.objects.select_for_update().get(pk=self.order_id)
+        order = SalesOrder.objects.select_for_update().get(pk=self.order_id)
         fields = ("received_amount", "confirmed", "system_key", "receipt_kind")
         ledger_fields = tuple(dict.fromkeys((
             *fields, *self.ADJUSTMENT_LOCKED_FIELDS, "proof",
@@ -5506,6 +5525,11 @@ class PaymentRecord(TimeStampedModel):
         if self.entry_type == self.EntryType.RECEIPT:
             if self.reverses_id:
                 raise ValidationError("只有沖銷紀錄可以指定沖銷對象。")
+            # 中古車收款不能刷卡（T-464）：新選刷卡才擋；已存的刷卡舊值、沖銷與退款列不擋，Excel 匯入單不套用。
+            if (self.payment_method == SalesOrder.USED_CARD_RECEIPT_METHOD
+                    and (previous is None or previous["payment_method"] != self.payment_method)
+                    and order.applies_used_vehicle_rules):
+                raise ValidationError(SalesOrder.USED_CARD_RECEIPT_ERROR)
             if previous is None and not maintenance and (
                 (self.received_amount or 0) < 0 or (self.expected_amount or 0) < 0
             ):
@@ -5779,8 +5803,13 @@ class RegistrationDocument(TimeStampedModel):
         verbose_name_plural = "領牌文件"
 
     @property
+    def type_label(self):
+        """文件類型名稱；中古車的行照叫「行照照片」（T-469，同 SalesOrder.registration_document_label）。"""
+        return self.order.registration_document_label(self.document_type)
+
+    @property
     def display_name(self):
-        return self.name or self.get_document_type_display()
+        return self.name or self.type_label
 
     def delete_with_file(self):
         stored_file = self.file

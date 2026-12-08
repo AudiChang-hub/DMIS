@@ -4156,7 +4156,9 @@ def registration_document_upload(request, pk):
             order_pk=pk,
             tab="registration",
             ok=False,
-            message="請先完成配車，再上傳領牌文件。",
+            # 中古車沒有配車，要先按「確認車輛資料」（T-469，同 missing_registration_requirements）。
+            message=(f"請先{'確認車輛資料' if order.skips_inventory_allocation else '完成配車'}，"
+                     f"再上傳{order.registration_step_name}文件。"),
             status=400,
         )
     if order.is_used_transaction and request.POST.get("document_type") not in order.registration_document_types():
@@ -4268,7 +4270,7 @@ def _store_registration_document(request, order, files):
     OrderEvent.objects.create(
         order=order,
         event_type="registration_document_uploaded",
-        description=f"已上傳領牌文件：{document.display_name}",
+        description=f"已上傳{order.registration_step_name}文件：{document.display_name}",
         actor_name=_editing_name(request.user),
     )
     return None, document
@@ -4331,7 +4333,7 @@ def registration_document_delete(request, pk, document_pk):
     OrderEvent.objects.create(
         order=order,
         event_type="registration_document_deleted",
-        description=f"已刪除領牌文件：{display_name}",
+        description=f"已刪除{order.registration_step_name}文件：{display_name}",
         actor_name=_editing_name(request.user),
     )
     messages.success(request, f"{display_name}已刪除。")
@@ -4348,7 +4350,7 @@ def registration_complete(request, pk):
     # 畫面先跳確認卡列出日期、車牌、規費明細與獎勵變化；原地送出後重新載入回到原位置；沒有 JavaScript 時也回到領牌步驟。
     step_url = order_step_url(pk, "registration")
     if order.is_registration_complete:
-        messages.info(request, "此訂單已完成領牌。")
+        messages.info(request, f"此訂單已完成{order.registration_step_name}。")
         return redirect(step_url)
     ok, message = finish_registration(order, _editing_name(request.user))
     (messages.success if ok else messages.error)(request, message)
@@ -5080,7 +5082,7 @@ def order_attachment_classify(request, pk, attachment_pk):
     attachment = get_object_or_404(OrderAttachment, pk=attachment_pk, order=order)
     back = order_step_url(pk, "attachments", "other-attachments")
     target = (request.POST.get("target") or "").strip()
-    resolved = classify_route(target)
+    resolved = classify_route(target, order=order)
     if not resolved:
         messages.error(request, "請選擇要歸類到哪一項文件。")
         return redirect(back)

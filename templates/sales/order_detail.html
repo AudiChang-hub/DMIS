@@ -14,7 +14,7 @@
     <div class="title-with-status"><h1>{{ order.owner_name }}</h1><span class="status-pill large status-{{ order.display_status_code }}" id="order-status-pill" data-inplace-region>{{ order.display_status }}</span>
       {# 存檔狀態只放這一個地方（使用者 2026-11-07 T-130）：已儲存時間／儲存中…；失敗才在頁面上方顯示紅色提示列。 #}
       <span class="save-chip" data-save-chip data-state="idle" role="status" aria-live="polite"><span class="save-chip__mark" aria-hidden="true"><svg viewBox="0 0 16 16" width="12" height="12"><path class="save-chip__check" d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span data-save-chip-text>自動儲存</span></span>{% include "sales/_order_hero_note.html" with note_editable=inline_order_form %}</div>
-    <p class="muted">{{ order.number }} · 訂單成立日期 {{ order.established_display }} · 領牌日期 {{ order.registration_display }}</p>
+    <p class="muted">{{ order.number }} · 訂單成立日期 {{ order.established_display }} · {{ order.registration_step_name }}日期 {{ order.registration_display }}</p>
     <p class="order-origin-line" id="order-origin" data-inplace-region>{% order_origin_badge order detail=True %}</p>
     {% comment %}T-399 A-05（使用者 2026-12-03）：頁首資料列上面一行「收款：應收・已收・尚欠」，數字與「收入與支出」步驟副標同一份 payment_summary；
        收款存檔後由 order-workspace.js 跟著換新。T-42 的資料列（電話→車型→…）不動。取消類的單不列。{% endcomment %}
@@ -26,7 +26,7 @@
       {% if order.vehicle_model_id %}<li><span>車型</span><strong>{{ order.vehicle_model }}</strong></li>{% endif %}
       {% if order.color_id %}<li><span>車色</span><strong>{{ order.color.label }}</strong></li>{% endif %}
       {% if vehicle or legacy_identifier or order.used_vehicle_identifier or order.final_plate_number %}
-      <li><span>車牌號碼</span>{% if order.final_plate_number %}<strong class="order-hero-facts__mono">{{ order.final_plate_number }}</strong>{% else %}<strong class="order-hero-facts__pending">尚未領牌</strong>{% endif %}</li>
+      <li><span>車牌號碼</span>{% if order.final_plate_number %}<strong class="order-hero-facts__mono">{{ order.final_plate_number }}</strong>{% else %}<strong class="order-hero-facts__pending">尚未{{ order.registration_step_name }}</strong>{% endif %}</li>
       <li><span>引擎號碼／車身號碼</span>{% if vehicle %}<strong class="order-hero-facts__mono">{% if vehicle.engine_number and vehicle.frame_number %}{{ vehicle.engine_number }}／{{ vehicle.frame_number }}{% else %}{{ vehicle.engine_number|default:vehicle.frame_number|default:"—" }}{% endif %}</strong>{% elif legacy_identifier %}<strong class="order-hero-facts__mono">{{ legacy_identifier }}</strong>{% elif order.used_vehicle_identifier %}<strong class="order-hero-facts__mono">{{ order.used_vehicle_identifier }}</strong>{% else %}<strong class="order-hero-facts__pending">配車後顯示</strong>{% endif %}</li>
       {% else %}
       <li><span>車牌號碼・引擎號碼／車身號碼</span><strong class="order-hero-facts__pending">配車後顯示</strong></li>
@@ -383,7 +383,7 @@
     {% if order.has_registration_started %}
     <div class="allocation-lock-note">
       <strong>目前無法改配</strong>
-      <p>{% site_text 'order_detail.1061a429c530' %}</p>
+      <p>{% if order.is_used_transaction %}{% site_text 'order_detail.a86b456bb9cd' %}{% else %}{% site_text 'order_detail.1061a429c530' %}{% endif %}</p>
     </div>
     {% else %}
     <details class="reallocation-panel">
@@ -453,7 +453,7 @@
         <label for="{{ registration_form.registration_date.id_for_label }}">{% if order.is_registration_complete %}實際{{ order.registration_step_name }}日期 <span class="ledger-tag ledger-tag--locked">已確認</span>{% else %}{{ order.registration_step_name }}日期 <span class="ledger-tag ledger-tag--estimate">預計</span>{% endif %}</label>
         {{ registration_form.registration_date }}
       </div>
-      <small class="field-help registration-data-form__help">{% if order.is_registration_complete %}{% site_text 'order_detail.b03ace01bdda' %}{% else %}可先填預計日；實際{{ order.registration_step_name }}後按下方「確認完成」才算實際{{ order.registration_step_name }}日，報表與獎勵資格依確認後的日期。{% endif %}</small>
+      <small class="field-help registration-data-form__help">{% if order.is_registration_complete %}{% if order.is_used_transaction %}{% site_text 'order_detail.6baa7b8ad750' %}{% else %}{% site_text 'order_detail.b03ace01bdda' %}{% endif %}{% else %}可先填預計日；實際{{ order.registration_step_name }}後按下方「確認完成」才算實際{{ order.registration_step_name }}日，報表與獎勵資格依確認後的日期。{% endif %}</small>
       <div class="registration-data-form__plate">
         <label for="{{ registration_form.final_plate_number.id_for_label }}">車牌號碼{% if order.is_registration_complete %} <span class="required-inline">必填</span>{% endif %}</label>
         {{ registration_form.final_plate_number }}
@@ -535,7 +535,8 @@
     </div>
     {# 填了領牌日就檢查成本規則（使用者 2026-11-07 T-130 選 A；原本看領牌縣市，新單沒有縣市所以從不出現）。settlement_cost_rule_missing 已含「有領牌日」。 #}
     {% include "sales/_order_vehicle_cost_warning.html" %}
-    {% if not incentive_applications and not operations_profile.incentive_rule_id and order.is_registration_complete %}
+    {# 中古車沒有原廠獎勵活動，不顯示警告（T-469 Q2=A）。 #}
+    {% if not incentive_applications and not operations_profile.incentive_rule_id and order.is_registration_complete and not order.is_used_transaction %}
     <div class="message warning">沒有符合此車型與領牌日期的原廠獎勵活動，三項金額將以 0 元認列。</div>
     {% endif %}
     {% if order.payment_type == "installment" and order.installment_plan_snapshot.expected_disbursement_amount == None %}
@@ -563,7 +564,7 @@
             {% if row.document %}
               {% if_access 'registration_document_file' row.document.pk %}<a class="button ghost compact" href="{% url 'registration_document_file' row.document.pk %}" data-preview-name="{{ row.document.file.name }}" target="_blank">查看</a>{% endif_access %}
               {% if order.status != 'cancelled' and order.status != 'exception_closed' %}{% if_access 'registration_document_delete' order.pk row.document.pk %}
-              <form method="post" action="{% url 'registration_document_delete' order.pk row.document.pk %}" data-inplace-form data-confirm="確定刪除這份領牌文件嗎？刪除後無法復原。">
+              <form method="post" action="{% url 'registration_document_delete' order.pk row.document.pk %}" data-inplace-form data-confirm="確定刪除這份{{ order.registration_step_name }}文件嗎？刪除後無法復原。">
                 {% csrf_token %}
                 <button class="button danger-outline compact" type="submit">刪除</button>
               </form>

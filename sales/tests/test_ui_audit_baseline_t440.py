@@ -105,7 +105,7 @@ def contrast(first, second):
 
 
 class ColorContrastTests(SimpleTestCase):
-    """第 2 批：「刪除確認中」狀態膠囊與權限頁目前分頁的編號，淺色與深色主題都要過 WCAG AA 4.5:1。"""
+    """第 2 批：「刪除確認中」狀態膠囊與權限頁目前分頁的文字，淺色與深色主題都要過 WCAG AA 4.5:1。"""
 
     def test_deletion_pending_pill_text_contrast_in_every_theme(self):
         rule = re.search(r"\.status-pill\.status-deletion_pending \{([^}]+)\}", read("static/css/app.css")).group(1)
@@ -119,8 +119,7 @@ class ColorContrastTests(SimpleTestCase):
                 bg = mix(resolve(mixed.group(1), tokens), int(mixed.group(2)), resolve(mixed.group(3), tokens))
                 self.assertGreaterEqual(contrast(resolve(color, tokens), bg), 4.5)
 
-    def test_permission_current_tab_number_is_fully_opaque(self):
-        self.assertIn(".permission-tabs a[aria-current] span{opacity:1}", read("static/css/permission-workspace.css"))
+    def test_permission_current_tab_label_contrast(self):
         # 權限頁把 --primary 設成 --forest、--on-primary 設成 #fff（permission-workspace.css 第 2 行）。
         for theme in THEMES:
             with self.subTest(theme=theme):

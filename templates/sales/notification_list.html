@@ -1,4 +1,4 @@
-{% extends 'base.html' %}{% load site_copy %}{% block title %}我的通知{% endblock %}{% block content %}
+{% extends 'base.html' %}{% load site_copy empty_state %}{% block title %}我的通知{% endblock %}{% block content %}
 {% site_navigation %}<section class="hero-row compact-hero"><div><p class="eyebrow">未讀 {{ unread_count }} 則</p><h1>我的通知</h1><p class="muted">取消、退款結算、分期核貸、例外結案與交付後差額等需要你跟進的事件。</p></div>
 {% if unread_count %}<form method="post">{% csrf_token %}<button class="button ghost" type="submit">全部標示為已讀</button></form>{% endif %}</section>
 <section class="section-block notification-inbox">
@@ -8,7 +8,7 @@
     {% if item.order_id %}<a class="button ghost small" href="{% url 'order_detail' item.order_id %}">查看訂單</a>{% endif %}
   </article>
   {% empty %}
-  <p class="muted">目前沒有通知。</p>
+  {% emptystate "none" icon="check" title="目前沒有通知" %}有需要你跟進的事時，會通知在這裡。{% endemptystate %}
   {% endfor %}
 </section>
 {% endblock %}

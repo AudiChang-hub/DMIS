@@ -225,8 +225,8 @@ ARTICLES = (
                  Figure("reports/01-open-filter.jpg", "報表中心頁首、報表頁面窄條與日期篩選", "① 報表頁面　② 期間與篩選")),
             Step("看「車行／平台台數排行」。", "本店 11、示範網路平台 5、**示範車行丙 4**、甲 2、乙 1。",
                  Figure("reports/02-ranking.jpg", "車行與平台台數排行", "③ 排行")),
-            Step("點「示範車行丙」，同一頁的其他圖表跟著篩選。", "左邊「來源類型占比」變成「車行 4 張」。",
-                 Figure("reports/04-crossfilter.jpg", "點選示範車行丙後，左側圓餅圖變成 4 張", "④ 點這一列　⑤ 其他圖表一起變")),
+            Step("點「示範車行丙」，同一頁的其他圖表跟著篩選。", "左邊「來源類型占比」變成「車行 4 台」。",
+                 Figure("reports/04-crossfilter.jpg", "點選示範車行丙後，左側圓餅圖變成 4 台", "④ 點這一列　⑤ 其他圖表一起變")),
             Step("要取消，按上方「移除『…』×」，或再點一次同一列。", "",
                  Figure("reports/05-filter-chip.jpg", "上方的目前篩選與移除按鈕", "⑥ 目前的篩選條件")),
             Step("按圖表下方 [[查看來源訂單 →]]，右側列出這幾張訂單；點單號回到原訂單。", "列出 4 張 SUI 125 的訂單。",
@@ -243,7 +243,7 @@ ARTICLES = (
         routes=("report_center", "report_display", "report_detail"),
         access=("report_center",), open_route="report_center", open_label="打開報表中心",
         replaces=("reports",),
-        depends=("sales/reporting/display.html",), verified="2.45.1",
+        depends=("sales/reporting/display.html",), verified="2.57.2",
     ),
     # ── 第一批新增（T-197）：依研究代理對照 2.14.0 程式查證的行為撰寫 ──
     Article(
@@ -298,7 +298,7 @@ ARTICLES = (
         related=("report-ranking", "order-finance"),
         routes=("dealer_payout_list",), access=("dealer_payout_list",),
         open_route="dealer_payout_list", open_label="打開給付頁",
-        depends=("sales/reporting/dealer_payouts.html", "sales/reporting/_payout_item.html"), verified="2.18.0",
+        depends=("sales/reporting/dealer_payouts.html", "sales/reporting/_payout_item.html"), verified="2.57.2",
     ),
     Article(
         slug="id-photo", title="拍證件與核對資料", group="daily",

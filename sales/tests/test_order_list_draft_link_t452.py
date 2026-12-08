@@ -12,9 +12,10 @@ from sales.models import OrderDraft
 from sales.tests import test_command_center
 
 
-def draft_summary(response):
+def draft_tab(response):
+    # T-453：草稿入口改成頁籤列最後一格「草稿」（取代原「查看草稿」卡片）。
     html = response.content.decode()
-    return html.split('<aside class="order-draft-summary">', 1)[1].split("</aside>", 1)[0]
+    return html.split('<a class="inventory-scope-tab order-scope-tab--drafts', 1)[1].split("</a>", 1)[0]
 
 
 class OrderListDraftLinkT452Tests(TestCase):
@@ -33,9 +34,9 @@ class OrderListDraftLinkT452Tests(TestCase):
     def test_view_drafts_button_uses_drafts_param(self):
         response = self.client.get(reverse("order_list"))
         self.assertEqual(response.context["draft_count"], 1)
-        summary = draft_summary(response)
-        self.assertIn(f'<a class="button ghost" href="{reverse("order_list")}?drafts=1#drafts">查看草稿</a>', summary)
-        self.assertNotIn("status=draft", summary)
+        tab = draft_tab(response)
+        self.assertIn(f'href="{reverse("order_list")}?drafts=1#drafts"', tab)
+        self.assertNotIn("status=draft", tab)
 
     def test_following_view_drafts_keeps_orders_listed(self):
         plain = self.client.get(reverse("order_list"))

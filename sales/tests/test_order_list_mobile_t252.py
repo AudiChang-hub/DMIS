@@ -124,7 +124,6 @@ class OrderListExtraCompressionTests(SimpleTestCase):
         page = TEMPLATE.read_text(encoding="utf-8")
         actions = re.search(r'<div class="hero-actions" id="order-list-actions">(.*?)</div>', page).group(1)
         self.assertIn("{% if_access 'order_create' %}<a class=\"button ghost order-more-only\" href=\"{% url 'order_list' %}?drafts=1#drafts\">未完成草稿</a>{% endif_access %}", actions)
-        self.assertIn("{% if_access 'order_create' %}<a class=\"order-drilldown__drafts\" href=\"{% url 'order_list' %}?drafts=1#drafts\">未完成草稿</a>{% endif_access %}", page)
 
     def test_mobile_rules_and_desktop_hides_menu_only_link(self):
         css = order_list_css()

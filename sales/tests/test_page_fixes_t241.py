@@ -69,12 +69,16 @@ class OrderListPageTests(TestCase):
         self.assertIn('order-fact order-fact--note"', cards)
 
     def test_draft_summary_only_when_drafts_exist(self):
-        self.assertNotContains(self.client.get(reverse("order_list")), "order-draft-summary")
+        # T-453：卡片改成頁籤列最後一格「草稿」，沒有草稿顯示 0。
+        empty = self.client.get(reverse("order_list")).content.decode()
+        self.assertIn("<b>0</b>", empty.split("order-scope-tab--drafts", 1)[1].split("</a>", 1)[0])
+        self.assertNotIn("order-draft-summary", empty)
         OrderDraft.objects.create(owner_account=self.user, created_by="合成", updated_by="合成", data={"owner_name": "草稿合成"})
         response = self.client.get(reverse("order_list"))
-        self.assertContains(response, "order-draft-summary")
-        self.assertContains(response, "未完成草稿 · 1 筆")
-        # 捷徑「未完成草稿」照舊在。
+        html = response.content.decode()
+        self.assertIn("<b>1</b>", html.split("order-scope-tab--drafts", 1)[1].split("</a>", 1)[0])
+        self.assertNotContains(response, "order-draft-summary")
+        # 草稿入口照舊在。
         self.assertContains(response, "?drafts=1#drafts")
 
 

@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load static screen_access %}
+{% extends "base.html" %}{% load empty_state %}{% load static screen_access %}
 {% block title %}現有台數表｜車輛銷售管理{% endblock %}
 {% block page_class %}page-shell--wide{% endblock %}
 {% block head %}<link rel="stylesheet" href="{% static 'css/stock-count.css' %}">{% endblock %}
@@ -87,13 +87,13 @@
     {% endfor %}
   </div>
   {% else %}
-  <div class="empty-state small"><h3>這一區目前沒有車</h3><p>切到「全部車色」可以看到 0 台與不生產的車色。</p></div>
+  {% emptystate "none" icon="car" size="small" title="這一區目前沒有車" %}切到「全部車色」可以看到 0 台與不生產的車色。{% endemptystate %}
   {% endif %}
 </section>
 {% endfor %}
 <section class="stock-count-total" aria-label="合計"><span>{% if selected_brand %}{{ selected_brand }} {% endif %}合計</span><strong>{{ totals.total }}</strong><span>台</span><em>車行 {{ totals.dealer }}</em></section>
 {% else %}
-<div class="empty-state"><span class="empty-state__icon" aria-hidden="true">＋</span><h3>還沒有機種與車色</h3><p>先到「機種與售價」建立機種與車色，進車後這裡就會算出每個車色的台數。</p></div>
+{% can_access 'vehicle_model_list' as can_models %}{% if can_models %}{% url 'vehicle_model_list' as models_url %}{% endif %}{% emptystate "none" icon="car" title="還沒有機種與車色" action_url=models_url action_label="到機種與售價" %}先到「機種與售價」建立機種與車色，進車後這裡就會算出每個車色的台數。{% endemptystate %}
 {% endif %}
 {% endblock %}
 {% block scripts %}<script src="{% static 'js/stock-count.js' %}" defer></script>{% endblock %}

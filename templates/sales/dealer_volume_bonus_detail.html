@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load static %}
+{% extends "base.html" %}{% load empty_state %}{% load static %}
 {% block head %}<link rel="stylesheet" href="{% static 'css/dealer-volume-bonus.css' %}">{% endblock %}
 {% block title %}台數試算明細｜車輛銷售管理{% endblock %}
 {% block page_class %}page-shell--wide{% endblock %}
@@ -25,7 +25,7 @@
       <td data-label="原銷售車行／車型">{{ order.source|default:'本店' }}<span>{{ order.vehicle_model }}</span></td>
       <td data-label="本規則獎金">{% if order.volume_bonus_row %}&#36;{{ order.volume_bonus_row.amount|floatformat:0 }}<span>{% if order.volume_bonus_row.posted_at %}已結算 {{ order.volume_bonus_row.posted_at|date:'Y/m/d' }}{% else %}試算{% endif %}</span>{% elif group.tier %}&#36;{{ group.bonus_per_vehicle|floatformat:0 }}<span>計算中</span>{% else %}&#36;0{% endif %}</td>
       <td data-label="傭金支出">{% if order.volume_bonus_note %}{{ order.volume_bonus_note }}{% else %}結算後加入{% endif %}</td>
-    </tr>{% empty %}<tr><td colspan="4">沒有符合條件的訂單。</td></tr>{% endfor %}</tbody></table></div>
+    </tr>{% empty %}{% emptystate "none" icon="chart" size="small" title="這段期間沒有計入的訂單" colspan=4 %}車行在期間內領牌後會計入這裡。{% endemptystate %}{% endfor %}</tbody></table></div>
   </section>
 </div>
 {% endblock %}

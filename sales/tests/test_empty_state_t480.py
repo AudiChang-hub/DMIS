@@ -7,30 +7,14 @@ from django.test import RequestFactory, SimpleTestCase
 
 TEMPLATES = Path(__file__).resolve().parents[2] / "templates"
 
-# 還沒改用 {% emptystate %}、仍直接寫 class="empty-state" 的模板。每批改完就從這裡移除；新模板不得加進來。
-# 留下的多半和進行中的工作重疊（訂單頁配件／補助、原廠代墊…），等那些工作合併後再補。
+# 還沒改用 {% emptystate %}、仍直接寫 class="empty-state" 的模板。改完就從這裡移除；新模板不得加進來。
+# 留下的原因（T-480）：選車與官網比對頁和圖片工作（T-470）重疊；車輛位置異動、全部訂單要改既有測試，等 PM 同意。
 LEGACY_EMPTY_STATE_TEMPLATES = {
-    "sales/_incentive_campaign_backfill.html",
-    "sales/_incentive_campaign_results.html",
     "sales/catalog_manage.html",
     "sales/catalog_photo_board.html",
     "sales/inventory_form.html",
     "sales/official_catalog.html",
     "sales/order_list.html",
-    "sales/price_list_distribution.html",
-    "sales/price_list_distribution_assignments.html",
-    "sales/reporting/center.html",
-    "sales/stock_count.html",
-    "sales/vehicle_model_batch.html",
-    "sales/vehicle_model_commission.html",
-    "sales/vehicle_model_copy.html",
-    "sales/vehicle_model_form.html",
-    "sales/vehicle_model_incentives.html",
-    "sales/vehicle_model_installment_batch.html",
-    "sales/vehicle_model_list.html",
-    "sales/vehicle_model_price_versions.html",
-    "sales/vehicle_model_rules.html",
-    "sales/vehicle_model_settlement_costs.html",
 }
 RAW_EMPTY_STATE = re.compile(r'class="[^"]*\bempty-state\b')
 

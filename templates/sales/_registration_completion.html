@@ -26,6 +26,7 @@
       data-lock-confirm="確認{{ order.registration_step_name }}完成"
       {% if order.is_used_transaction %}{# 中古車（T-443）：不鎖成本、沒有傭金，照實際行為說明。 #}
       data-lock-confirm-label="確認過戶完成"
+      data-lock-eyebrow="確認後列入報表"{# T-463 A 案：中古車成本不鎖，小字不說「會鎖定」。 #}
       data-lock-lead="確認後這個日期才算實際過戶日，報表依這一天統計。車輛成本（收購價）照收支人工填的金額，不鎖定、之後仍可改；中古車沒有傭金。之後仍可修改日期與車牌。"
       {% else %}
       data-lock-confirm-label="確認完成並鎖定"

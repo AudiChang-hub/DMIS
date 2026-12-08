@@ -555,6 +555,14 @@ class TransferStepWordingTests(Base):
         self.assertEqual(labels[-1], "領牌文件")
         self.assertNotIn("傭金", labels)
 
+    def test_used_confirm_card_eyebrow_says_reported(self):
+        # T-463 A 案：中古車確認後成本不鎖，確認卡小字改成「確認後列入報表」。
+        self.assertIn('data-lock-eyebrow="確認後列入報表"', self.page(self.used_ready()))
+
+    def test_regular_confirm_card_keeps_default_eyebrow(self):
+        # 新車不給 data-lock-eyebrow，確認卡沿用預設小字「確認後會鎖定」。
+        self.assertNotIn("data-lock-eyebrow", self.page(self.regular_ready()))
+
     def test_order_form_loads_payment_method_filter(self):
         # 中古車的付款選單不列刷卡在前端（tests/frontend/order-payment-methods-t443.test.cjs）；送出時後端照樣擋。
         self.client.force_login(self.admin)

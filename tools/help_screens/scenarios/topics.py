@@ -180,9 +180,11 @@ def multi_payment(page, base, out, assets, facts):
     page.wait_for_load_state("networkidle")
     # 草稿：中斷後從全部訂單接續
     page.goto(f"{base}/orders/", wait_until="networkidle")
-    entry = mark(page, "text=未完成草稿 ·", "draft-entry", "section, div[class]")
+    entry = mark(page, "[data-order-drafts-tab]", "draft-entry")
     shot(page, drafts / "01-draft-entry.jpg", [{"sel": entry, "n": 1}], margin=24, max_height=500)
-    page.locator("a:has-text('查看草稿'), button:has-text('查看草稿')").first.click()
+    with page.expect_navigation():
+        page.click(entry)
+    page.wait_for_load_state("networkidle")
     page.wait_for_timeout(800)
     resume = mark(page, "a:has-text('接續填單')", "resume")
     shot(page, drafts / "02-resume.jpg", [{"sel": resume, "n": 2}], margin=120, max_height=600)

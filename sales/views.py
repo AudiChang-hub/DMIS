@@ -242,20 +242,27 @@ def _protect_private_response(response, *, preview=False):
 
 
 def _private_thumbnail_response(request, field_file, filename):
-    """檔案縮圖（T-450）：同一個受保護路徑加 ?size=thumb，呼叫端已做完與原檔相同的權限檢查。
+    """檔案縮圖 ?size=thumb（T-450，長邊 640）與放大版 ?size=view（T-470，長邊 2000）。
 
-    長邊 640、已轉正、不帶 EXIF；PDF、非圖片、讀不到時回傳 None，照舊給原檔。標頭維持 private, no-store。
+    同一個受保護路徑，呼叫端已做完與原檔相同的權限檢查。已轉正、不帶 EXIF；PDF、非圖片、讀不到、
+    放大版原圖不比 2000 大時回傳 None，照舊給原檔。T-470：衍生圖改 private, no-cache 加 ETag，沒變就回 304。
     """
-    from sales.services import file_thumbnail
+    from sales.services import file_thumbnail, id_photo_preview, image_cache
 
-    if not file_thumbnail.wants_thumbnail(request):
+    size = request.GET.get("size")
+    if size not in ("thumb", "view") or not file_thumbnail.is_image_name(field_file.name, filename):
         return None
-    data = file_thumbnail.thumbnail_bytes(field_file, filename)
+    etag, modified = image_cache.validators(field_file, size)
+    unchanged = image_cache.not_modified(request, etag, modified)
+    if unchanged:
+        return unchanged
+    data = (file_thumbnail.thumbnail_bytes(field_file, filename) if size == "thumb"
+            else id_photo_preview.preview_bytes(field_file))
     if not data:
         return None
     response = HttpResponse(data, content_type="image/jpeg")
-    response["Content-Disposition"] = f'inline; filename="{Path(field_file.name).stem}_thumb.jpg"'
-    return _protect_private_response(response)
+    response["Content-Disposition"] = f'inline; filename="{Path(field_file.name).stem}_{size}.jpg"'
+    return image_cache.mark(response, etag, modified) if etag else _protect_private_response(response)
 
 
 def _private_file_response(request, field_file, filename=None):
@@ -5486,24 +5493,26 @@ def _document_crop_file_response(request, file_field, saved, kind, side):
     """T-451：補助文件、沿用的下訂附件的 ?card=1（裁切後的圖）與 ?size=view（調整視窗用的長邊 2000 原圖縮圖）。
 
     呼叫端已做完與原檔相同的權限檢查。不是照片、文件模式沒存參數或讀不到時回傳 None，呼叫端照舊給原檔。
+    T-470：?size=view 改由呼叫端的 _private_file_response 統一處理（同一個長邊 2000 縮圖）；
+    ?card=1&size=thumb 是縮圖格用的長邊 640 版；裁切圖放伺服器快取一天，瀏覽器每次用 ETag 確認。
     """
-    if not kind:
+    if not kind or request.GET.get("card") != "1":
         return None
-    if request.GET.get("card") == "1":
-        data = document_crop.render(file_field, saved, kind, side)
-        name = "card"
-    elif request.GET.get("size") == "view":
-        from sales.services import id_photo_preview
+    from sales.services import image_cache
 
-        data = id_photo_preview.preview_bytes(file_field)
-        name = "view"
-    else:
-        return None
+    thumb = request.GET.get("size") == "thumb"
+    etag, modified = image_cache.validators(file_field, "doc-card", kind, side, saved)
+    thumb_etag = image_cache.validators(file_field, "doc-card-thumb", kind, side, saved)[0] if thumb else None
+    current = thumb_etag if thumb else etag
+    unchanged = image_cache.not_modified(request, current, modified)
+    if unchanged:
+        return unchanged
+    data = image_cache.card_bytes(etag, thumb_etag, lambda: document_crop.render(file_field, saved, kind, side))
     if not data:
         return None
     response = HttpResponse(data, content_type="image/jpeg")
-    response["Content-Disposition"] = f'inline; filename="{Path(file_field.name).stem}_{name}.jpg"'
-    return _protect_private_response(response)
+    response["Content-Disposition"] = f'inline; filename="{Path(file_field.name).stem}_card.jpg"'
+    return image_cache.mark(response, current, modified) if current else _protect_private_response(response)
 
 
 def _document_crop_save(request, order, target, kind, side, label):
@@ -6302,7 +6311,7 @@ def protected_media(request, model_name, pk, field_name):
     if not file_field:
         raise Http404
     if request.GET.get("card") == "1" and model_name in {"order", "draft"} and field_name in id_card_crop.CROP_FIELDS:
-        return _id_card_response(instance, model_name, field_name, file_field)
+        return _id_card_response(request, instance, model_name, field_name, file_field)
     if request.GET.get("size") == "view" and model_name in {"order", "draft"} and field_name in id_card_crop.CROP_FIELDS:
         return _id_photo_view_response(request, file_field)
     return _private_file_response(request, file_field)
@@ -6312,38 +6321,48 @@ def _id_photo_view_response(request, file_field):
     """證件預覽縮圖（T-423）：同一個受保護路徑加 ?size=view，權限檢查與原圖完全相同。
 
     長邊 2000、已轉正、不帶 EXIF；原圖不比 2000 大或讀不到時照舊給原圖。
+    T-470：與其他檔案的 ?size=view 共用 _private_file_response（衍生圖 private, no-cache 加 ETag）。
     """
-    from sales.services import id_photo_preview
-
-    data = id_photo_preview.preview_bytes(file_field)
-    if not data:
-        return _private_file_response(request, file_field)
-    response = HttpResponse(data, content_type="image/jpeg")
-    response["Content-Disposition"] = f'inline; filename="{Path(file_field.name).stem}_view.jpg"'
-    return _protect_private_response(response)
+    return _private_file_response(request, file_field)
 
 
-def _id_card_response(instance, model_name, field_name, file_field):
+def _id_card_response(request, instance, model_name, field_name, file_field):
     """證件裁切後的卡片（T-199）：同一個受保護路徑加 ?card=1，權限檢查與原圖完全相同。
 
     有存的裁切參數就用存的；沒有就自動偵測（快取，不寫回）。照片讀不到時改回原圖。
+    T-470：加 &size=thumb 給縮圖格用的長邊 640 版；卡片放伺服器快取一天，瀏覽器每次用 ETag 確認。
     """
+    from sales.services import image_cache
+
     owner_type = instance.owner_type if model_name == "order" else (instance.data or {}).get("owner_type", "local")
     side = "front" if field_name == "id_front" else "back"
-    try:
-        params, image = id_card_crop.stored_or_auto_params(
-            file_field, getattr(instance, id_card_crop.CROP_FIELDS[field_name]),
-            id_card_crop.card_side_for(owner_type, side),
-        )
-        if image is None:
-            with file_field.open("rb") as handle:
-                image = id_card_crop.open_oriented(handle.read())
-        output = BytesIO()
-        id_card_crop.apply_crop(image, params).save(output, format="JPEG", quality=90)
-    except Exception:  # noqa: BLE001  壞檔或格式問題：照舊給原圖，不讓頁面缺圖。
-        logger.exception("證件卡片產生失敗，改回原圖")
+    saved = getattr(instance, id_card_crop.CROP_FIELDS[field_name])
+    card_side = id_card_crop.card_side_for(owner_type, side)
+    thumb = request.GET.get("size") == "thumb"
+    etag, modified = image_cache.validators(file_field, "id-card", card_side, saved)
+    thumb_etag = image_cache.validators(file_field, "id-card-thumb", card_side, saved)[0] if thumb else None
+    current = thumb_etag if thumb else etag
+    unchanged = image_cache.not_modified(request, current, modified)
+    if unchanged:
+        return unchanged
+
+    def render():
+        try:
+            params, image = id_card_crop.stored_or_auto_params(file_field, saved, card_side)
+            if image is None:
+                with file_field.open("rb") as handle:
+                    image = id_card_crop.open_oriented(handle.read())
+            output = BytesIO()
+            id_card_crop.apply_crop(image, params).save(output, format="JPEG", quality=90)
+            return output.getvalue()
+        except Exception:  # noqa: BLE001  壞檔或格式問題：照舊給原圖，不讓頁面缺圖。
+            logger.exception("證件卡片產生失敗，改回原圖")
+            return None
+
+    data = image_cache.card_bytes(etag, thumb_etag, render)
+    if not data:
         return _protect_private_response(FileResponse(file_field.open("rb"), as_attachment=False,
                                                       filename=Path(file_field.name).name))
-    response = HttpResponse(output.getvalue(), content_type="image/jpeg")
+    response = HttpResponse(data, content_type="image/jpeg")
     response["Content-Disposition"] = 'inline; filename="id_card.jpg"'
-    return _protect_private_response(response)
+    return image_cache.mark(response, current, modified) if current else _protect_private_response(response)

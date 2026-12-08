@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.http import FileResponse, Http404, HttpResponse
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
@@ -86,15 +86,12 @@ def order_intake_attachment(request, pk):
         cropped = _document_crop_file_response(request, attachment.file, attachment.crop, *document_crop.intake_kind(attachment))
         if cropped:
             return cropped
-    from sales.services import file_thumbnail
-    # T-450：縮圖格要 ?size=thumb（長邊 640、不帶 EXIF）；權限已在上面檢查，PDF 與其他檔照舊。
-    thumbnail = file_thumbnail.thumbnail_bytes(attachment.file, attachment.name) if file_thumbnail.wants_thumbnail(request) else None
-    if thumbnail:
-        response = HttpResponse(thumbnail, content_type="image/jpeg")
-        response["Content-Disposition"] = 'inline; filename="thumb.jpg"'
-        response["Cache-Control"] = "private, no-store"
-        response["X-Content-Type-Options"] = "nosniff"
-        return response
+    from sales.views import _private_thumbnail_response
+    # T-450：縮圖格要 ?size=thumb（長邊 640、不帶 EXIF）；T-470：放大先看 ?size=view（長邊 2000），衍生圖每次用 ETag 確認。
+    # 權限已在上面檢查，PDF 與其他檔照舊。
+    derived = _private_thumbnail_response(request, attachment.file, attachment.name)
+    if derived:
+        return derived
     try:
         stream = attachment.file.open("rb")
     except FileNotFoundError:

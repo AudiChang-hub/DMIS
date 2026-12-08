@@ -73,6 +73,20 @@ def render_thumbnail(file_field):
         return None
 
 
+def shrink_bytes(data):
+    """把已產生的 JPEG（例如 ?card=1 的裁切圖）縮成縮圖格用的長邊 640（T-470）；失敗回傳 None。"""
+    try:
+        with Image.open(io.BytesIO(data)) as raw:
+            image = raw.convert("RGB")
+        image.thumbnail((LONG_EDGE, LONG_EDGE), Image.LANCZOS)
+        output = io.BytesIO()
+        image.save(output, format="JPEG", quality=QUALITY, optimize=True, progressive=True)
+        return output.getvalue()
+    except Exception:  # noqa: BLE001  縮不了就照舊給整張裁切圖。
+        logger.warning("裁切圖縮圖產生失敗，改給整張裁切圖", exc_info=True)
+        return None
+
+
 def thumbnail_bytes(file_field, *names):
     """長邊 640 的縮圖 JPEG（快取一天）；不是圖片或應照舊給原檔時回傳 None。"""
     if not is_image_name(file_field.name, *names):

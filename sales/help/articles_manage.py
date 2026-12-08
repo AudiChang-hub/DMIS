@@ -414,7 +414,7 @@ MANAGE = (
         related=("dealer-rules", "price-list"),
         routes=("sales_source_list", "sales_source_edit", "sales_source_create", "sales_source_platform_list", "sales_source_staff_list"),
         replaces=("sales-sources",), access=("sales_source_list",),
-        depends=("sales/sales_source_form.html", "sales/sales_source_list.html", "sales/sales_source_simple_list.html"), verified="2.15.0",
+        depends=("sales/sales_source_form.html", "sales/sales_source_list.html", "sales/sales_source_simple_list.html"), verified="2.57.2",
     ),
     Article(
         slug="dealer-rules", title="車行傭金、獎勵活動與台數獎金設定", group="manage",

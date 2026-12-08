@@ -72,7 +72,7 @@ BASICS = (
         rules=("公告依「置頂 → 開始時間新到舊」排列，每頁 10 則。",),
         related=("first-use", "drafts"), routes=("dashboard", "home_favorites", "announcement_detail", "release_history"),
         replaces=("dashboard", "home-favorites", "mobile-shortcuts", "news", "personal", "command-center-update"),
-        depends=("sales/dashboard.html", "sales/home_favorites.html", "base.html"), verified="2.50.1",
+        depends=("sales/dashboard.html", "sales/home_favorites.html", "base.html"), verified="2.57.2",
     ),
     Article(
         slug="security", title="個資與帳號安全", group="basics",
@@ -145,6 +145,6 @@ BASICS = (
             Faq("以前的「收款確認」去哪了？", "改叫「收款狀態」，選項是「已收清／未收清」。每一筆收款自己的「已確認」勾選照舊，代表那一筆錢收到了。"),
         ),
         related=("order-finance", "dealer-payouts"), replaces=("glossary",),
-        depends=("sales/order_list.html",), verified="2.45.1",
+        depends=("sales/order_list.html",), verified="2.57.2",
     ),
 )

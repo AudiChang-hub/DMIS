@@ -161,7 +161,7 @@ class DifferentOwnerLayoutTests(T428Helpers):
 
 
 class SameOwnerLayoutTests(T428Helpers):
-    def test_merged_bankbook_row_and_list_keeps_id_cards(self):
+    def test_merged_bankbook_row_and_list_drops_reused_id_cards(self):
         self.login_admin()
         order = self.trade_in_order(different=False)
         self.add_intake(order, "owner_bankbook")
@@ -173,7 +173,8 @@ class SameOwnerLayoutTests(T428Helpers):
         self.assertIn('name="operations-bank_name"', bankbook)
         # 按「拍照／上傳」存成舊車主存摺封面：件數照現行規則（同一人時應備的是舊車主存摺封面）。
         self.assertIn('name="document_type" value="old_owner_bankbook"', bankbook)
-        self.assertEqual(self.list_types(html), ["old_owner_id_front", "old_owner_id_back"])
+        # T-466：同一人時沿用的舊車主身分證就是新車主區的車主身分證，清單不再重複列（原本留這兩格）。
+        self.assertEqual(self.list_types(html), [])
         self.assertNotIn("new_owner_bankbook", self.doc_list(html))
         uploaded, expected = order.subsidy_document_progress()
         self.assertIn(f"補助文件已上傳 {uploaded}／{expected}", html)
@@ -203,8 +204,10 @@ class SameOwnerLayoutTests(T428Helpers):
             self.assertNotIn("name=\"document_type\"", self.pair(html, document_type))
         # 補助步驟裡每種文件類型只有一個上傳表單（附件分頁的文件格另計，不在這次範圍）。
         panel = html.split('id="panel-subsidy"', 1)[1].split('<section class="order-step', 1)[0]
-        for document_type in ("old_owner_id_front", "old_owner_id_back", "old_owner_bankbook"):
-            self.assertEqual(panel.count(f'name="document_type" value="{document_type}"'), 1, document_type)
+        self.assertEqual(panel.count('name="document_type" value="old_owner_bankbook"'), 1)
+        # T-466：同一人時舊車主身分證正反面不再列在清單，補助步驟裡沒有它們的上傳表單（勾「不同人」存好後卡片原地換新才出現）。
+        for document_type in ("old_owner_id_front", "old_owner_id_back"):
+            self.assertEqual(panel.count(f'name="document_type" value="{document_type}"'), 0, document_type)
 
 
 class NoTradeInLayoutTests(T428Helpers):

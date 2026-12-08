@@ -1,4 +1,5 @@
 import base64
+import re
 from decimal import Decimal
 from io import BytesIO
 
@@ -77,6 +78,17 @@ class DocumentSigningTests(TestCase):
         self.assertContains(response, "data:image/png;base64,", count=2)
         self.assertContains(response, 'name="fingerprint_contract"')
         self.assertEqual(response["Cache-Control"], "private, no-store, max-age=0")
+
+    def test_sign_page_previews_are_sharp_on_2x_tablet(self):
+        # T-474：平板顯示寬約 820 CSS px，2x 螢幕要約 1640 px 才不糊。
+        order = self.make_order()
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("order_sign", args=[order.pk]))
+        previews = re.findall(rb"data:image/png;base64,([A-Za-z0-9+/=]+)", response.content)
+        self.assertEqual(len(previews), 2)
+        for encoded in previews:
+            with self.subTest(size=len(encoded)):
+                self.assertGreaterEqual(Image.open(BytesIO(base64.b64decode(encoded))).width, 1640)
 
     def test_signing_stores_signed_pdfs_and_audit_events(self):
         order = self.make_order()

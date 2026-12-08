@@ -27,9 +27,9 @@
       {% if order.color_id %}<li><span>車色</span><strong>{{ order.color.label }}</strong></li>{% endif %}
       {% if vehicle or legacy_identifier or order.used_vehicle_identifier or order.final_plate_number %}
       <li><span>車牌號碼</span>{% if order.final_plate_number %}<strong class="order-hero-facts__mono">{{ order.final_plate_number }}</strong>{% else %}<strong class="order-hero-facts__pending">尚未{{ order.registration_step_name }}</strong>{% endif %}</li>
-      <li><span>引擎號碼／車身號碼</span>{% if vehicle %}<strong class="order-hero-facts__mono">{% if vehicle.engine_number and vehicle.frame_number %}{{ vehicle.engine_number }}／{{ vehicle.frame_number }}{% else %}{{ vehicle.engine_number|default:vehicle.frame_number|default:"—" }}{% endif %}</strong>{% elif legacy_identifier %}<strong class="order-hero-facts__mono">{{ legacy_identifier }}</strong>{% elif order.used_vehicle_identifier %}<strong class="order-hero-facts__mono">{{ order.used_vehicle_identifier }}</strong>{% else %}<strong class="order-hero-facts__pending">配車後顯示</strong>{% endif %}</li>
+      <li><span>引擎號碼／車身號碼</span>{% if vehicle %}<strong class="order-hero-facts__mono">{% if vehicle.engine_number and vehicle.frame_number %}{{ vehicle.engine_number }}／{{ vehicle.frame_number }}{% else %}{{ vehicle.engine_number|default:vehicle.frame_number|default:"—" }}{% endif %}</strong>{% elif legacy_identifier %}<strong class="order-hero-facts__mono">{{ legacy_identifier }}</strong>{% elif order.used_vehicle_identifier %}<strong class="order-hero-facts__mono">{{ order.used_vehicle_identifier }}</strong>{% else %}<strong class="order-hero-facts__pending">{% if order.skips_inventory_allocation %}未填{% else %}配車後顯示{% endif %}</strong>{% endif %}</li>
       {% else %}
-      <li><span>車牌號碼・引擎號碼／車身號碼</span><strong class="order-hero-facts__pending">配車後顯示</strong></li>
+      <li><span>車牌號碼・引擎號碼／車身號碼</span><strong class="order-hero-facts__pending">{% if order.skips_inventory_allocation %}未填{% else %}配車後顯示{% endif %}</strong></li>
       {% endif %}
     </ul>
     {% endwith %}
@@ -705,7 +705,7 @@
       {% endif %}
     </div>
   {% elif order.can_deliver %}
-    <p>{% site_text 'order_detail.63bfa0623e10' %}</p>
+    <p>{% if order.is_used_transaction %}{% site_text 'order_detail.cde060a50a17' %}{% else %}{% site_text 'order_detail.63bfa0623e10' %}{% endif %}</p>
     <form class="stage-form delivery-completion-form" id="delivery-completion-form" data-inplace-form data-inplace-success="reload" method="post" enctype="multipart/form-data" action="{% url 'delivery_complete' order.pk %}">
       {% csrf_token %}
       <div class="form-grid compact-grid">
@@ -1071,7 +1071,7 @@
     <span class="cancellation-disclosure__heading">
       <strong>訂單取消與退款</strong>
       <span>客戶不再購車時，由此登記取消並處理訂金退款。</span>
-      <span class="cancellation-disclosure__condition">僅限尚未領牌、尚未交付</span>
+      <span class="cancellation-disclosure__condition">僅限尚未{{ order.registration_step_name }}、尚未交付</span>
     </span>
     <span class="cancellation-disclosure__toggle">
       <span class="cancellation-disclosure__expand">展開取消流程</span>
@@ -1100,6 +1100,12 @@
     {% if order.exception_vehicle %}<div class="wide"><dt>釋回車輛</dt><dd>{{ order.exception_vehicle.identifier }}（{{ order.exception_vehicle.registered_plate_number }}），已領牌車再售價 ${{ order.exception_vehicle.resale_price|number_with_commas }}</dd></div>{% elif order.is_returned_after_delivery %}<div class="wide"><dt>車輛</dt><dd>不在庫存，只記錄退車</dd></div>{% endif %}
     {% if order.is_returned_after_delivery and order.signed_contract %}<div class="wide"><dt>已簽署訂購單</dt><dd>保留原檔，不要求重簽</dd></div>{% endif %}
   </dl>
+</section>
+{% elif order.skips_inventory_allocation and not order.is_delivered %}
+{# 中古車已過戶、沒有庫存車可釋回（T-481 Q1=B）：不能例外結案，也不能登記取消；只說明，不給操作。 #}
+<section class="section-block cancellation-panel" id="used-after-transfer-note">
+  <div class="section-title"><div><p class="eyebrow">取消與結案</p><h2>過戶後客戶不再交車</h2></div><span>僅說明</span></div>
+  <p>中古車已過戶，系統沒有對應的結案流程：沒有庫存車可以釋回，不能用「例外結案」；過戶後也不能登記取消。遇到這種情況請洽 admin。</p>
 </section>
 {% elif exception_close_form %}
 <details class="section-block cancellation-panel cancellation-disclosure" id="exception-close">

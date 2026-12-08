@@ -2789,8 +2789,10 @@ def order_detail(request, pk, *, commission_form=None, workspace_context_only=Fa
     deposit_payment_form = None
     if (deposit_payment is not None or not order.is_cancelled_sale) and can_edit_finance(request.user):
         deposit_payment_form = DepositStepForm(prefix="deposit", order=order, payment=deposit_payment)
+    # 中古車沒有庫存車可釋回，例外結案一定被擋（T-481 Q1=B）：不建表單，訂單頁改顯示說明。以前配過庫存車的中古車單照舊。
     exception_close_ready = (
         order.is_registration_complete and not order.is_delivered and not order.is_cancelled_sale
+        and not order.skips_inventory_allocation
     )
     registration_missing = order.missing_registration_requirements()
     # Excel 匯入單不追蹤補助缺件（T-276）：不顯示「補助資料尚缺」，也不因此預設打開補助分頁。

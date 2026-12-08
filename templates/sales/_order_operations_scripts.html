@@ -62,9 +62,10 @@
         body: new URLSearchParams({field: button.dataset.secret}),
       });
       const data = await response.json().catch(() => ({}));
-      output.textContent = data.ok ? (data.value || "尚未設定") : (data.error || "無法顯示密碼。");
+      output.textContent = data.ok ? (data.value || "尚未設定")
+        : (data.error || window.dmisFailure?.fromResponse(response, {what: "密碼沒有顯示"}) || "無法顯示密碼。");
     } catch (failure) {
-      output.textContent = "連線失敗，請稍後再試。";
+      output.textContent = window.dmisFailure?.fromError(failure, {what: "密碼沒有顯示"}) || "連線失敗，密碼沒有顯示，請確認網路後再試一次。";
     } finally {
       button.disabled = false;
     }

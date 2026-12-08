@@ -393,7 +393,7 @@ function reportDebounce(run, delay = 300, timers = globalThis) {
 function reportUpdateError(error) {
   if (error.name === 'AbortError') return '更新逾時，保留上次成功畫面；請重試。';
   if (error.name === 'TypeError') return '暫時無法連線，保留上次成功畫面；請確認網路後重試。';
-  return error.message || '無法完成更新，請稍後重試。';
+  return error.message || '無法完成更新，請重新整理頁面後再試一次。';
 }
 // 篩選選了就自動套用（T-142）：回傳這次變更等多久再查詢，null 表示不觸發。
 // 複選與下拉 300ms 防抖；日期等打完再查（鍵盤逐位輸入年份時 0002、0020 也是合法日期，不能拿去查）。
@@ -911,7 +911,7 @@ if (typeof document !== "undefined") initReportVisuals(document);
     const timer = setTimeout(() => own.abort(), 20000);
     try {
       const response = await (window.reportPreviewFetch || fetch)(target, {signal:own.signal, credentials:"same-origin", headers:{"X-Requested-With":"XMLHttpRequest"}});
-      if (!response.ok || response.redirected) throw new Error(response.status === 409 ? "報表版本已更新，請重新整理後再操作。" : "更新失敗，請確認登入與查看權限。");
+      if (!response.ok || response.redirected) throw new Error(response.status === 409 ? "報表版本已更新，請重新整理後再操作。" : (globalThis.dmisFailure?.fromResponse(response, {what:"報表沒有更新"}) || "更新失敗，請確認登入與查看權限。"));
       const doc = new DOMParser().parseFromString(await response.text(), "text/html");
       const next = doc.querySelector(".report-reader-main"), nextGrid = next?.querySelector(".report-grid");
       if (!nextGrid || next.querySelector('[role="alert"]') || next.querySelector(".errorlist")) throw new Error("篩選無法套用，請檢查條件或重新整理。");
@@ -1024,17 +1024,17 @@ if (typeof document !== "undefined") initReportVisuals(document);
     const timeout = setTimeout(() => ownController.abort(), 15000);
     try {
       const response = await (window.reportPreviewFetch || fetch)(target, {signal:ownController.signal, credentials:"same-origin", headers:{"X-Requested-With":"XMLHttpRequest"}});
-      if (!response.ok || response.redirected) throw new Error(response.status === 409 ? "報表已更新，請重新整理報表後再選取。" : "無法讀取明細，請確認登入與查看權限，或稍後再試。");
+      if (!response.ok || response.redirected) throw new Error(response.status === 409 ? "報表已更新，請重新整理報表後再選取。" : (globalThis.dmisFailure?.fromResponse(response, {what:"明細沒有讀到"}) || "無法讀取明細，請確認登入與查看權限後再試一次。"));
       const documentFragment = new DOMParser().parseFromString(await response.text(), "text/html");
       const content = documentFragment.querySelector("[data-detail-content]");
-      if (!content) throw new Error("回應不是有效明細，請重新登入或稍後再試。");
+      if (!content) throw new Error("回應不是有效明細，請重新整理頁面或重新登入後再試一次。");
       if (ticket !== sequence) return;
       body.replaceChildren(document.importNode(content, true)); status.textContent = "明細已更新，圖表與篩選條件保留。";
       selection.focus({preventScroll:true});
       if (matchMedia("(max-width:1100px)").matches) panel.scrollIntoView({block:"start", behavior:"smooth"});
     } catch (error) {
       if (ticket !== sequence) return;
-      status.textContent = error.name === "AbortError" ? "讀取逾時，請重新點選分類再試。" : error.message;
+      status.textContent = error.name === "AbortError" ? "讀取逾時，請重新點選分類再試。" : (globalThis.dmisFailure?.fromError(error, {what:"明細沒有讀到"}) || error.message);
     } finally { clearTimeout(timeout); if (ticket === sequence) panel.removeAttribute("aria-busy"); }
   }
   document.addEventListener('submit', event => {

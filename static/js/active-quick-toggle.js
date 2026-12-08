@@ -81,7 +81,9 @@
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.ok) {
-        throw new Error(payload.message || "無法更新使用狀態，請稍後再試。");
+        throw new Error(payload.message
+          || window.dmisFailure?.fromResponse(response, {what: "使用狀態沒有更新"})
+          || "無法更新使用狀態，請重新整理頁面確認後再試一次。");
       }
       toggleForms(payload.resource || form.dataset.activeResource, payload.pk || form.dataset.activePk)
         .forEach((relatedForm) => {
@@ -102,7 +104,7 @@
       updateControl(form, previousEnabled);
       const message = error.name === "AbortError"
         ? "更新等候逾時，已恢復原本狀態，請再試一次。"
-        : (error.message || "無法更新使用狀態，請稍後再試。");
+        : (window.dmisFailure?.fromError(error, {what: "使用狀態沒有更新"}) || error.message || "無法更新使用狀態，請重新整理頁面確認後再試一次。");
       window.alert(message);
     } finally {
       window.clearTimeout(timeoutId);

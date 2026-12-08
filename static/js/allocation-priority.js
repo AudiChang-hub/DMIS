@@ -45,13 +45,15 @@
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.ok) {
-        throw new Error(payload.message || "無法更新優先配車，請稍後再試。");
+        throw new Error(payload.message
+          || window.dmisFailure?.fromResponse(response, {what: "優先配車沒有更新"})
+          || "無法更新優先配車，請重新整理頁面確認後再試一次。");
       }
       updateToggle(form, Boolean(payload.priority), payload.source, Boolean(payload.locked));
     } catch (error) {
       window.alert(error.name === "AbortError"
         ? "更新等候逾時，已保留原本狀態，請再試一次。"
-        : (error.message || "無法更新優先配車，請稍後再試。"));
+        : (window.dmisFailure?.fromError(error, {what: "優先配車沒有更新"}) || error.message || "無法更新優先配車，請重新整理頁面確認後再試一次。"));
     } finally {
       window.clearTimeout(timeoutId);
       button.disabled = button.hasAttribute("data-priority-locked");

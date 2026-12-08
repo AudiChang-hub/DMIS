@@ -47,13 +47,17 @@
         if (!dialog.open) dialog.showModal();
         try {
           const response = await fetch(opener.dataset.url, {headers: {'X-Requested-With': 'XMLHttpRequest'}});
-          if (!response.ok) throw new Error(String(response.status));
+          if (!response.ok) throw Object.assign(new Error(String(response.status)), {response});
           body.innerHTML = await response.text();
           const form = body.querySelector('[data-backfill-form]');
           if (form) syncConfirm(form);
           body.querySelector('h2')?.focus?.();
-        } catch (_error) {
-          body.innerHTML = '<p class="message error">掃描失敗，請稍後再試。</p><button type="button" class="button ghost" data-backfill-close>關閉</button>';
+        } catch (error) {
+          const failure = window.dmisFailure;
+          const reason = (error.response && failure?.fromResponse(error.response, {what: '掃描沒有完成'}))
+            || failure?.fromError(error, {what: '掃描沒有完成'}) || '掃描沒有完成，請關閉後重新開啟一次。';
+          body.innerHTML = '<p class="message error"></p><button type="button" class="button ghost" data-backfill-close>關閉</button>';
+          body.querySelector('.message').textContent = reason;
         }
         return;
       }

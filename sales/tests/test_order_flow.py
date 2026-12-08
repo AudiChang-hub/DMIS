@@ -4497,7 +4497,8 @@ class OrderFlowTests(TestCase):
         response = server_error(request)
 
         self.assertEqual(response.status_code, 500)
-        self.assertIn("系統暫時無法完成這個動作", response.content.decode())
+        # T-472（PM 2026-12-08 Q3）：500 是程式錯誤，標題改說系統出錯、重送也不會好。
+        self.assertIn("系統出錯，這個動作沒有完成", response.content.decode())
 
     def test_contract_print_returns_two_page_dynamic_pdf(self):
         order = self.make_order()

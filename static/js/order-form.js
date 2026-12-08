@@ -143,6 +143,9 @@
   let ocrPollTimer = null;
   let pendingOcrResult = null;
   let draftTimer = null;
+  // 草稿存檔遇到系統更新中（502／503／504 沒有查修編號）或斷線時，比照訂單頁 T-461 每 15 秒自動補存（T-472）。
+  let draftRetryTimer = null;
+  const failureCopy = () => window.dmisFailure;
   // T-397 A-16：還沒有草稿時，等使用者真的動手（打字、選取、按按鈕）才開始自動存；
   // 載入時程式帶入車價等值也會觸發 input／change（isTrusted 為 false），不該因此留下空草稿。
   let draftUserEdited = Boolean(draftId.value);
@@ -481,8 +484,8 @@
       const response = await fetch(`${vehiclePriceEndpoint}?${params}`, {
         signal: vehiclePriceRequestController.signal,
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "無法讀取售價版本");
+      const data = await failureCopy().readJson(response);
+      if (!response.ok) throw new Error(data.error || failureCopy().fromResponse(response, {what: "讀不到售價版本"}) || "無法讀取售價版本");
       if (!data.version || data.recommended_price === null) {
         vehiclePriceGuidanceTitle.textContent = "此車型目前沒有可帶入的售價";
         vehiclePriceGuidanceDetail.textContent = "請先至車型資料建立售價版本，或由人員直接輸入成交車價。";
@@ -506,7 +509,10 @@
     } catch (error) {
       if (error.name === "AbortError") return;
       vehiclePriceGuidanceTitle.textContent = "暫時無法讀取售價版本";
-      vehiclePriceGuidanceDetail.textContent = `${error.message}；可先輸入車價，儲存前請再次確認。`;
+      const reason = failureCopy().fromError(error, {what: "讀不到售價版本"}) || error.message;
+      vehiclePriceGuidanceDetail.textContent = /[。]$/.test(reason)
+        ? `${reason}可先輸入車價，儲存前請再次確認。`
+        : `${reason}；可先輸入車價，儲存前請再次確認。`;
     }
   }
 
@@ -2119,9 +2125,11 @@
           "X-CSRFToken": draftDeleteForm.querySelector("[name=csrfmiddlewaretoken]").value,
         },
       });
-      const data = await response.json();
+      const data = await failureCopy().readJson(response);
       if (!response.ok || !data.ok) {
-        throw new Error(data.error || "目前無法刪除草稿，請稍後再試。");
+        throw new Error(data.error
+          || failureCopy().fromResponse(response, {what: "草稿沒有刪除", again: "再按一次也不會好"})
+          || "目前無法刪除草稿，請重新整理頁面確認後再試一次。");
       }
       submittingOrder = true;
       location.assign(data.redirect_url);
@@ -2130,7 +2138,7 @@
         button.disabled = false;
         button.textContent = button.dataset.label;
       });
-      setDraftStatus("error", error.message);
+      setDraftStatus("error", failureCopy().fromError(error, {what: "草稿沒有刪除"}) || error.message);
     }
   });
 
@@ -2252,9 +2260,34 @@
     draftTimer = window.setTimeout(saveDraft, 5000);
   }
 
+  // 草稿存檔失敗的原因（T-472）：伺服器有寫原因就照用；5xx 依 T-461 分流成程式錯誤或系統更新中。
+  function draftFailure(response, data) {
+    const copy = failureCopy();
+    const requestId = copy.requestIdOf(response);
+    const found = copy.kind({status: response.status, requestId});
+    if (found === "unavailable") {
+      return Object.assign(new Error(copy.unavailableText({what: "草稿還沒存", auto: true})), {retry: true});
+    }
+    if (data.error) return new Error(data.error);
+    if (found === "bug") return new Error(copy.bugText({what: "草稿沒有存進去", keep: true, note: "剛才填了什麼", requestId}));
+    return new Error("草稿儲存失敗");
+  }
+  function retryDraftLater() {
+    if (draftRetryTimer) return;
+    draftRetryTimer = window.setTimeout(() => { draftRetryTimer = null; saveDraft(); }, failureCopy().RETRY_SECONDS * 1000);
+  }
+  window.addEventListener("online", () => {
+    if (!draftRetryTimer) return;
+    clearTimeout(draftRetryTimer);
+    draftRetryTimer = null;
+    saveDraft();
+  });
+
   async function saveDraft() {
     if (editingOrderId) return;
     clearTimeout(draftTimer);
+    clearTimeout(draftRetryTimer);
+    draftRetryTimer = null;
     if (draftSaving) {
       draftQueued = true;
       return;
@@ -2283,8 +2316,8 @@
       const response = hasFiles && window.dmisBusy
         ? await window.dmisBusy.upload(draftUrl, payload, {headers})
         : await fetch(draftUrl, {busy: false, method: "POST", headers, body: payload});
-      const data = await response.json();
-      if (!response.ok || !data.ok) throw new Error(data.error || "草稿儲存失敗");
+      const data = await failureCopy().readJson(response);
+      if (!response.ok || !data.ok) throw draftFailure(response, data);
       draftId.value = data.id;
       draftRevision.value = data.revision;
       enableDraftDelete(data.id);
@@ -2305,7 +2338,9 @@
       connectCollaboration();
       document.dispatchEvent(new CustomEvent("draft-saved", {detail: data}));
     } catch (error) {
-      setDraftStatus("error", error.message);
+      const offline = failureCopy().kind({error}) === "offline";
+      setDraftStatus("error", offline ? failureCopy().offlineText({what: "草稿還沒存", auto: true}) : error.message);
+      if (offline || error.retry) retryDraftLater();
     } finally {
       draftSaving = false;
       if (draftQueued) {

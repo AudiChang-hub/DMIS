@@ -43,10 +43,11 @@
   const offlineText = labels => `網路中斷，${listFields(labels)}還沒存。恢復連線後會自動補存，請先不要關閉或重新整理頁面。`;
   // 存檔回 5xx（T-461）：Django 有回應就帶 X-Request-ID，代表程式錯誤，重試或等待都不會好，附查修編號與時間供對照 log；
   // 沒有查修編號的 502／503／504 是 nginx／Cloudflare 暫時連不到程式（重啟、通道斷線），比照斷線每 15 秒自動補存。
-  const unavailableText = '系統正在更新或暫時連不上，這一區還沒存。會每 15 秒自動再試，請先不要關閉或重新整理頁面。';
-  const serverFailureText = (status, requestId, time) => '系統出錯，這一區的修改沒有存進去；重試或等待都不會好。畫面上的輸入仍保留，請先記下這一區改了什麼，再通知管理員'
-    + (requestId ? `，並告知查修編號 ${requestId}（${time}）。` : '。');
-  const serverFailure = (status, requestId, time) => !requestId && [502, 503, 504].includes(status)
+  // 文字與分流改由全站共用的 request-failure.js 產生（T-472），輸出與 T-461 逐字相同。
+  const failureCopy = (typeof window !== 'undefined' && window.dmisFailure) || require('./request-failure.js');
+  const unavailableText = failureCopy.unavailableText({what: '這一區還沒存', auto: true});
+  const serverFailureText = (status, requestId, time) => failureCopy.bugText({what: '這一區的修改沒有存進去', keep: true, note: '這一區改了什麼', requestId, time});
+  const serverFailure = (status, requestId, time) => failureCopy.kind({status, requestId}) === 'unavailable'
     ? Object.assign(new Error(unavailableText), {network: true, transient: true})
     : Object.assign(new Error(serverFailureText(status, requestId, time)), {known: true});
   // 進頁時「含表單錯誤的分頁」只認真的錯誤：即時檢查預先放好的空白、隱藏錯誤欄（如證號檢查 U-05）不算，

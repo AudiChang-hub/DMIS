@@ -58,7 +58,9 @@
         let data = {};
         try { data = await response.json(); } catch (_) { /* 非 JSON 回應用通用訊息 */ }
         if (!response.ok || !data.ok) {
-          throw Object.assign(new Error('save failed'), {userMessage: data.error || '儲存失敗，請稍後再試或改用上傳檔案。'});
+          throw Object.assign(new Error('save failed'), {userMessage: data.error
+            || deps.failure?.fromResponse(response, {what: '圖片沒有存進去'})
+            || '儲存失敗，請重新整理頁面確認後再試，或改用上傳檔案。'});
         }
         const wasMissing = cell.dataset.hasPhoto !== '1';
         release();
@@ -192,7 +194,7 @@
       refresh();
     }
     const token = board.querySelector('input[name="csrfmiddlewaretoken"]').value;
-    const controllers = cells.map(cell => createCell(cell, {fetch: env.fetch.bind(env), FormData: env.FormData, URL: env.URL, token, onSaved}));
+    const controllers = cells.map(cell => createCell(cell, {fetch: env.fetch.bind(env), FormData: env.FormData, URL: env.URL, token, onSaved, failure: env.dmisFailure}));
     toggle.addEventListener('change', () => setMissingOnly(toggle.checked));
     let depth = 0;
     env.addEventListener('dragenter', event => {

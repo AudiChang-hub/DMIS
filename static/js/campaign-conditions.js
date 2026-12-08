@@ -89,9 +89,11 @@
           headers: {"X-CSRFToken": csrfToken(form), "X-Requested-With": "XMLHttpRequest"},
           credentials: "same-origin",
         });
-        payload = await response.json();
-      } catch (_error) {
-        payload = {ok: false, errors: ["連線失敗，請稍後再試。"]};
+        payload = await response.json().catch(() => ({}));
+        const failed = !response.ok && !payload.errors && window.dmisFailure?.fromResponse(response, {what: "品項沒有新增"});
+        if (failed) payload = {ok: false, errors: [failed]};
+      } catch (error) {
+        payload = {ok: false, errors: [window.dmisFailure?.fromError(error, {what: "品項沒有新增"}) || "連線失敗，品項沒有新增，請確認網路後再試一次。"]};
       }
       if (!payload.ok) {
         error.textContent = (payload.errors || ["無法新增品項。"]).join(" ");

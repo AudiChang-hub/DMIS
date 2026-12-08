@@ -41,6 +41,14 @@
     : error?.network || !online ? 'network' : error?.known ? 'known' : 'other';
   const listFields = labels => labels.length ? labels.map(label => `「${label}」`).join('、') : '這一區的修改';
   const offlineText = labels => `網路中斷，${listFields(labels)}還沒存。恢復連線後會自動補存，請先不要關閉或重新整理頁面。`;
+  // 存檔回 5xx（T-461）：Django 有回應就帶 X-Request-ID，代表程式錯誤，重試或等待都不會好，附查修編號與時間供對照 log；
+  // 沒有查修編號的 502／503／504 是 nginx／Cloudflare 暫時連不到程式（重啟、通道斷線），比照斷線每 15 秒自動補存。
+  const unavailableText = '系統正在更新或暫時連不上，這一區還沒存。會每 15 秒自動再試，請先不要關閉或重新整理頁面。';
+  const serverFailureText = (status, requestId, time) => '系統出錯，這一區的修改沒有存進去；重試或等待都不會好。畫面上的輸入仍保留，請先記下這一區改了什麼，再通知管理員'
+    + (requestId ? `，並告知查修編號 ${requestId}（${time}）。` : '。');
+  const serverFailure = (status, requestId, time) => !requestId && [502, 503, 504].includes(status)
+    ? Object.assign(new Error(unavailableText), {network: true, transient: true})
+    : Object.assign(new Error(serverFailureText(status, requestId, time)), {known: true});
   // 進頁時「含表單錯誤的分頁」只認真的錯誤：即時檢查預先放好的空白、隱藏錯誤欄（如證號檢查 U-05）不算，
   // 否則每次進頁都被拉回「訂車與配件」（UAT 2026-11-07 T-129）。
   const FORM_ERROR = '.errorlist, small.field-error, [aria-invalid="true"]';
@@ -53,7 +61,7 @@
     if (html == null) return;
     scope.querySelectorAll(selector).forEach(node => { node.outerHTML = html; });
   };
-  if (typeof module !== 'undefined') module.exports = {canonical, decision, snapshot, rowPlan, identity, remoteValues, failureKind, listFields, offlineText, shownError, swapVehicleCostCard};
+  if (typeof module !== 'undefined') module.exports = {canonical, decision, snapshot, rowPlan, identity, remoteValues, failureKind, listFields, offlineText, unavailableText, serverFailureText, serverFailure, shownError, swapVehicleCostCard};
   if (typeof document === 'undefined') return;
   const root = document.querySelector('[data-order-workspace]');
   if (!root) return;
@@ -535,9 +543,10 @@
   const resumed = new Set();
   let retryTimer = null;
   let resuming = false;
-  function waitForNetwork(form) {
+  // transient：網路沒斷，是系統暫時連不上（502／503／504，T-461），提示改說系統更新中，補存機制相同。
+  function waitForNetwork(form, transient = false) {
     waiting.add(form); resumed.delete(form);
-    setStatus(form, offlineText(unsavedLabels(form)), 'error');
+    setStatus(form, transient ? unavailableText : offlineText(unsavedLabels(form)), 'error');
     // 瀏覽器仍顯示有連線（例如 Wi-Fi 有訊號但連不到外網）時不會再收到 online 事件，改為定時重試。
     if (navigator.onLine && !retryTimer) retryTimer = setTimeout(() => { retryTimer = null; resume(); }, RETRY_DELAY);
   }
@@ -817,7 +826,7 @@
         const response = await fetch(form.action || location.href, {method: 'POST', body: new FormData(form), headers: {'X-Order-Workspace': '1', 'Accept': 'application/json'}, signal: controller.signal})
           .catch(error => { if (error.name !== 'AbortError') error.network = true; throw error; });
         const known = text => Object.assign(new Error(text), {known: true});
-        if (response.status >= 500) throw known('系統暫時無法儲存，您的輸入仍保留。請稍候一分鐘再改一次這一欄；若仍無法儲存，請通知管理員。');
+        if (response.status >= 500) throw serverFailure(response.status, response.headers.get('X-Request-ID'), clock());
         if (!response.headers.get('Content-Type')?.includes('application/json')) throw known('登入狀態或權限可能已變更。您的輸入仍保留，請另開頁面確認後再試。');
         const payload = await response.json().catch(() => { throw known('系統回應不完整，這一區可能還沒存。請重新整理頁面核對。'); });
         if (!response.ok || !payload.ok) {
@@ -899,7 +908,7 @@
         if (typed.size) schedule(form);
       } catch (error) {
         const kind = failureKind(error, navigator.onLine);
-        if (kind === 'network' && auto) waitForNetwork(form);
+        if (kind === 'network' && auto) waitForNetwork(form, error.transient === true);
         else {
           const reason = {
             timeout: '儲存回應逾時，結果尚未確認。請先另開此訂單確認是否已儲存，勿重複送出。',

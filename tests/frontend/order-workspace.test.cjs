@@ -91,6 +91,26 @@ test('斷線提示列出還沒存的欄位，沒有標籤時改說這一區（UA
   assert.match(text, /^網路中斷，「車主電話」還沒存。恢復連線後會自動補存/);
   assert.doesNotMatch(text, /[A-Za-z]/);
 });
+test('500 程式錯誤：說明重試或等待都不會好，附查修編號與時間，不再叫人稍候一分鐘（T-461）', () => {
+  const {serverFailureText, serverFailure, failureKind} = require('../../static/js/order-workspace.js');
+  const text = serverFailureText(500, '7F3A2C9D1B0E', '14:32');
+  assert.equal(text, '系統出錯，這一區的修改沒有存進去；重試或等待都不會好。畫面上的輸入仍保留，請先記下這一區改了什麼，再通知管理員，並告知查修編號 7F3A2C9D1B0E（14:32）。');
+  assert.doesNotMatch(text, /稍候一分鐘/);
+  const error = serverFailure(500, '7F3A2C9D1B0E', '14:32');
+  assert.equal(failureKind(error), 'known');
+  assert.equal(error.message, text);
+});
+test('502／503／504 沒有查修編號：當成暫時連不上，分類為 network 走自動補存（T-461）', () => {
+  const {serverFailure, failureKind, unavailableText} = require('../../static/js/order-workspace.js');
+  [502, 503, 504].forEach(status => {
+    const error = serverFailure(status, null, '14:32');
+    assert.equal(failureKind(error), 'network', String(status));
+    assert.equal(error.transient, true, String(status));
+  });
+  // 有查修編號代表程式有回應（程式錯誤），不當成暫時性問題。
+  assert.equal(failureKind(serverFailure(502, '7F3A2C9D1B0E', '14:32')), 'known');
+  assert.equal(unavailableText, '系統正在更新或暫時連不上，這一區還沒存。會每 15 秒自動再試，請先不要關閉或重新整理頁面。');
+});
 test('進頁分頁：隱藏或空白的即時錯誤欄不算表單錯誤（T-129，否則都被拉回訂車與配件）', () => {
   const {shownError} = require('../../static/js/order-workspace.js');
   const node = (props) => ({hidden: false, textContent: '', getAttribute: () => null, ...props});

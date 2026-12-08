@@ -61,7 +61,17 @@
     if (html == null) return;
     scope.querySelectorAll(selector).forEach(node => { node.outerHTML = html; });
   };
-  if (typeof module !== 'undefined') module.exports = {canonical, decision, snapshot, rowPlan, identity, remoteValues, failureKind, listFields, offlineText, unavailableText, serverFailureText, serverFailure, shownError, swapVehicleCostCard};
+  // 配件區「儲存配件」鍵（T-468，使用者 2026-12-08 選方案 A）：平板觸控鍵盤很少離開欄位，打字後要等自動存才更新應收。
+  // 鍵上的文字就是所屬表單的存檔狀態，優先順序：送出中（含排隊，重試時也先顯示這個）> 失敗 > 有修改 > 已存（帶時間）> 按過但沒修改 > 還沒動過。
+  const saveNowState = ({failed, sending, dirty, savedAt, confirmed}) => sending ? {state: 'saving', text: '儲存中…'}
+    : failed ? {state: 'error', text: '重試儲存'}
+    : dirty ? {state: 'dirty', text: '儲存配件'}
+    : savedAt ? {state: 'saved', text: `已儲存 ${savedAt}`}
+    : confirmed ? {state: 'saved', text: '已儲存'}
+    : {state: 'idle', text: '儲存配件'};
+  // 按下時：正在送或已排隊就不再送（不和自動存重複）；有修改或上次失敗就立刻存；沒有修改不送出，只顯示已儲存。
+  const saveNowAction = ({sending, dirty, failed}) => sending ? 'ignore' : dirty || failed ? 'save' : 'confirm';
+  if (typeof module !== 'undefined') module.exports = {canonical, decision, snapshot, rowPlan, identity, remoteValues, failureKind, listFields, offlineText, unavailableText, serverFailureText, serverFailure, shownError, swapVehicleCostCard, saveNowState, saveNowAction};
   if (typeof document === 'undefined') return;
   const root = document.querySelector('[data-order-workspace]');
   if (!root) return;
@@ -80,6 +90,7 @@
   const conflicts = new Set();
   const message = root.querySelector('[data-workspace-message]');
   let busy = false;
+  let sendingForm = null; // 正在送出的那張表單（T-468「儲存配件」鍵用來判斷是不是自己在送）
   let allowLeave = false;
   const fields = form => [...form.elements].filter(f => f.name && !['submit', 'button'].includes(f.type));
   const capture = form => snapshot(fields(form));
@@ -113,6 +124,7 @@
       const title = changed.has(link.dataset.stepLink) ? '有未儲存修改' : '';
       if (link.title !== title) link.title = title;
     });
+    renderSaveNow();
   }
   // 打字（input 事件）時同一個畫面更新週期只算一次未儲存標記；change、存檔結果等仍立即更新（T-241）。
   let indicatorFrame = 0;
@@ -595,7 +607,7 @@
     // 各區塊的狀態文字不再顯示在欄位旁（使用者 2026-11-07 T-130）：成功與儲存中只更新頁首的存檔狀態，
     // 失敗才明顯——記進失敗清單，頁面上方固定顯示紅色提示列，存好或放棄後才消失。
     if (state === 'error' || state === 'pending') failures.set(form, text.replace(/^尚未儲存：/, ''));
-    else if (state === 'saved') { failures.delete(form); lastSaved = clock(); }
+    else if (state === 'saved') { failures.delete(form); lastSaved = clock(); savedAt.set(form, lastSaved); }
     renderSaveState();
   }
   // ---- 存檔狀態（T-130 第 2 層）：頁首一個小狀態、存好的欄位淡淡閃一下、失敗才顯示紅色提示列 ----
@@ -611,6 +623,7 @@
     return title.replace(/^\s*步驟\s*\d+\s*[：:]\s*/, '').trim();
   };
   function renderSaveState() {
+    renderSaveNow();
     const saving = busy || timers.size > 0 || queued.size > 0;
     const state = failures.size ? 'error' : saving ? 'saving' : lastSaved ? 'saved' : 'idle';
     const text = {error: '有修改沒存到', saving: '儲存中…', saved: `已儲存 ${lastSaved}`, idle: '自動儲存'}[state];
@@ -635,6 +648,44 @@
     alertBar.querySelector('[data-save-alert-text]').textContent = [...new Set(entries.map(([, reason]) => reason))].join(' ');
     alertBar.hidden = false;
   }
+  // ---- 「儲存配件」鍵（T-468）：只作用在 [data-workspace-save-now]，其他區塊的自動存行為不變 ----
+  // 鍵是 type="button"，送出一律交給既有的 autosave()：清掉等待中的計時、同一套驗證；別張表單正在送時排進 queued（Set，連按也只排一次）。
+  const savedAt = new Map();
+  const confirmedClean = new Set();
+  const saveNowButtons = [...root.querySelectorAll('[data-workspace-save-now]')].filter(button => forms.includes(button.form));
+  const saveNowSending = form => sendingForm === form || queued.has(form);
+  const saveNowFailed = form => failures.has(form) || conflicts.has(form);
+  function renderSaveNow() {
+    saveNowButtons.forEach(button => {
+      const form = button.form;
+      // 有沒有修改：打字當下看計時器，其餘看 indicators() 已算好的未存步驟；不在每個按鍵重新比對整張表單（T-241）。
+      const {state, text} = saveNowState({
+        failed: saveNowFailed(form), sending: saveNowSending(form),
+        dirty: timers.has(form) || (changedSteps.get(form)?.size || 0) > 0,
+        savedAt: savedAt.get(form), confirmed: confirmedClean.has(form),
+      });
+      if (button.dataset.state === state && button.querySelector('[data-save-now-text]')?.textContent === text) return;
+      button.dataset.state = state;
+      // 有修改或送出中用主要樣式，其餘次要樣式；送出中用 aria-disabled（不用 disabled，焦點不會被丟掉）。
+      button.classList.toggle('primary', state === 'dirty' || state === 'saving');
+      button.classList.toggle('ghost', !(state === 'dirty' || state === 'saving'));
+      button.setAttribute('aria-disabled', String(state === 'saving'));
+      const label = button.querySelector('[data-save-now-text]');
+      if (label) label.textContent = text;
+    });
+  }
+  root.addEventListener('click', event => {
+    const button = event.target.closest?.('[data-workspace-save-now]');
+    if (!button || !saveNowButtons.includes(button)) return;
+    const form = button.form;
+    const action = saveNowAction({sending: saveNowSending(form), dirty: dirty(form), failed: saveNowFailed(form)});
+    if (action === 'ignore') return;
+    if (action === 'save' && autosave(form)) { renderSaveState(); return; }
+    // 沒有修改（或改回原值）：不送出，鍵上顯示已儲存。驗證沒過時 autosave() 已記進失敗清單，鍵改為「重試儲存」。
+    if (!dirty(form)) confirmedClean.add(form);
+    renderSaveState();
+  });
+  // ---- 「儲存配件」鍵結束 ----
   function attention() {
     if (!alertBar || alertBar.hidden) return;
     alertBar.classList.remove('is-attention'); void alertBar.offsetWidth; alertBar.classList.add('is-attention');
@@ -811,7 +862,7 @@
         if (forms.some(dirty) && !confirm('有區塊還沒儲存成功（例如必填欄位未填），確定放棄這些修改並完成編輯嗎？')) return;
         allowLeave = true; location.href = button.dataset.finishUrl; return;
       }
-      busy = true;
+      busy = true; sendingForm = form;
       renderSaveState();
       const text = button?.textContent;
       if (button) { button.disabled = true; button.textContent = '正在儲存…'; }
@@ -920,7 +971,7 @@
           if (auto) setStatus(form, '尚未儲存：' + reason, 'error'); else notify(reason, true);
         }
       } finally {
-        clearTimeout(timeout); busy = false; renderSaveState();
+        clearTimeout(timeout); busy = false; sendingForm = null; renderSaveState();
         if (button) { button.disabled = false; button.textContent = text; }
         form.dispatchEvent(new CustomEvent('workspace-save-finished'));
         const next = [...queued]; queued.clear();

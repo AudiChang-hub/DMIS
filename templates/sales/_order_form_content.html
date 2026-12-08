@@ -127,7 +127,11 @@
       {% for accessory_form in formset %}{% include "sales/_order_accessory_row.html" %}{% endfor %}
       </div>
       <template id="empty-accessory">{% include "sales/_order_accessory_row.html" with accessory_form=formset.empty_form %}</template>
+      {# 訂單頁的「儲存配件」（T-468）：和新增配件同一排靠右，按下立刻存並刷新應收；鍵上文字就是存檔狀態（order-workspace.js）。建單精靈沒有自動存，不加。 #}
+      {% if order_workspace %}<div class="accessory-actions">{% endif %}
       <button type="button" class="button ghost add-row-button" id="add-accessory">＋ 新增配件</button>
+      {% if order_workspace %}<button type="button" class="button ghost accessory-save-button" data-workspace-save-now data-state="idle"><svg class="accessory-save-button__check" aria-hidden="true" viewBox="0 0 16 16" width="14" height="14"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-save-now-text>儲存配件</span></button>
+      </div>{% endif %}
     </div>
   </details>
 

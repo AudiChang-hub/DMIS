@@ -209,7 +209,10 @@ class InventoryHomeLocationTests(TestCase):
         html = self.client.get(reverse("inventory_edit", args=[self.car.pk])).content.decode()
         self.assertIn(f'<option value="home-{self.yusheng.pk}" selected data-pinned="1">本店：馭盛</option>', html)
         self.assertIn(f'<option value="home-{self.yongzhan.pk}" data-pinned="1">本店：永湛</option>', html)
-        self.assertLess(html.index("本店：永湛"), html.index(f'<option value="{self.dealer.pk}"'))
+        # 只在「實際位置」select 內比順序：全頁搜尋 pk 會先比對到車型／顏色等前面 select 的同號 option（T-455）
+        name_at = html.index('name="current_dealer"')
+        location_select = html[html.rindex("<select", 0, name_at):html.index("</select>", name_at)]
+        self.assertLess(location_select.index("本店：永湛"), location_select.index(f'<option value="{self.dealer.pk}"'))
         self.assertNotIn("本店：二店", html)
         self.assertEqual(html.count(">永湛<"), 0, "永湛來源不出現在車行選項")
 

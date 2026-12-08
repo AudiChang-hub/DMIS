@@ -4355,7 +4355,9 @@ class SalesOrder(TimeStampedModel):
             mapping["owner_bankbook"] = ("new_owner_bankbook", "old_owner_bankbook")
         for attachment in self.intake_attachments.order_by("created_at", "pk"):
             for kind in mapping.get(attachment.kind, ()):
-                evidence[kind] = {"name": attachment.name, "url": reverse("order_intake_attachment", args=[attachment.pk])}
+                # attachment：補助區可裁切沿用的附件（T-451）；件數與網址照舊。
+                evidence[kind] = {"name": attachment.name, "url": reverse("order_intake_attachment", args=[attachment.pk]),
+                                  "attachment": attachment}
         if self.old_owner_same_as_owner:
             for field, kind in (("id_front", "old_owner_id_front"), ("id_back", "old_owner_id_back")):
                 document = getattr(self, field)
@@ -5855,6 +5857,8 @@ class SubsidyDocument(TimeStampedModel):
         "檔案", upload_to="orders/subsidy/%Y/%m/"
     )
     uploaded_by = models.CharField("上傳人員", max_length=150, blank=True)
+    # T-451：圖片的裁切參數（四角、上緣等，格式同 id_card_crop），原檔不改；NULL＝沒調整過，替換檔案時清掉。
+    crop = models.JSONField("裁切", blank=True, null=True)
 
     class Meta:
         ordering = ["document_type", "created_at"]
@@ -6327,6 +6331,8 @@ class OrderIntakeAttachment(TimeStampedModel):
     file = models.FileField("附件", upload_to="orders/intake/%Y/%m/")
     uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     name = models.CharField("原始檔名", max_length=200)
+    # T-451：補助區沿用的舊車主證件／存摺可裁切；只存參數（格式同 id_card_crop），原檔不改，NULL＝沒調整過。
+    crop = models.JSONField("裁切", blank=True, null=True)
 
     class Meta:
         constraints = [models.CheckConstraint(condition=(models.Q(order__isnull=False, draft__isnull=True) | models.Q(order__isnull=True, draft__isnull=False)), name="intake_attachment_one_parent")]

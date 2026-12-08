@@ -300,6 +300,101 @@ class CopyLayout:
         self.y -= height
 
 
+def subsidy_table(order):
+    """汰舊／補助資料表格（新舊版訂購單共用）。"""
+    subsidy_data = [
+        [
+            p("<b>補助類型</b>"),
+            # 補助類型：列出訂單的補助項目（訂車時選的補助方案）；沒有項目時沿用汰舊補助類型。
+            p(safe("、".join(item.item_name for item in order.subsidy_items.all())
+                   or (order.subsidy_type if order.is_trade_in_subsidy else "") or "無")),
+            p("<b>新舊車主</b>"),
+            # 沒有申請補助就沒有新舊車主，不預設為「不同人」。
+            p(("同一人" if order.old_owner_same_as_owner else "不同人") if order.is_trade_in_subsidy else "—"),
+        ]
+    ]
+    # 舊車主姓名與舊車車牌訂單階段不會填，訂購單不再列，汰舊區只剩一列（使用者 2026-10-20）；訂單欄位與內容指紋照舊。
+    # 補助項目多時換行撐高該列，不再固定列高。
+    subsidy_widths = [25 * mm, 68 * mm, 25 * mm, 68 * mm]
+    return make_table(
+        subsidy_data,
+        subsidy_widths,
+        row_heights=[fitted_row_height(row, subsidy_widths) for row in subsidy_data],
+        styles=[
+            ("BACKGROUND", (0, 0), (0, -1), GREEN_LIGHT),
+            ("BACKGROUND", (2, 0), (2, -1), GREEN_LIGHT),
+        ],
+    )
+
+
+def draw_terms_table(c):
+    """確認事項表格（新舊版訂購單共用）。"""
+    terms = [
+        [
+            p(
+                escape(print_copy(c, "contract.qualification", "□ 本人（或本公司）已自行審閱並詳讀中央或地方政府公告之補助辦法，包括申請資格、過戶限制及應備文件等。")),
+                small_style,
+            )
+        ],
+        [
+            p(
+                escape(print_copy(c, "contract.subsidy", "□ 本人（或本公司）了解店方僅協助代辦補助申請，補助金額及核准與否以主管機關審核結果為準。")),
+                small_style,
+            )
+        ],
+        [
+            p(
+                escape(print_copy(c, "contract.confirmation", "□ 本人（或本公司）了解並確認本訂購單所載車型、車色、價款、配件、付款方式及其他需求均屬正確。")),
+                small_style,
+            )
+        ],
+        [
+            p(
+                escape(print_copy(c, "contract.registration", "□ 本人（或本公司）了解機車屬於財產登記制，經領牌不再是新車，領牌後無法辦理退換貨。")),
+                small_style,
+            )
+        ],
+    ]
+    return make_table(
+        terms,
+        [CONTENT_W],
+        row_heights=[7 * mm, 7 * mm, 7 * mm, 7 * mm],
+        styles=[("BACKGROUND", (0, 0), (-1, -1), HexColor("#FBFCFB"))],
+    )
+
+
+def finish_copy(c, layout, first_page, signature):
+    """附註、承辦人員與客戶簽名、頁尾，回傳這一聯的頁數（新舊版訂購單共用）。"""
+    c.setFillColor(MUTED)
+    c.setFont("MSJH", 6.6)
+    c.drawString(
+        MARGIN_X,
+        layout.y - 4 * mm,
+        "本訂購單為交易內容確認文件；實際配車、領牌、交車及補助辦理進度依系統紀錄為準。",
+    )
+
+    # Signatures
+    signature_y = 18 * mm
+    c.setStrokeColor(INK)
+    c.setFillColor(INK)
+    c.setFont("MSJH-Bold", 8)
+    c.drawString(MARGIN_X + 3 * mm, signature_y + 5 * mm, "承辦人員：")
+    c.line(MARGIN_X + 21 * mm, signature_y + 4.5 * mm, MARGIN_X + 67 * mm, signature_y + 4.5 * mm)
+    c.drawString(MARGIN_X + 90 * mm, signature_y + 5 * mm, "客戶簽名：")
+    c.line(MARGIN_X + 108 * mm, signature_y + 4.5 * mm, PAGE_W - MARGIN_X, signature_y + 4.5 * mm)
+    if signature:
+        c.setFont("MSJH", 8)
+        c.drawString(MARGIN_X + 23 * mm, signature_y + 5.3 * mm, signature.staff_name)
+        draw_signature_image(
+            c, signature, MARGIN_X + 109 * mm, signature_y + 5 * mm,
+            PAGE_W - MARGIN_X - (MARGIN_X + 110 * mm), 12 * mm,
+        )
+        draw_signature_note(c, signature, "MSJH", MARGIN_X, 8 * mm)
+    layout.footer()
+    c.showPage()
+    return layout.page - first_page + 1
+
+
 def draw_order_copy(c, order, copy_label, first_page, total_pages, printed_at, signature=None):
     """畫一聯（可能多頁），回傳實際頁數。"""
     layout = CopyLayout(c, order, copy_label, first_page, total_pages)
@@ -614,30 +709,7 @@ def draw_order_copy(c, order, copy_label, first_page, total_pages, printed_at, s
     layout.y = draw_section_title(c, layout.y, "車價與費用明細")
     layout.draw_table(price_table)
 
-    # Subsidy
-    subsidy_data = [
-        [
-            p("<b>補助類型</b>"),
-            # 補助類型：列出訂單的補助項目（訂車時選的補助方案）；沒有項目時沿用汰舊補助類型。
-            p(safe("、".join(item.item_name for item in order.subsidy_items.all())
-                   or (order.subsidy_type if order.is_trade_in_subsidy else "") or "無")),
-            p("<b>新舊車主</b>"),
-            # 沒有申請補助就沒有新舊車主，不預設為「不同人」。
-            p(("同一人" if order.old_owner_same_as_owner else "不同人") if order.is_trade_in_subsidy else "—"),
-        ]
-    ]
-    # 舊車主姓名與舊車車牌訂單階段不會填，訂購單不再列，汰舊區只剩一列（使用者 2026-10-20）；訂單欄位與內容指紋照舊。
-    # 補助項目多時換行撐高該列，不再固定列高。
-    subsidy_widths = [25 * mm, 68 * mm, 25 * mm, 68 * mm]
-    layout.draw_section("汰舊／補助資料", make_table(
-        subsidy_data,
-        subsidy_widths,
-        row_heights=[fitted_row_height(row, subsidy_widths) for row in subsidy_data],
-        styles=[
-            ("BACKGROUND", (0, 0), (0, -1), GREEN_LIGHT),
-            ("BACKGROUND", (2, 0), (2, -1), GREEN_LIGHT),
-        ],
-    ))
+    layout.draw_section("汰舊／補助資料", subsidy_table(order))
 
     # Payment
     # 沿用原本「標籤｜值」三組一列的格線表格，由左到右、由上到下讀成一條算式（使用者 2026-10-20）：
@@ -682,39 +754,7 @@ def draw_order_copy(c, order, copy_label, first_page, total_pages, printed_at, s
         styles=payment_styles,
     )
 
-    # Terms
-    terms = [
-        [
-            p(
-                escape(print_copy(c, "contract.qualification", "□ 本人（或本公司）已自行審閱並詳讀中央或地方政府公告之補助辦法，包括申請資格、過戶限制及應備文件等。")),
-                small_style,
-            )
-        ],
-        [
-            p(
-                escape(print_copy(c, "contract.subsidy", "□ 本人（或本公司）了解店方僅協助代辦補助申請，補助金額及核准與否以主管機關審核結果為準。")),
-                small_style,
-            )
-        ],
-        [
-            p(
-                escape(print_copy(c, "contract.confirmation", "□ 本人（或本公司）了解並確認本訂購單所載車型、車色、價款、配件、付款方式及其他需求均屬正確。")),
-                small_style,
-            )
-        ],
-        [
-            p(
-                escape(print_copy(c, "contract.registration", "□ 本人（或本公司）了解機車屬於財產登記制，經領牌不再是新車，領牌後無法辦理退換貨。")),
-                small_style,
-            )
-        ],
-    ]
-    terms_table = make_table(
-        terms,
-        [CONTENT_W],
-        row_heights=[7 * mm, 7 * mm, 7 * mm, 7 * mm],
-        styles=[("BACKGROUND", (0, 0), (-1, -1), HexColor("#FBFCFB"))],
-    )
+    terms_table = draw_terms_table(c)
     # 收款資料、確認事項與附註整段排在簽名區之上，放不下就一起移到下一頁，客人簽名的那頁一定看得到金額。
     note_height = 5 * mm
     layout.draw_section(
@@ -723,34 +763,7 @@ def draw_order_copy(c, order, copy_label, first_page, total_pages, printed_at, s
     )
     layout.draw_section("確認事項", terms_table, keep_with=note_height, bottom=SIGNATURE_TOP)
 
-    c.setFillColor(MUTED)
-    c.setFont("MSJH", 6.6)
-    c.drawString(
-        MARGIN_X,
-        layout.y - 4 * mm,
-        "本訂購單為交易內容確認文件；實際配車、領牌、交車及補助辦理進度依系統紀錄為準。",
-    )
-
-    # Signatures
-    signature_y = 18 * mm
-    c.setStrokeColor(INK)
-    c.setFillColor(INK)
-    c.setFont("MSJH-Bold", 8)
-    c.drawString(MARGIN_X + 3 * mm, signature_y + 5 * mm, "承辦人員：")
-    c.line(MARGIN_X + 21 * mm, signature_y + 4.5 * mm, MARGIN_X + 67 * mm, signature_y + 4.5 * mm)
-    c.drawString(MARGIN_X + 90 * mm, signature_y + 5 * mm, "客戶簽名：")
-    c.line(MARGIN_X + 108 * mm, signature_y + 4.5 * mm, PAGE_W - MARGIN_X, signature_y + 4.5 * mm)
-    if signature:
-        c.setFont("MSJH", 8)
-        c.drawString(MARGIN_X + 23 * mm, signature_y + 5.3 * mm, signature.staff_name)
-        draw_signature_image(
-            c, signature, MARGIN_X + 109 * mm, signature_y + 5 * mm,
-            PAGE_W - MARGIN_X - (MARGIN_X + 110 * mm), 12 * mm,
-        )
-        draw_signature_note(c, signature, "MSJH", MARGIN_X, 8 * mm)
-    layout.footer()
-    c.showPage()
-    return layout.page - first_page + 1
+    return finish_copy(c, layout, first_page, signature)
 
 
 def build_order_contract_pdf(order, signature=None):

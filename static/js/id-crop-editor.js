@@ -4,6 +4,12 @@
 (() => {
   "use strict";
   const CARD_RATIO = 85.6 / 54;
+  // T-451：補助文件（存摺、行照等）用自由比例的「文件模式」；沒指定時是證件模式，畫面與行為和原本完全相同。
+  const MODE_TEXT = {
+    card: {hint: "拖曳四個角對齊卡片邊緣；標「上緣」的那一邊會成為卡片上方。", output: "輸出為身分證實際比例 85.6 × 54 mm"},
+    document: {hint: "拖曳四個角對齊文件邊緣；標「上緣」的那一邊會成為文件上方。", output: "輸出比例依四個角拉出的長寬自動計算"},
+  };
+  const modeText = kind => MODE_TEXT[kind === "document" ? "document" : "card"];
   const SOURCE_MAX = 2000;  // 預覽用的原圖最長邊，足夠清楚又不卡
   const CORNER_LABELS = ["左上角", "右上角", "右下角", "左下角"];
   const sourceCache = new WeakMap();
@@ -336,6 +342,17 @@
             src_w: width, src_h: height, mode, by_ocr: false};
   }
 
+  // 文件模式的長寬比（T-451，與伺服器 document_crop.document_size 相同）：依上緣排好四角，上下兩邊平均是寬、左右兩邊平均是高。
+  function documentAspect(params, width, height) {
+    if (!params || !width || !height) return CARD_RATIO;
+    const points = params.corners.map(([x, y]) => [x * width, y * height]);
+    const quad = [0, 1, 2, 3].map(index => points[(index + params.turn) % 4]);
+    const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const w = (dist(quad[0], quad[1]) + dist(quad[3], quad[2])) / 2;
+    const h = (dist(quad[0], quad[3]) + dist(quad[1], quad[2])) / 2;
+    return w > 0 && h > 0 ? w / h : CARD_RATIO;
+  }
+
   // 卡片用哪份參數（T-194）：已存的（使用者調整或辨識帶回）優先，沒有就用自動偵測的結果；
   // 有照片又兩者都沒有、也沒在偵測中，就要馬上自動偵測，不必等正反面都上傳。
   function cardState({saved, auto, hasPhoto, pending}) {
@@ -388,7 +405,7 @@
         <header class="theme-dialog__header">
           <div>
             <h2 id="id-crop-title" data-crop-title>調整證件照片</h2>
-            <p>拖曳四個角對齊卡片邊緣；標「上緣」的那一邊會成為卡片上方。</p>
+            <p data-crop-hint>${MODE_TEXT.card.hint}</p>
           </div>
           <button type="button" class="theme-dialog__close" data-crop-cancel aria-label="關閉，不套用">×</button>
         </header>
@@ -411,7 +428,7 @@
             <section class="id-crop-group">
               <h3>裁切後預覽</h3>
               <canvas class="id-crop-preview" data-crop-preview aria-label="裁切後預覽" role="img"></canvas>
-              <small>輸出為身分證實際比例 85.6 × 54 mm</small>
+              <small data-crop-output>${MODE_TEXT.card.output}</small>
             </section>
             <section class="id-crop-group">
               <h3>裁切範圍</h3>
@@ -465,7 +482,8 @@
       if (event.target.closest("[data-crop-apply]")) apply(false);
       if (event.target.closest("[data-crop-apply-ocr]")) apply(true);
       if (event.target.closest("[data-crop-full]")) {
-        update(keepAdjust({...fullParams(state.image), corners: [[0, 0], [1, 0], [1, 1], [0, 1]]}));
+        // 文件模式（T-451）：文件常是直式，整張圖片照拍攝方向，不轉成橫式。
+        update(keepAdjust({...fullParams(state.image), corners: [[0, 0], [1, 0], [1, 1], [0, 1]], ...(state.kind === "document" ? {turn: 0} : {})}));
         status("已改用整張圖片。");
       }
       const turnButton = event.target.closest("[data-crop-turn]");
@@ -526,8 +544,15 @@
     const preview = dialog.querySelector("[data-crop-preview]");
     const previewWidth = Math.max(1, Math.round(preview.getBoundingClientRect().width * ratio));
     preview.width = previewWidth;
-    preview.height = Math.round(previewWidth / CARD_RATIO);
+    preview.height = Math.round(previewWidth / previewRatio());
     draw();
+  }
+
+  // 預覽的長寬比：證件固定 85.6:54；文件模式（T-451）跟著四角與上緣變。
+  function previewRatio() {
+    if (state.kind !== "document") return CARD_RATIO;
+    const {width, height} = sourceSize(state.image);
+    return documentAspect(state.params, width, height);
   }
 
   let previewFrame = 0;
@@ -551,7 +576,12 @@
     // 拖曳時預覽每個畫格最多算一次。
     cancelAnimationFrame(previewFrame);
     previewFrame = requestAnimationFrame(() => {
-      renderCard(state.image, state.params, dialog.querySelector("[data-crop-preview]"));
+      const preview = dialog.querySelector("[data-crop-preview]");
+      if (state.kind === "document") {
+        const height = Math.max(1, Math.round(preview.width / previewRatio()));
+        if (preview.height !== height) preview.height = height;
+      }
+      renderCard(state.image, state.params, preview);
     });
   }
 
@@ -709,16 +739,20 @@
     state = null;
   }
 
-  // options：{image: 已載入的原圖 <img>, params, title, autoParams, detect(): Promise<params>, onApply(params, {rerun}), canRerun, returnFocus}
+  // options：{image: 已載入的原圖 <img>, params, title, autoParams, detect(): Promise<params>, onApply(params, {rerun}), canRerun, returnFocus,
+  //           kind: "card"（預設，身分證比例）｜"document"（T-451 自由比例，沒有自動偵測）}
   function open(options) {
     if (!dialog) buildDialog();
     const image = options.image;
     const params = parse(options.params);
     const size = sourceSize(image);
     const valid = params && params.src_w === size.width && params.src_h === size.height;
+    const kind = options.kind === "document" ? "document" : "card";
+    const whole = kind === "document" ? {...fullParams(image, "full"), turn: 0} : fullParams(image, "full");
     state = {
       ...options,
-      params: valid ? params : (parse(options.autoParams) || fullParams(image, "full")),
+      kind,
+      params: valid ? params : (parse(options.autoParams) || whole),
       autoParams: parse(options.autoParams),
       // 視窗開著時預覽圖可能換網址重新下載（草稿自動儲存）；下載完重畫原圖與預覽。
       onImageLoad: () => { if (dialog.open) layout(); },
@@ -727,6 +761,10 @@
     image.addEventListener("dmis-orientation", state.onImageLoad);
     dialog.querySelector("[data-crop-title]").textContent = options.title || "調整證件照片";
     dialog.querySelector("[data-crop-apply-ocr]").hidden = options.canRerun === false;
+    dialog.classList.toggle("is-document", kind === "document");
+    dialog.querySelector("[data-crop-hint]").textContent = modeText(kind).hint;
+    dialog.querySelector("[data-crop-output]").textContent = modeText(kind).output;
+    dialog.querySelector("[data-crop-detect]").hidden = kind === "document";
     status("");
     syncSliders();
     dialog.showModal();
@@ -735,7 +773,7 @@
     dialog.querySelector(`[data-crop-handle="${state.params.turn}"]`).focus({preventScroll: true});
   }
 
-  const api = {open, renderCard, parse, describe, fullParams, sourceSize, homography, warpPixels, adjustPixels, brightnessTable, cardState, recropPlan, needsReview, previewShape,
+  const api = {open, renderCard, parse, describe, fullParams, sourceSize, documentAspect, modeText, homography, warpPixels, adjustPixels, brightnessTable, cardState, recropPlan, needsReview, previewShape,
                exifOrientation, classifyProbe, orientationMatrix, canvasOrientationMode: () => canvasMode,
                orientationPending: image => orientationWaiters.has(image)};
   if (typeof window !== "undefined") window.dmisIdCrop = api;

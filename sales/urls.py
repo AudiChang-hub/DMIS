@@ -626,6 +626,17 @@ urlpatterns = [
         views.subsidy_document_file,
         name="subsidy_document_file",
     ),
+    # T-451：補助文件、沿用的下訂附件的裁切／旋轉（只存參數，原檔不改）。
+    path(
+        "orders/<int:pk>/subsidy/documents/<int:document_pk>/crop/",
+        views.subsidy_document_crop,
+        name="subsidy_document_crop",
+    ),
+    path(
+        "orders/<int:pk>/intake-attachments/<int:attachment_pk>/crop/",
+        views.order_intake_attachment_crop,
+        name="order_intake_attachment_crop",
+    ),
     path("data/inventory/", inventory_views.inventory_list, name="inventory_list"),
     path("data/inventory/shortage/", attention_views.inventory_shortage, name="inventory_shortage"),
     path("data/subsidy-programs/", subsidy_program_views.subsidy_program_list, name="subsidy_program_list"),

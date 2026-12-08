@@ -187,7 +187,6 @@ html.has-overview-open { overflow: hidden; }
 /* 分期公司撥款列的算式小字（T-431 A-03）：接在項目名稱下一行，只顯示、不進複製。 */
 .order-overview__cell-hint { display: block; margin-top: 2px; color: var(--muted); font-size: var(--text-xs); font-weight: 500; }
 .order-overview__card[hidden] { display: none; }
-.order-overview__empty { margin: 0; padding: var(--space-6); color: var(--muted); text-align: center; }
 
 /* 完整頁面：工具列不需要抵銷面板內距。 */
 .order-overview-hero + .order-overview .order-overview__tools { margin: 0; padding: var(--space-3) 0; background: color-mix(in srgb, var(--paper) 92%, transparent); border-bottom: 0; top: 78px; }

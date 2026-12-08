@@ -1,4 +1,4 @@
-{% load screen_access %}
+{% load empty_state %}{% load screen_access %}
 {% if other_attachments or order_file_groups %}{% if_access 'order_attachments_zip' order.pk %}
 <div class="order-files__toolbar">
   <div>
@@ -129,7 +129,7 @@
     {% endfor %}
   </div>
   {% else %}
-  <p class="muted order-files__empty">尚無其他附件。</p>
+  {% emptystate "none" icon="doc" size="small" title="還沒有其他附件" %}附件都是選填，需要時再上傳。{% endemptystate %}
   {% endif %}
 </section>
 
@@ -166,6 +166,6 @@
     </div>
   </div>
   {% empty %}
-  <p class="muted order-files__empty">各步驟目前還沒有上傳任何檔案。</p>
+  {% emptystate "none" icon="doc" size="small" title="還沒有上傳任何檔案" %}各步驟上傳的檔案會集中列在這裡。{% endemptystate %}
   {% endfor %}
 </section>

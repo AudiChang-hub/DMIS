@@ -1,4 +1,4 @@
-{% comment %}訂單總覽內容（唯讀）：訂單頁側邊列的總覽面板以 ?fragment=1 載入，完整頁面也共用。
+{% load empty_state %}{% comment %}訂單總覽內容（唯讀）：訂單頁側邊列的總覽面板以 ?fragment=1 載入，完整頁面也共用。
 每個值可直接選取，或按右側「複製」；金額複製純數字。{% endcomment %}
 <div class="order-overview" data-order-overview>
   {% if not note_in_hero %}{% include "sales/_order_overview_note.html" %}{% endif %}
@@ -66,6 +66,6 @@
     </section>
     {% endfor %}
   </div>{% endif %}
-  <p class="order-overview__empty" data-overview-empty hidden>找不到符合的欄位，換個關鍵字試試。</p>
+  {% emptystate "filtered" size="small" title="找不到符合的欄位" hook="overview-empty" hidden=True live=True clear_for="[data-overview-search]" clear_label="清除搜尋" %}可以換個關鍵字，例如「地址」「車身」「電話」。{% endemptystate %}
   {{ overview.plain_text|json_script:"order-overview-text" }}
 </div>

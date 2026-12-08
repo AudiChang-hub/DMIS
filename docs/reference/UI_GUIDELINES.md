@@ -10,6 +10,8 @@
   `ppt-refinements` 依原載入順序併入檔尾各區段。
 - 模組專屬樣式放在 `static/css/<模組>.css`，由頁面的 `{% block head %}` 載入，
   只加模組修飾，不重新定義頁首、按鈕、空狀態等共用元件。
+- 原始 CSS 照常寫註解：正式環境 collectstatic 時由 `config/storage.py` 去掉 `static/css/` 的註解與多餘空白
+  （`config/css_minify.py`，T-478）；CI 瀏覽器檢查 job 的 `tools/ui_audit/css_minify_check.py` 驗證縮小前後每條規則相同。
 - 只有單一模組用到的規則不放 app.css（T-242 A 案，分批從 app.css 搬出；只搬不改內容）：
   模組 CSS 的 `<link>` 放在該頁 `{% block head %}` 最前面，層疊順序維持「app.css → 搬出的規則 → 頁面原本的模組 CSS」；
   `{% load static %}` 要在 `{% block head %}` 之前。已搬出：價格表（`price-list.css`）、車行獎勵（`dealer-rewards.css`）、

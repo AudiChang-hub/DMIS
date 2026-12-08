@@ -260,7 +260,8 @@ STORAGES = {
         "BACKEND": (
             "django.contrib.staticfiles.storage.StaticFilesStorage"
             if DEBUG
-            else "whitenoise.storage.CompressedManifestStaticFilesStorage"
+            # 雜湊檔名＋gzip，另在發布時去掉自家 CSS 的註解與多餘空白（T-478）。
+            else "config.storage.MinifiedCompressedManifestStaticFilesStorage"
         ),
     },
     "default": {

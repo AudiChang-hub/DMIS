@@ -62,13 +62,7 @@
 .source-line-group-section.is-inactive .source-line-group-section__content {
   background: var(--surface-subtle);
 }
-.source-line-group-section__empty {
-  display: grid; min-height: 82px; padding: var(--space-4) var(--space-4); place-content: center start; gap: var(--space-1);
-  color: var(--muted); background: color-mix(in srgb, var(--surface) 82%, transparent);
-  border: 1px dashed color-mix(in srgb, var(--muted) 42%, var(--line)); border-radius: var(--radius-md);
-}
-.source-line-group-section__empty strong { color: var(--ink); }
-.source-line-group-section__empty small, .source-line-group-section__header small { color: var(--ink-soft); }
+.source-line-group-section__header small { color: var(--ink-soft); }
 .holiday-gift-hero { align-items: center; }
 .holiday-gift-summary span, .holiday-gift-summary small { color: var(--muted); font-size: var(--text-sm); }
 .holiday-gift-summary strong { color: var(--amber); font-size: var(--text-xl); }
@@ -86,8 +80,6 @@
 .holiday-gift-table th:first-child, .holiday-gift-table td:first-child { width: 112px; text-align: center; }
 .holiday-gift-table label { cursor: pointer; }
 .holiday-gift-checkbox { width: 22px; height: 22px; accent-color: var(--forest); cursor: pointer; }
-.holiday-gift-no-result { display: grid; min-height: 150px; place-content: center; gap: var(--space-1); text-align: center; }
-.holiday-gift-no-result span { color: var(--muted); }
 .holiday-gift-save-actions {
   position: sticky; z-index: 8; bottom: 14px; display: flex; width: fit-content;
   margin: var(--stack-gap-sm) var(--stack-gap-sm) var(--stack-gap-sm) auto; padding: var(--space-3); align-items: center; gap: var(--space-3);

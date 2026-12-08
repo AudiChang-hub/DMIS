@@ -603,6 +603,8 @@ def inventory_list(request):
             "disposition_dealers": disposition_dealers,
             "disposition_none_count": disposition_none_count,
             "filter_query": filter_params.urlencode(),
+            # T-480：0 台時分「篩選後沒結果」與「這個頁籤真的沒有車」；頁籤、排序、分頁不算篩選。
+            "filters_active": any(value for key, value in request.GET.items() if key not in {"scope", "sort", "page"}),
             "sort_headers": sort_headers,
             "selected": {
                 "q": keyword,

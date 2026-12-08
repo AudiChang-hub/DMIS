@@ -42,7 +42,9 @@ class NoBlankRowFormSetTests(SubsidyPageHelpers):
         order, _vehicle = self.make_order()
         html = self.page(order)
         self.assertIn('name="subsidy_items-TOTAL_FORMS" value="0"', html)
-        self.assertRegex(html, r'data-subsidy-empty>還沒有補助項目')
+        # T-480：空狀態改用共用元件，標題前有圖示，拆成兩個斷言：沒有項目時顯示（屬性後沒有 hidden）、文字仍是「還沒有補助項目」。
+        self.assertIn('data-subsidy-empty>', html)
+        self.assertIn('還沒有補助項目', html)
         SubsidyItem.objects.create(order=order, category="other", item_name="縣市加碼", expected_amount=3000)
         html = self.page(order)
         self.assertIn('name="subsidy_items-TOTAL_FORMS" value="1"', html)

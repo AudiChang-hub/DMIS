@@ -1,0 +1,8 @@
+{% load empty_state screen_access %}{# T-480：全部訂單 0 張。電腦版表格（帶 colspan）與手機卡片共用同一段文字。 #}
+{% if list_filtered or query %}{% url 'order_list' as clear_url %}
+{% emptystate "filtered" title="沒有符合條件的訂單" clear_url=clear_url colspan=colspan %}{% if status_filter %}目前套用了狀態「{{ status_filter }}」，這個條件下沒有訂單。{% elif query and not list_filtered %}找不到含「{{ query }}」的訂單。可以改打車主姓名、電話、車牌或訂單編號的一部分。{% else %}目前套用的篩選條件下沒有訂單。{% endif %}清除篩選就會看到全部訂單。{% endemptystate %}
+{% elif order_tabs.0.count %}
+{% emptystate "none" title="這個頁籤目前沒有訂單" action_url=order_tabs.0.url action_label="看全部訂單" colspan=colspan %}訂單走到這個階段時，會自動移到這裡。{% endemptystate %}
+{% else %}{% can_access 'catalog' as can_create %}{% if can_create %}{% url 'catalog' as create_url %}{% endif %}
+{% emptystate "none" title="還沒有訂單" action_url=create_url action_label="建立訂單" colspan=colspan %}客人下訂後，訂單會依領牌日期列在這裡。{% endemptystate %}
+{% endif %}

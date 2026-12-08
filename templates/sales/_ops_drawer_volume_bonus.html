@@ -1,4 +1,4 @@
-{% load sales_format %}{% comment %}T-363 營運總表側邊明細：台數獎金進度（車行在進行中期間的台數、門檻與計入的訂單）。{% endcomment %}
+{% load empty_state %}{% load sales_format %}{% comment %}T-363 營運總表側邊明細：台數獎金進度（車行在進行中期間的台數、門檻與計入的訂單）。{% endcomment %}
 <div class="ops-drawer" data-drawer-full="{{ full_url }}">
   {% for row in rows %}
   <section class="ops-drawer__group" aria-label="{{ row.dealer }} {{ row.rule }}">
@@ -13,6 +13,6 @@
     </ul>
   </section>
   {% empty %}
-  <div class="empty-state small ops-drawer__empty"><h3>這段期間還沒有計入的台數</h3><p>車行在進行中的台數獎金期間領牌後，會列在這裡。</p></div>
+  {% emptystate "none" icon="chart" title="這段期間還沒有計入的台數" size="small" extra_class="ops-drawer__empty" %}車行在進行中的台數獎金期間領牌後，會列在這裡。{% endemptystate %}
   {% endfor %}
 </div>

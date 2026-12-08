@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load site_copy %}{% load screen_access %}
+{% extends "base.html" %}{% load empty_state %}{% load site_copy %}{% load screen_access %}
 {% load static sales_format suzuki_parts %}
 {% load order_origin_tags id_crop_tags back_source_tags lock_confirm_tags %}
 {% block head %}<link rel="stylesheet" href="{% static 'css/order-commission-recipient.css' %}"><link rel="stylesheet" href="{% static 'css/order-workspace.css' %}"><link rel="stylesheet" href="{% static 'css/order-steps.css' %}"><link rel="stylesheet" href="{% static 'css/order-finance.css' %}"><link rel="stylesheet" href="{% static 'css/dealer-payouts.css' %}"><link rel="stylesheet" href="{% static 'css/signing.css' %}"><link rel="stylesheet" href="{% static 'css/order-overview.css' %}">{% if workspace_finance %}<link rel="stylesheet" href="{% static 'css/manufacturer-advance.css' %}">{% endif %}{% endblock %}
@@ -161,7 +161,7 @@
     {% for line in order.accessory_lines %}
       {% if line.is_credit %}<div class="line-item"><span>{{ line.name }}<span class="accessory-kind-badge">配件金</span><small>面額 ${{ line.credit_face|number_with_commas }} · 實際折抵 {{ line.effective_total|signed_money }}{% if line.credit_void %} · 超過配件小計的 ${{ line.credit_void|number_with_commas }} 作廢{% endif %}</small></span><strong>{{ line.effective_total|signed_money }}</strong></div>
       {% else %}<div class="line-item"><span>{{ line.name }} × {{ line.quantity }}<small>{{ line.get_line_type_display }} · 售價 ${{ line.amount|number_with_commas }} ＋ 工資 ${{ line.labor_fee|number_with_commas }}{% if line.line_type == 'gift' %} · 不計入訂單總價{% else %} · 已計入尾款{% endif %}</small></span><strong>${{ line.display_total|number_with_commas }}</strong></div>{% endif %}
-    {% empty %}<p class="muted">無配件</p>{% endfor %}
+    {% empty %}{% emptystate "none" size="small" title="沒有加購或贈送的配件" %}{% endemptystate %}{% endfor %}
     {% if order.plate_choice != "none" %}<div class="note-box"><strong>{{ order.get_plate_choice_display }}</strong><p>{{ order.watched_numbers_display|default:order.plate_preference_note }}</p></div>{% endif %}
     {% if order.note %}<div class="note-box"><strong>備註</strong><p>{{ order.note }}</p></div>{% endif %}
   </section>
@@ -784,7 +784,7 @@
       </div>
       {{ subsidy_item_formset.management_form }}
       <datalist id="subsidy-name-suggestions">{% for name in subsidy_name_suggestions %}<option value="{{ name }}"></option>{% endfor %}</datalist>
-      <p class="subsidy-items__empty" data-subsidy-empty{% if subsidy_item_formset.forms %} hidden{% endif %}>還沒有補助項目，按下方「＋ 新增補助項目」加入。</p>
+      {% emptystate "none" size="small" title="還沒有補助項目" hook="subsidy-empty" hidden=subsidy_item_formset.forms %}按下方「＋ 新增補助項目」加入。{% endemptystate %}
       <div class="dynamic-detail-list" data-form-list>
         {% for item_form in subsidy_item_formset %}
         <div class="dynamic-detail-row" data-form-row>
@@ -1000,7 +1000,7 @@
         </div>
       </article>
       {% empty %}
-      {% if not order.can_manage_subsidy %}<p class="other-subsidy-documents__empty">目前沒有其他補助文件。</p>{% endif %}
+      {% if not order.can_manage_subsidy %}{% emptystate "none" icon="doc" size="small" title="沒有其他補助文件" %}有補助權限的人上傳後會列在這裡。{% endemptystate %}{% endif %}
       {% endfor %}
     </section>
 

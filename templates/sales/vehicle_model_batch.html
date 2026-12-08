@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load static sales_format %}
+{% extends "base.html" %}{% load empty_state %}{% load static sales_format %}
 {% block title %}批次調整｜機種與售價｜車輛銷售管理{% endblock %}
 {% block page_class %}page-shell--wide model-tool-page{% endblock %}
 {% block head %}<link rel="stylesheet" href="{% static 'css/vehicle-models.css' %}"><link rel="stylesheet" href="{% static 'css/vehicle-model-tools.css' %}">{% endblock %}
@@ -156,7 +156,7 @@
       </table>
     </div>
     {% else %}
-    <div class="empty-state small"><span class="empty-state__icon" aria-hidden="true">⌕</span><h3>沒有符合條件的年式</h3><p>調整上方的品牌、機種、年式或狀態後再試一次。</p></div>
+    {% emptystate "filtered" size="small" title="沒有符合條件的年式" %}可以調整上方的品牌、機種、年式或狀態。{% endemptystate %}
     {% endif %}
   </section>
 
@@ -171,7 +171,7 @@
   {% endif %}
 </form>
 {% else %}
-<div class="empty-state"><span class="empty-state__icon" aria-hidden="true">!</span><h3>沒有可調整的資料</h3><p>你的帳號沒有售價、傭金、成本或原廠獎勵的查看權限，請洽 admin 開放。</p></div>
+{% emptystate "none" icon="lock" title="沒有可調整的資料" %}你的帳號沒有售價、傭金、成本或原廠獎勵的查看權限，可以請 admin 開放。{% endemptystate %}
 {% endif %}
 {% endif %}
 {% endblock %}

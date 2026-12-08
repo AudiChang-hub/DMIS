@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load site_copy %}{% load static %}
+{% extends "base.html" %}{% load empty_state %}{% load site_copy %}{% load static %}
 {% block title %}{{ account.username }} 畫面權限｜車輛銷售管理{% endblock %}
 {% block head %}<link rel="stylesheet" href="{% static 'css/screen-access.css' %}">{% endblock %}
 {% block content %}
@@ -27,7 +27,7 @@
 {% for section in group.sections %}<section class="access-subcategory" data-access-subcategory><h3>{{ section.label }}</h3><div class="access-grid">
 {% for row in section.rows %}<fieldset class="access-row{% if row.changed %} is-changed{% endif %}" data-access-row data-label="{{ group.label }} {{ section.label }} {{ row.label }}"><legend>{{ row.label }}</legend>{% if row.hint %}<p class="muted access-row__hint">{{ row.hint }}</p>{% endif %}
 <div class="access-checks">{% for cell in row.cells %}<label><input type="checkbox" name="{{ cell.name }}" data-action="{{ cell.action }}" data-before="{{ cell.before|yesno:'1,0' }}" {% if cell.checked %}checked{% endif %} {% if preview %}disabled{% endif %}> {{ cell.label }}{% if preview and cell.checked != cell.before %}<strong>{% if cell.checked %}新增{% else %}收回{% endif %}</strong>{% endif %}</label>{% endfor %}</div></fieldset>{% endfor %}
-</div></section>{% empty %}<p class="muted">尚無已發布報表可設定。</p>{% endfor %}</section>{% endfor %}
+</div></section>{% empty %}{% emptystate "none" size="small" icon="chart" title="還沒有已發布的報表" heading=0 %}報表發布後，才能在這裡設定誰可以看。{% endemptystate %}{% endfor %}</section>{% endfor %}
 <p class="access-empty" data-access-empty hidden>{% site_text 'edit.6cfca5e34bf9' %}</p>
 <footer class="access-footer">{% if preview %}<button class="button secondary" name="action" value="back">返回調整</button><button class="button primary" name="action" value="apply">確認並套用</button>{% else %}<a class="button secondary" href="{% url 'access_overview' %}">取消</a><button class="button primary" name="action" value="preview">預覽變更</button>{% endif %}</footer></form>
 <details class="card"><summary>權限異動歷程（最近 20 筆）</summary>{% for revision in revisions %}<form method="post" class="access-history">{% csrf_token %}<input type="hidden" name="version" value="{{ before.version }}"><input type="hidden" name="revision" value="{{ revision.pk }}"><span>第 {{ revision.version }} 版 · {{ revision.created_at|date:'Y/m/d H:i' }} · {{ revision.actor_name }}</span><button class="button secondary" name="action" value="restore">還原此版並預覽</button></form><details><summary>查看此版異動</summary><ul>{% for row in revision.changes %}<li>{{ row.label }}：{% for cell in row.cells %}{% if cell.supported and cell.checked != cell.before %}{{ cell.label }} {% if cell.checked %}新增{% else %}收回{% endif %}；{% endif %}{% endfor %}</li>{% empty %}<li>可見項目未變更；已確認採用白名單。</li>{% endfor %}</ul></details>{% empty %}<p>尚無套用紀錄。</p>{% endfor %}</details>

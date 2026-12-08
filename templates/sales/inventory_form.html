@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load site_copy static screen_access %}
+{% extends "base.html" %}{% load empty_state %}{% load site_copy static screen_access %}
 {% block title %}{% if is_editing %}編輯庫存{% else %}新增進車{% endif %}｜車輛銷售管理{% endblock %}
 {% block page_class %}{% if is_editing %}page-shell--wide{% else %}page-shell--compact{% endif %}{% endblock %}
 {% block content %}
@@ -66,7 +66,7 @@
     {% endfor %}
   </div>
   {% else %}
-  <div class="empty-state compact"><strong>尚無位置異動</strong><p>{% site_text 'inventory_form.ad64a5a44030' %}</p></div>
+  {% emptystate "none" icon="doc" size="small" title="還沒有位置異動" %}{% site_text 'inventory_form.ad64a5a44030' %}{% endemptystate %}
   {% endif %}
 </section>
 
@@ -102,7 +102,7 @@
       </div>
     </details>
     {% empty %}
-    <div class="empty-state compact"><strong>尚無異動紀錄</strong></div>
+    {% emptystate "none" icon="doc" size="small" title="還沒有異動紀錄" %}這台車的狀態或資料改過後，會記在這裡。{% endemptystate %}
     {% endfor %}
   </div>
 </section>

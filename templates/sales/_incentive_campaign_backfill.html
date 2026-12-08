@@ -1,4 +1,4 @@
-{% load sales_format %}<header class="campaign-backfill__head">
+{% load empty_state %}{% load sales_format %}<header class="campaign-backfill__head">
   <div><p class="eyebrow">掃描既有訂單</p><h2 id="campaign-backfill-title">{{ campaign.name }}</h2>
     <p class="muted">領牌日在 {{ campaign.effective_from|date:"Y/m/d" }}～{% if campaign.effective_to %}{{ campaign.effective_to|date:"Y/m/d" }}{% else %}今天{% endif %}、符合通路、車行與車型的系統建立訂單（不含 Excel 匯入單與取消的單）。套用後金額依目前所有活動重新計算。</p></div>
   <button type="button" class="button ghost small" data-backfill-close aria-label="關閉">關閉</button>
@@ -36,6 +36,6 @@
   </footer>
 </form>
 {% else %}
-<div class="empty-state"><strong>沒有符合的系統訂單</strong><p>{% if campaign.is_paused %}這個活動沒有勾選通路（已暫停），不會套用到任何訂單。{% else %}期間內沒有符合通路、車行與車型的已領牌訂單。{% endif %}</p></div>
+{% emptystate "none" icon="check" size="small" title="沒有要補套用的訂單" %}{% if campaign.is_paused %}這個活動沒有勾選通路（已暫停），不會套用到任何訂單。{% else %}期間內沒有符合通路、車行與車型的已領牌訂單。{% endif %}{% endemptystate %}
 <footer class="campaign-backfill__actions"><div><button type="button" class="button ghost" data-backfill-close>關閉</button></div></footer>
 {% endif %}

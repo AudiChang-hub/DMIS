@@ -1,4 +1,4 @@
-{% for group in row.period_groups %}
+{% load empty_state %}{% for group in row.period_groups %}
 <div class="bonus-period-result">
   <header><h3>{{ group.period.label }}</h3><p>{{ group.period.starts_on|date:'Y/m/d' }}－{{ group.period.ends_on|date:'Y/m/d' }} · {% if group.ended %}期間已結束；到〈給付〉頁籤按結算才生效{% else %}統計中，金額為試算{% endif %}</p></header>
   <div class="inventory-table-wrap"><table class="inventory-table">
@@ -12,7 +12,7 @@
         <td data-label="狀態">{% if entry.settlement %}已結算 {{ entry.settlement.settled_at|date:'Y/m/d' }}{% if entry.changes %}<span>結算後有變</span>{% endif %}{% elif not row.rule.active %}規則已停用，不計算{% elif not entry.tier %}—{% elif group.ended %}<a href="{% url 'dealer_payout_list' %}?dealer={{ entry.dealer.pk }}">待結算</a>{% else %}試算{% endif %}</td>
         <td data-label="操作"><a class="button ghost small" href="{% url 'dealer_volume_bonus_detail' row.rule.pk %}?period={{ group.period.pk }}&amp;dealer={{ entry.dealer.pk }}">逐單明細</a></td>
       </tr>
-    {% empty %}<tr><td colspan="5">0 台 · 目前沒有符合條件的已領牌訂單。</td></tr>{% endfor %}
+    {% empty %}{% emptystate "none" icon="chart" size="small" title="目前沒有符合條件的已領牌訂單" colspan=5 %}0 台。車行在期間內領牌後會計入這裡。{% endemptystate %}{% endfor %}
     </tbody>
   </table></div>
 </div>

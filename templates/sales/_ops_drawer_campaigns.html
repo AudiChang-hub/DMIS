@@ -1,4 +1,4 @@
-{% comment %}T-363 營運總表側邊明細：進行中的原廠獎勵（ending 時只列 30 天內結束的）。可修改時點進活動設定。{% endcomment %}
+{% load empty_state %}{% comment %}T-363 營運總表側邊明細：進行中的原廠獎勵（ending 時只列 30 天內結束的）。可修改時點進活動設定。{% endcomment %}
 <div class="ops-drawer" data-drawer-full="{{ full_url }}">
   <p class="ops-drawer__summary"><strong>{% if ending %}{{ ending_days }} 天內結束 {{ rows|length }} 個{% else %}進行中 {{ rows|length }} 個{% endif %}</strong><small>快結束的在上面</small></p>
   {% if rows %}
@@ -10,6 +10,6 @@
     {% if can_edit %}</a></li>{% else %}</div></li>{% endif %}{% endfor %}
   </ul>
   {% else %}
-  <div class="empty-state small ops-drawer__empty"><h3>{% if ending %}{{ ending_days }} 天內沒有要結束的原廠獎勵{% else %}目前沒有進行中的原廠獎勵{% endif %}</h3><p>原廠獎勵在「原廠獎勵活動」設定。</p></div>
+  {% if ending %}{% with t=ending_days|stringformat:"s"|add:" 天內沒有要結束的原廠獎勵" %}{% emptystate "none" icon="check" title=t size="small" extra_class="ops-drawer__empty" %}原廠獎勵在「原廠獎勵活動」設定。{% endemptystate %}{% endwith %}{% else %}{% emptystate "none" title="目前沒有進行中的原廠獎勵" size="small" extra_class="ops-drawer__empty" %}原廠獎勵在「原廠獎勵活動」設定。{% endemptystate %}{% endif %}
   {% endif %}
 </div>

@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load static %}
+{% extends "base.html" %}{% load empty_state %}{% load static %}
 {% block title %}匯回修改｜車輛銷售管理{% endblock %}
 {% block page_class %}page-shell--form{% endblock %}
 {% block head %}<link rel="stylesheet" href="{% static 'css/order-export.css' %}">{% endblock %}
@@ -47,7 +47,7 @@
     </table>
   </div>
   {% else %}
-  <div class="section-body"><div class="empty-state small"><h3>還沒有匯回紀錄</h3><p>先到「匯出訂單」下載 Excel，改好後回到這裡上傳。</p></div></div>
+  <div class="section-body">{% emptystate "none" icon="doc" size="small" title="還沒有匯回紀錄" %}先到「匯出訂單」下載 Excel，改好後回到這裡上傳。{% endemptystate %}</div>
   {% endif %}
 </section>
 {% endblock %}

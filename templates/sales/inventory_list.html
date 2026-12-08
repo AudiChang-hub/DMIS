@@ -197,7 +197,7 @@
           <td class="inventory-row-action">{% suzuki_parts_lookup vehicle.vehicle_model vehicle.engine_number|default:vehicle.frame_number icon=True %}{% if can_restore_stock %}<a class="button secondary small" href="{% url 'inventory_restore' vehicle.pk %}">改回庫存</a>{% endif %}{% if transfer_out_names %}{% if vehicle.status == 'reserved' %}<button class="button ghost small inventory-transfer-out-button" type="button" disabled title="已配給訂單，不能調出">已配車</button>{% else %}<button class="button secondary small inventory-transfer-out-button" type="button" data-transfer-out-one="{{ vehicle.pk }}" aria-label="調出 {{ vehicle.identifier }}">調出</button>{% endif %}{% endif %}<a class="button ghost small" href="{% url 'inventory_edit' vehicle.pk %}">查看／編輯</a></td>
         </tr>
         {% empty %}
-        <tr><td colspan="{% if selected.scope == 'current' %}{% if transfer_out_names %}8{% else %}7{% endif %}{% else %}6{% endif %}"><div class="empty-state"><strong>{% if selected.scope == 'history' %}目前沒有符合條件的停用車輛{% elif selected.scope == 'sold' %}目前沒有符合條件的已售出或已調出車輛{% else %}目前沒有符合條件的現有庫存{% endif %}</strong><p>{% if selected.scope != 'current' %}請調整搜尋或篩選條件。{% else %}請調整篩選條件，或建立第一台進車資料。{% endif %}</p></div></td></tr>
+        {% if selected.scope == 'current' %}{% if transfer_out_names %}{% include "sales/_inventory_list_empty.html" with cols=8 %}{% else %}{% include "sales/_inventory_list_empty.html" with cols=7 %}{% endif %}{% else %}{% include "sales/_inventory_list_empty.html" with cols=6 %}{% endif %}
         {% endfor %}
       </tbody>
     </table>

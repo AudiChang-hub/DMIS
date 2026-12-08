@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load static %}{% load site_copy %}
+{% extends "base.html" %}{% load empty_state %}{% load static %}{% load site_copy %}
 {% block head %}<link rel="stylesheet" href="{% static 'css/registration-fee-rules.css' %}">{% endblock %}
 {% load sales_format %}
 {% block title %}領牌與強制險｜車輛銷售管理{% endblock %}
@@ -101,7 +101,7 @@
         </footer>
       </article>
     {% empty %}
-      <div class="empty-state">{% if status_tabs.status == 'inactive' %}<strong>沒有已停用的規則</strong><p>停用的規則會收在這裡。</p>{% else %}<strong>尚未建立品牌特殊規則</strong><p>{% site_text 'brand_registration_fee_rule_list.4f35150585bd' %}</p>{% endif %}</div>
+      {% if status_tabs.status == 'inactive' %}{% emptystate "none" title="沒有停用的規則" %}停用後會收在這裡，需要時可以重新啟用。{% endemptystate %}{% else %}{% emptystate "none" title="還沒有品牌特殊規則" %}{% site_text 'brand_registration_fee_rule_list.4f35150585bd' %}{% endemptystate %}{% endif %}
     {% endfor %}
   </div>
 </section>

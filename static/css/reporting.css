@@ -518,12 +518,8 @@
 /* T-407：車種／型號欄第二行的型號小字。 */
 .report-record-panel .report-record-sub { display: block; margin-top: 2px; font-size: var(--text-sm); color: var(--muted); font-variant-numeric: tabular-nums; }
 /* 空狀態、更新中 */
-.report-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); flex: 1 1 auto; min-height: 220px; padding: var(--space-6) var(--space-4); text-align: center; }
-.report-empty__icon { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: var(--space-1); border-radius: var(--radius-md); background: var(--surface-soft); color: var(--muted); }
-.report-chart .report-empty__icon svg { display: block; width: 22px; height: 22px; margin: 0; }
-.report-empty strong { font-family: var(--font-display); font-size: var(--text-base); font-weight: 700; color: var(--ink); }
-.report-empty p { max-width: 34ch; margin: 0; font-size: var(--text-sm); color: var(--muted); }
-.report-empty .button { margin-top: var(--space-2); min-height: 36px; border-radius: var(--radius-sm); }
+/* 圖卡內的空狀態（T-480 共用元件，report-interactions.js 產生）：撐滿圖表區、垂直置中。 */
+.report-chart__empty { flex: 1 1 auto; align-content: center; min-height: 220px; }
 .report-reader-shell .report-reader-main[aria-busy="true"] :is(.report-grid, .report-kpis) { opacity: .55; transition: opacity var(--dur-2) var(--ease-out); }
 .report-reader-shell .report-reader-main[aria-busy="true"] .report-grid > .report-chart::before { content: ""; position: absolute; inset: 0 0 auto; height: 2px; border-radius: var(--radius-lg) var(--radius-lg) 0 0; background: linear-gradient(90deg, transparent, var(--forest), transparent); background-size: 50% 100%; background-repeat: no-repeat; animation: report-loading 1.1s linear infinite; }
 @keyframes report-loading { from { background-position: -50% 0; } to { background-position: 150% 0; } }

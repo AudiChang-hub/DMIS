@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load sales_format %}
+{% extends "base.html" %}{% load empty_state %}{% load sales_format %}
 {% block title %}補助方案｜車輛銷售管理{% endblock %}
 {% block page_class %}page-shell--wide{% endblock %}
 {% block content %}
@@ -51,7 +51,7 @@
           <td data-label="狀態">{% include "sales/_active_quick_toggle.html" with resource="subsidy-program" pk=item.pk is_active=item.active item_name=item.name %}</td>
           <td data-label="操作" class="inventory-row-action"><a class="button ghost small" href="?{% if status_tabs.status == 'inactive' %}status=inactive&amp;{% endif %}edit={{ item.pk }}#program-form">編輯</a></td>
         </tr>
-        {% empty %}<tr><td colspan="7"><div class="empty-state small">{% if status_tabs.status == 'inactive' %}<strong>沒有已停用的補助方案</strong><p>停用的補助方案會收在這裡。</p>{% else %}<strong>尚未建立補助方案</strong><p>按「＋ 新增補助方案」建立，例如新購貨物稅補助、各縣市環保局 新購。</p>{% endif %}</div></td></tr>{% endfor %}
+        {% empty %}{% if status_tabs.status == 'inactive' %}{% emptystate "none" size="small" title="沒有停用的補助方案" colspan=7 %}停用後會收在這裡，需要時可以重新啟用。{% endemptystate %}{% else %}{% emptystate "none" size="small" title="還沒有補助方案" colspan=7 %}按「＋ 新增補助方案」建立，例如新購貨物稅補助、各縣市環保局 新購。{% endemptystate %}{% endif %}{% endfor %}
       </tbody>
     </table>
   </div>

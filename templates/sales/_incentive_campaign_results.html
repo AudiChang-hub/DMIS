@@ -1,4 +1,4 @@
-{% load screen_access pagination_tags %}{# 頁籤放在結果區內，篩選自動套用時筆數與連結一起更新；切換頁籤保留其他篩選（T-166）。T-210 改用共用 _status_tabs.html。 #}
+{% load empty_state %}{% load screen_access pagination_tags %}{# 頁籤放在結果區內，篩選自動套用時筆數與連結一起更新；切換頁籤保留其他篩選（T-166）。T-210 改用共用 _status_tabs.html。 #}
 {% include "sales/_status_tabs.html" with tabs=status_tabs aria_label="原廠獎勵活動狀態" active_label="啟用中活動" inactive_label="已停用活動" %}
 <section class="inventory-list-panel" data-status-tab="{{ selected.tab }}" data-status-tab-labels="啟用中活動,已停用活動">
 <div class="inventory-list-summary"><strong>共 {{ page_obj.paginator.count }} 個活動</strong>{% if selected.q %}<span>符合「{{ selected.q }}」的車型或活動</span>{% endif %}{% if selected.ending_within %}<span>只列已開始、{{ selected.ending_within }} 天內結束的活動 · <a href="{% url 'incentive_rule_list' %}?tab={{ selected.tab }}">顯示全部</a></span>{% endif %}</div>
@@ -20,7 +20,7 @@
         </td>
       </tr>
       {% empty %}
-      <tr><td colspan="7"><div class="empty-state"><strong>沒有符合的活動</strong><p>{% if selected.q %}沒有活動適用到符合「{{ selected.q }}」的年式；可改用車名的一部分，例如「sui」「ezzy」。{% elif selected.tab == 'inactive' %}目前沒有停用的活動。{% else %}建立活動後，訂單會依實際領牌日期自動帶入。{% endif %}</p></div></td></tr>
+      {% if selected.q %}{% emptystate "filtered" title="沒有符合條件的活動" colspan=7 live=True %}沒有活動適用到符合「{{ selected.q }}」的年式；可以改打車名的一部分，例如「sui」「ezzy」。{% endemptystate %}{% elif selected.tab == 'inactive' %}{% emptystate "none" title="沒有停用的活動" colspan=7 live=True %}停用後會收在這裡，需要時可以重新啟用。{% endemptystate %}{% else %}{% emptystate "none" title="還沒有原廠獎勵活動" colspan=7 live=True %}建立活動後，訂單會依實際領牌日期自動帶入。{% endemptystate %}{% endif %}
       {% endfor %}
     </tbody>
   </table>

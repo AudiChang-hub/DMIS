@@ -1,4 +1,4 @@
-{% load sales_format screen_access %}
+{% load empty_state %}{% load sales_format screen_access %}
 <section class="section-block payment-ledger" id="payment-ledger" aria-label="沖銷與退款" {% if order_workspace %}data-workspace-section="finance"{% endif %}>
   <div class="section-title"><div><h2>沖銷與退款</h2><small>更正已入帳的收款、退還溢收；紀錄只能新增，不能修改或刪除。</small></div></div>
   {% if settlement_gap %}
@@ -24,7 +24,7 @@
     </table>
   </div>
   {% else %}
-  <p class="muted">目前沒有沖銷或退款紀錄。</p>
+  {% emptystate "none" icon="doc" size="small" title="還沒有沖銷或退款紀錄" %}{% endemptystate %}
   {% endif %}
   {% if workspace_finance_editable or not order_workspace %}
   {% if payment_reversal_form %}{% if_access 'payment_reverse' order.pk %}

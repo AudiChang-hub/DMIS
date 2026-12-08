@@ -1,0 +1,10 @@
+{% load empty_state screen_access %}{# T-480：車輛庫存 0 台。cols＝表格欄數（依頁籤與調出欄，由 inventory_list.html 帶入）。 #}
+{% if filters_active %}{% url 'inventory_list' as base_url %}{% with clear_url=base_url|add:"?scope="|add:selected.scope %}
+{% emptystate "filtered" title="沒有符合條件的車" clear_url=clear_url colspan=cols %}{% if selected.q %}找不到含「{{ selected.q }}」的車。可以改打引擎號碼、車身號碼的後幾碼，或機種名稱。{% else %}目前套用的篩選條件下沒有車。{% endif %}清除篩選就會看到這個頁籤的全部車輛。{% endemptystate %}
+{% endwith %}{% elif selected.scope == 'history' %}
+{% emptystate "none" icon="car" title="沒有停用的車輛" colspan=cols %}車輛在「查看／編輯」改成停用後，會收在這裡。{% endemptystate %}
+{% elif selected.scope == 'sold' %}
+{% emptystate "none" icon="car" title="還沒有已售出或已調出的車" colspan=cols %}車輛交車或調出給車行後，會移到這裡。{% endemptystate %}
+{% else %}{% can_access 'inventory_quick_create' as can_create %}{% if can_create %}{% url 'inventory_quick_create' as create_url %}{% endif %}
+{% emptystate "none" icon="car" title="店裡目前沒有庫存車" action_url=create_url action_label="新增進車" colspan=cols %}進車登錄後，車輛會依機種與車色列在這裡。{% endemptystate %}
+{% endif %}

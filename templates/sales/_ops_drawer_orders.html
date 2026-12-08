@@ -1,4 +1,4 @@
-{% load sales_format %}{% comment %}T-363 營運總表側邊明細：訂單（篩選參數同全部訂單，張數相同）。每列點進訂單頁；show_profit 時右側改顯示淨利。{% endcomment %}
+{% load empty_state %}{% load sales_format %}{% comment %}T-363 營運總表側邊明細：訂單（篩選參數同全部訂單，張數相同）。每列點進訂單頁；show_profit 時右側改顯示淨利。{% endcomment %}
 <div class="ops-drawer" data-drawer-full="{{ full_url }}">
   <p class="ops-drawer__summary"><strong>共 {{ total|number_with_commas }} 張</strong>{% if total > limit %}<small>先列 {{ limit }} 張，排序同全部訂單</small>{% endif %}</p>
   {% if orders %}
@@ -11,6 +11,6 @@
   </ul>
   {% if total > limit %}<p class="ops-drawer__more">其餘的請<a href="{{ full_url }}">開完整頁</a>看。</p>{% endif %}
   {% else %}
-  <div class="empty-state small ops-drawer__empty"><h3>目前沒有符合的訂單</h3><p>資料剛變動過的話，重新整理營運總表就會更新數字。</p></div>
+  {% emptystate "none" icon="check" title="目前沒有這類訂單" size="small" extra_class="ops-drawer__empty" %}資料剛變動過的話，重新整理營運總表就會更新數字。{% endemptystate %}
   {% endif %}
 </div>

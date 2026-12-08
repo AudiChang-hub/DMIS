@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load site_copy %}
+{% extends "base.html" %}{% load empty_state %}{% load site_copy %}
 {% load pagination_tags %}
 {% block title %}客戶查詢｜車輛銷售管理{% endblock %}
 {% block page_class %}page-shell--wide{% endblock %}
@@ -33,7 +33,7 @@
           <td class="inventory-row-action"><a class="button ghost small" href="{% url 'customer_detail' customer.pk %}">查看全部訂單</a></td>
         </tr>
       {% empty %}
-        <tr><td colspan="8"><div class="empty-state"><strong>查無符合條件的客戶</strong></div></td></tr>
+        {% if keyword %}{% url 'customer_list' as clear_url %}{% emptystate "filtered" title="沒有符合條件的客戶" clear_url=clear_url colspan=8 %}找不到含「{{ keyword }}」的客戶。可以改打姓名、電話、證件號碼或地址的一部分。{% endemptystate %}{% else %}{% emptystate "none" title="還沒有客戶" colspan=8 %}建立訂單後，車主會自動列在這裡。{% endemptystate %}{% endif %}
       {% endfor %}
       </tbody>
     </table>

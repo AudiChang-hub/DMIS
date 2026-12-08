@@ -1,4 +1,4 @@
-{% load sales_format %}{% comment %}追蹤頁整頁的原廠代墊／代轉頁籤、篩選、列表與登記撥款（T-334）。
+{% load empty_state %}{% load sales_format %}{% comment %}追蹤頁整頁的原廠代墊／代轉頁籤、篩選、列表與登記撥款（T-334）。
 營運總表側邊明細自 T-356 起改成依案件看，另用 _manufacturer_advance_drawer.html，不走這份。
 「原廠已撥」（T-353 表格）與「已交給對象」都在列上直接勾，勾了就存，可以復原；「原廠已撥」也可以多選幾列按「登記原廠撥款」。{% endcomment %}
 {% firstof in_drawer|yesno:"d,p" as scope %}
@@ -50,15 +50,9 @@
     </table>
   </div>
   {# T-337：登記原廠撥款後已撥的列立即移出待撥清單；全部移走時顯示空狀態（復原會放回來）。 #}
-  {% if tab == "reimburse" and advance_editable %}<div class="empty-state small advance-empty" data-advance-empty hidden>
-    <h3>沒有等原廠撥款的項目{% if manufacturer %}（{{ manufacturer }}）{% endif %}</h3>
-    <p>這頁勾選的項目，原廠都已撥款。</p>
-  </div>{% endif %}
+  {% if tab == "reimburse" and advance_editable %}{% with m=manufacturer|paren %}{% emptystate "none" icon="check" size="small" extra_class="advance-empty" hook="advance-empty" hidden=True title="沒有等原廠撥款的項目"|add:m %}這頁勾選的項目，原廠都已撥款。{% endemptystate %}{% endwith %}{% endif %}
   {% else %}
-  <div class="empty-state small advance-empty">
-    <h3>{% if tab == "reimburse" %}沒有等原廠撥款的項目{% else %}沒有等交給對象的項目{% endif %}{% if manufacturer %}（{{ manufacturer }}）{% endif %}</h3>
-    <p>{% if tab == "reimburse" %}在訂單頁「收入與支出」下方新增原廠代墊／代轉後，還沒勾「原廠已撥」的會列在這裡。{% else %}還沒勾「已交給對象」的會列在這裡。{% endif %}</p>
-  </div>
+  {% with m=manufacturer|paren %}{% if tab == "reimburse" %}{% emptystate "none" icon="check" size="small" extra_class="advance-empty" title="沒有等原廠撥款的項目"|add:m %}在訂單頁「收入與支出」下方新增原廠代墊／代轉後，還沒勾「原廠已撥」的會列在這裡。{% endemptystate %}{% else %}{% emptystate "none" icon="check" size="small" extra_class="advance-empty" title="沒有等交給對象的項目"|add:m %}還沒勾「已交給對象」的會列在這裡。{% endemptystate %}{% endif %}{% endwith %}
   {% endif %}
   {% if tab == "reimburse" and advance_editable and rows %}
   {% include "sales/_manufacturer_advance_payout.html" %}

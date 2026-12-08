@@ -1,4 +1,4 @@
-{% load sales_format %}{% comment %}T-363 營運總表側邊明細：在庫車輛（條件同車輛庫存列表）。每列點進這台車的庫存資料。{% endcomment %}
+{% load empty_state %}{% load sales_format %}{% comment %}T-363 營運總表側邊明細：在庫車輛（條件同車輛庫存列表）。每列點進這台車的庫存資料。{% endcomment %}
 <div class="ops-drawer" data-drawer-full="{{ full_url }}">
   <p class="ops-drawer__summary"><strong>在庫 {{ total|number_with_commas }} 台</strong><small>庫齡＝進車到今天的天數，久放的在上面</small></p>
   {% if vehicles %}
@@ -11,6 +11,6 @@
   </ul>
   {% if total > limit %}<p class="ops-drawer__more">先列 {{ limit }} 台，其餘的請<a href="{{ full_url }}">開完整頁</a>看。</p>{% endif %}
   {% else %}
-  <div class="empty-state small ops-drawer__empty"><h3>沒有符合的在庫車輛</h3><p>已交車或已調出的車不列在這裡。</p></div>
+  {% emptystate "none" icon="car" title="目前沒有這類在庫車" size="small" extra_class="ops-drawer__empty" %}已交車或已調出的車不列在這裡。{% endemptystate %}
   {% endif %}
 </div>

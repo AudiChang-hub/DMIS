@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load static help_tags site_copy %}
+{% extends "base.html" %}{% load static help_tags site_copy empty_state %}
 
 {% block title %}使用說明｜車輛銷售管理{% endblock %}
 {% block page_class %}page-shell--wide help-page{% endblock %}
@@ -43,7 +43,7 @@
   <section class="help-results" aria-live="polite" data-help-results hidden>
     <p data-help-results-count></p>
     <div class="help-results__list" data-help-results-list></div>
-    <div class="empty-state small" data-help-empty hidden><h3>找不到相關說明</h3><p>換個說法試試，例如「收錢」改成「收款」；或看下方的分組。</p></div>
+    {% emptystate "filtered" title="找不到相關說明" size="small" hook="help-empty" hidden=True clear_for="[data-help-search]" clear_label="清除搜尋" %}換個說法再找一次，例如把「收錢」改成「收款」；也可以清除搜尋，從分組一篇篇看。{% endemptystate %}
   </section>
 
   <div class="help-browse" data-help-browse>
@@ -106,7 +106,7 @@
           </ul>
         </section>
         {% empty %}
-        <div class="empty-state"><h3>目前沒有你可以看的說明</h3><p>你的帳號還沒有開放任何功能，請洽 admin。</p></div>
+        {% emptystate "none" icon="lock" title="還沒有你可以看的說明" %}你的帳號還沒有開放任何功能，可以請 admin 開放。{% endemptystate %}
         {% endfor %}
       </div>
     </details>

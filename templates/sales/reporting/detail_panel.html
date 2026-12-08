@@ -1,4 +1,4 @@
-{% load site_copy %}{% load screen_access order_origin_tags %}
+{% load empty_state %}{% load site_copy %}{% load screen_access order_origin_tags %}
 <section data-detail-content>
 <h2>{{ card.title }}：來源訂單</h2><p>共 {{ page_obj.paginator.count }} 張符合訂單；依目前篩選與選取分類。點訂單編號可回到原訂單。</p>
 {% if scope_labels %}<div class="report-scope-summary"><strong>固定範圍（同時符合）</strong>{% for label in scope_labels %}<span>{{ label }}</span>{% endfor %}</div>{% endif %}
@@ -14,6 +14,6 @@
 <td data-label="台數／傭金歸屬車行">{{ order.effective_commission_recipient.name|default:'未歸屬車行' }}</td>
 {% if card.metric == 'dealer_commission' %}<td data-label="DMIS 車行傭金支出">{% if order.operations %}{{ order.operations.dealer_commission_expense }}{% else %}待補收支資料{% endif %}</td>
 {% else %}<td data-label="訂單車價">{{ order.vehicle_price }}</td>{% endif %}
-</tr>{% empty %}<tr><td colspan="6">目前沒有符合的訂單，來源可能已更新。</td></tr>{% endfor %}</tbody></table></div>
+</tr>{% empty %}{% emptystate "none" size="small" title="目前沒有符合的訂單" colspan=6 %}來源可能已更新，重新整理報表就會同步。{% endemptystate %}{% endfor %}</tbody></table></div>
 {% load pagination_tags %}{% pagination page_obj aria_label="明細分頁" query=query mode="detail" %}
 </section>

@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load static %}{% load site_copy screen_access %}
+{% extends "base.html" %}{% load empty_state %}{% load static %}{% load site_copy screen_access %}
 {% block title %}{% if is_editing %}規格與車色｜{{ vehicle_model.name }}{% else %}新增機種／年式{% endif %}｜車輛銷售管理{% endblock %}
 {% block page_class %}page-shell--wide model-workspace-page{% endblock %}
 {% block head %}<link rel="stylesheet" href="{% static 'css/vehicle-models.css' %}">{% include "sales/_vehicle_model_workspace_head.html" %}{% endblock %}
@@ -150,7 +150,7 @@
         <button class="button primary" type="submit">確認移動／合併</button>
       </form>
       {% else %}
-      <div class="empty-state compact"><strong>目前沒有其他同品牌機種可供移動</strong><span>請先建立正確機種，再回到此處執行移動。</span></div>
+      {% emptystate "none" size="small" title="沒有其他同品牌機種可以移過去" %}先建立正確的機種，再回到這裡移動。{% endemptystate %}
       {% endif %}
       </div>
 

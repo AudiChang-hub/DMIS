@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load static pagination_tags %}
+{% extends "base.html" %}{% load empty_state screen_access %}{% load static pagination_tags %}
 {% block title %}調出紀錄｜車輛銷售管理{% endblock %}
 {% block head %}<link rel="stylesheet" href="{% static 'css/transfer-signoff.css' %}">{% endblock %}
 {% block content %}
@@ -31,7 +31,7 @@
           <td class="inventory-row-action"><a class="button ghost small" href="{% url 'transfer_signoff_detail' signoff.pk %}">查看</a></td>
         </tr>
         {% empty %}
-        <tr><td colspan="7"><div class="empty-state"><strong>沒有符合條件的調出紀錄</strong><p>要調車時，在車輛庫存勾車後按「調出」，填調給哪一家就完成，不用簽名。</p></div></td></tr>
+        {% has_filters as filtered %}{% if filtered %}{% url 'transfer_signoff_list' as clear_url %}{% emptystate "filtered" title="沒有符合條件的調出紀錄" clear_url=clear_url colspan=7 %}可以換個關鍵字或日期範圍。清除篩選就會看到全部調出紀錄。{% endemptystate %}{% else %}{% can_access 'inventory_list' as can_inventory %}{% if can_inventory %}{% url 'inventory_list' as inventory_url %}{% endif %}{% emptystate "none" icon="car" title="還沒有調出紀錄" action_url=inventory_url action_label="到車輛庫存" colspan=7 %}要調車時，在車輛庫存勾車後按「調出」，填調給哪一家就完成，不用簽名。{% endemptystate %}{% endif %}
         {% endfor %}
       </tbody>
     </table>

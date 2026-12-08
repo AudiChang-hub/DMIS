@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% load static %}{% load site_copy %}
 {% block head %}<link rel="stylesheet" href="{% static 'css/reconciliation-page.css' %}"><link rel="stylesheet" href="{% static 'css/reconciliation.css' %}">{% endblock %}
-{% load static sales_format pagination_tags %}
+{% load static sales_format pagination_tags empty_state %}
 {% block title %}統一撥款對帳｜車輛銷售管理{% endblock %}
 {% block page_class %}page-shell--wide{% endblock %}
 {% block content %}
@@ -110,7 +110,7 @@
           </td>
           {% endif %}
         </tr>
-      {% empty %}<tr><td colspan="8"><div class="empty-state"><strong>目前沒有符合條件的對帳資料</strong><p>只有系統建立的分期單（含車行來源）與網路平台單需要對帳。</p></div></td></tr>{% endfor %}
+      {% empty %}{% if selected.q or selected.channel or selected.status or selected.date_from or selected.date_to %}{% url 'reconciliation_list' as clear_url %}{% emptystate "filtered" title="沒有符合條件的撥款" clear_url=clear_url colspan=8 %}{% if selected.q %}找不到含「{{ selected.q }}」的撥款。可以改打訂單編號、車主姓名或分期公司名稱。{% else %}目前套用的篩選條件下沒有撥款。{% endif %}清除篩選就會看到全部撥款。{% endemptystate %}{% else %}{% emptystate "none" icon="check" title="目前沒有要對帳的撥款" colspan=8 %}分期單與網路平台單交車後，等分期公司或平台撥款的款項會列在這裡；本店現金單不用對帳。{% endemptystate %}{% endif %}{% endfor %}
       </tbody>
     </table>
   </div>

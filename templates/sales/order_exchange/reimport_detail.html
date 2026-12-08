@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load static %}
+{% extends "base.html" %}{% load empty_state %}{% load static %}
 {% block title %}{% if plan %}匯回預覽{% else %}匯回結果{% endif %}｜車輛銷售管理{% endblock %}
 {% block page_class %}page-shell--wide{% endblock %}
 {% block head %}<link rel="stylesheet" href="{% static 'css/order-export.css' %}">{% endblock %}
@@ -25,7 +25,7 @@
       </tr>{% endfor %}</tbody>
     </table>
   </div>
-  {% else %}<div class="section-body"><div class="empty-state small"><h3>沒有需要寫入的欄位</h3></div></div>{% endif %}
+  {% else %}<div class="section-body">{% emptystate "none" icon="check" size="small" title="沒有需要寫入的欄位" %}{% endemptystate %}</div>{% endif %}
 </section>
 {% else %}
 
@@ -88,7 +88,7 @@
     {% endif %}
   </article>
   {% empty %}
-  <div class="empty-state"><h3>檔案和系統一樣</h3><p>沒有找到要修改的欄位。</p></div>
+  {% emptystate "none" icon="check" title="檔案和系統一樣" %}沒有找到要修改的欄位。{% endemptystate %}
   {% endfor %}
   <div class="form-savebar">
     <span class="form-savebar__hint">有錯誤的列要修正檔案重新上傳，或勾「不匯入這列」才能確認。</span>

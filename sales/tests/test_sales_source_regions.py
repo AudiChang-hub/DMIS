@@ -260,9 +260,9 @@ class SalesSourceRegionListTests(TestCase):
         self.assertEqual(sections["without_group"]["count"], 0)
         self.assertEqual(sections["without_group"]["region_groups"], [])
         self.assertTrue(response.context["has_active_filters"])
-        self.assertContains(response, "0 筆符合")
+        self.assertContains(response, "這一區沒有符合條件的車行")  # T-480：共用空狀態的篩選情境標題
         self.assertContains(response, "其他區域的結果仍顯示在同一頁")
-        self.assertContains(response, "source-line-group-section__empty")
+        self.assertContains(response, 'data-empty-state="filtered"')  # T-480：改用共用元件，篩選情境
 
     def test_city_filter_only_returns_selected_city(self):
         response = self.client.get(

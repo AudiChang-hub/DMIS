@@ -9,6 +9,7 @@
 {{ preview_boot|json_script:'preview-boot' }}
 <script src="{% static 'js/report-designer-frame.js' %}"></script>
 <main class="report-workspace">{% block report_content %}{% endblock %}</main>
+{% include "sales/_empty_state_templates.html" %}<script src="{% static 'js/empty-state.js' %}" defer></script>
 <script src="{% static 'js/report-range.js' %}" defer></script>
 <script src="{% static 'js/reporting.js' %}" defer></script>
 <script src="{% static 'js/report-overview.js' %}" defer></script>

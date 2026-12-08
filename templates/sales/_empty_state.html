@@ -1,0 +1,15 @@
+{# 共用空狀態（T-480）：由 {% emptystate %} 產生，不直接 include。JS 也從頁面上的 <template data-empty-state-template> 複製這份結構（empty-state.js）。 #}{% spaceless %}
+{% if template %}<template data-empty-state-template="{{ kind }}">{% endif %}
+{% if colspan %}<tr><td colspan="{{ colspan }}">{% endif %}
+<div class="empty-state empty-state--{{ kind }}{% if size %} {{ size }}{% endif %}{% if extra_class %} {{ extra_class }}{% endif %}" data-empty-state="{{ kind }}"{% if hook %} data-{{ hook }}{% endif %}{% if live %} role="status" aria-live="polite" aria-atomic="true"{% endif %}{% if hidden %} hidden{% endif %}>
+  <div class="empty-state__icon" aria-hidden="true">{% include "sales/_empty_state_icon.html" %}</div>
+  {% if heading %}<h{{ heading }} class="empty-state__title" data-empty-title>{{ title }}</h{{ heading }}>{% else %}<p class="empty-state__title" data-empty-title>{{ title }}</p>{% endif %}
+  {% if text %}<p class="empty-state__text" data-empty-text>{{ text }}</p>{% endif %}
+  {% if clear_url or clear_for or action_url %}<div class="empty-state__actions">
+    {% if clear_url %}<a class="button ghost small" href="{{ clear_url }}" data-empty-clear>{{ clear_label }}</a>{% elif clear_for %}<button class="button ghost small" type="button" data-empty-clear-for="{{ clear_for }}">{{ clear_label }}</button>{% endif %}
+    {% if action_url %}<a class="button {{ action_style }} small" href="{{ action_url }}">{{ action_label }}</a>{% endif %}
+  </div>{% endif %}
+</div>
+{% if colspan %}</td></tr>{% endif %}
+{% if template %}</template>{% endif %}
+{% endspaceless %}

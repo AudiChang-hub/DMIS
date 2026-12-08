@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load empty_state %}
 {% load pagination_tags %}
 {% block title %}{{ customer.owner_name }}｜客戶查詢{% endblock %}
 {% block page_class %}page-shell--wide{% endblock %}
@@ -20,7 +20,7 @@
     {% for order in orders %}
       {% include "sales/_order_row.html" %}
     {% empty %}
-      <div class="empty-state"><strong>目前沒有訂單</strong></div>
+      {% emptystate "none" size="small" title="這位客戶還沒有訂單" %}客人下訂後，訂單會列在這裡。{% endemptystate %}
     {% endfor %}
   </div>
   {% pagination page_obj aria_label="客戶歷史訂單分頁" %}

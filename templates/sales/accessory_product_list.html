@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load site_copy static %}
+{% extends "base.html" %}{% load empty_state %}{% load site_copy static %}
 {% block head %}<link rel="stylesheet" href="{% static 'css/accessory-bulk.css' %}">{% endblock %}
 {% load pagination_tags sales_format %}
 {% block title %}配件與工資｜車輛銷售管理{% endblock %}
@@ -91,7 +91,7 @@
             <td data-label="啟用"><label class="accessory-bulk-active"><input type="checkbox" name="p{{ item.pk }}-active"{% if form.active.value %} checked{% endif %} data-original="{{ item.active|yesno:'1,0' }}"><span>啟用中</span></label></td>
             <td data-label="歷史使用">{{ item.usage_count }} 筆</td>
           </tr>
-          {% endwith %}{% empty %}<tr><td colspan="8"><div class="empty-state"><strong>這個類別還沒有配件</strong></div></td></tr>{% endfor %}
+          {% endwith %}{% empty %}{% emptystate "none" title="這個類別還沒有配件" colspan=8 %}在配件的類別欄勾選這個類別後，會列在這裡。{% endemptystate %}{% endfor %}
         </tbody>
       </table>
     </div>
@@ -124,7 +124,7 @@
             {% endif %}{% endif %}
           </div></td>
         </tr>
-        {% endwith %}{% empty %}<tr><td colspan="8"><div class="empty-state"><strong>{% if selected.q %}沒有符合條件的配件{% elif selected.status == 'inactive' %}沒有已停用的配件{% elif current_tab.key %}這個類別還沒有配件{% else %}尚未建立配件{% endif %}</strong></div></td></tr>{% endfor %}
+        {% endwith %}{% empty %}{% if selected.q %}{% clear_filters_url "status" "category" as clear_url %}{% emptystate "filtered" title="沒有符合條件的配件" clear_url=clear_url colspan=8 %}找不到含「{{ selected.q }}」的配件。可以改打配件名稱或內部備註的一部分。{% endemptystate %}{% elif selected.status == 'inactive' %}{% emptystate "none" title="沒有停用的配件" colspan=8 %}停用後會收在這裡，需要時可以重新啟用。{% endemptystate %}{% elif current_tab.key %}{% emptystate "none" title="這個類別還沒有配件" colspan=8 %}在配件的類別欄勾選這個類別後，會列在這裡。{% endemptystate %}{% else %}{% emptystate "none" title="還沒有配件" colspan=8 %}新增配件後，訂單選配件時就能帶入售價與工資。{% endemptystate %}{% endif %}{% endfor %}
       </tbody>
     </table>
   </div>

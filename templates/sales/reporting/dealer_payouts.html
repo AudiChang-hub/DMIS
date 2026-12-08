@@ -1,4 +1,4 @@
-{% extends 'base.html' %}{% load static sales_format screen_access %}
+{% extends 'base.html' %}{% load empty_state %}{% load static sales_format screen_access %}
 {# T-259：從報表中心移到資料維護區「車行傭金與獎勵」的「給付」頁籤；內容與操作不變。 #}
 {% block title %}車行傭金／獎金給付｜車輛銷售管理{% endblock %}
 {% block page_class %}page-shell--wide{% endblock %}
@@ -126,10 +126,7 @@
     </div>
   </details>
   {% empty %}
-  <div class="empty-state payout-empty">
-    <span class="empty-state__icon" aria-hidden="true">✓</span>
-    {% if filters_active %}<h3>沒有符合篩選的項目</h3><p>換個車行、日期或狀態，或按「清除」看全部。</p>{% else %}<h3>目前沒有要給車行的項目</h3><p>{{ start_date|date:'Y/m/d' }} 起領牌完成的車行單，有傭金或實物獎勵就會列在這裡，更早的 Excel 匯入單列為匯入前已結清；台數獎金在期間結束後列為待結算。</p>{% endif %}
-  </div>
+  {% if filters_active %}{% url 'dealer_payout_list' as clear_url %}{% emptystate "filtered" extra_class="payout-empty" title="沒有符合條件的項目" clear_url=clear_url %}可以換個車行、日期或狀態。清除篩選就會看到全部。{% endemptystate %}{% else %}{% emptystate "none" icon="check" extra_class="payout-empty" title="目前沒有要給車行的項目" %}{{ start_date|date:'Y/m/d' }} 起領牌完成的車行單，有傭金或實物獎勵就會列在這裡，更早的 Excel 匯入單列為匯入前已結清；台數獎金在期間結束後列為待結算。{% endemptystate %}{% endif %}
   {% endfor %}
 </div>
 </div>

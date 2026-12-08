@@ -2,7 +2,8 @@
  * 先列出系統實際存下的值，按「確認完成」才送出；按取消維持未完成，可以繼續修改。
  *
  * 用法：
- * - 送出按鈕加 data-lock-confirm="標題"（選填 data-lock-lead、data-lock-confirm-label）。
+ * - 送出按鈕加 data-lock-confirm="標題"（選填 data-lock-lead、data-lock-confirm-label；
+ *   data-lock-eyebrow 換掉最上方小字，沒給就是「確認後會鎖定」，T-463 只有中古車過戶用）。
  *   值的來源二選一：表單內 <dl data-lock-values>（伺服器依資料庫現值輸出），
  *   或 data-lock-fields="欄位名 …"（取畫面上即將送出的值；data-lock-required 列出不可空白的欄位）。
  * - 勾選類（確認入帳）由 order-workspace.js 呼叫 DMISLockConfirm.fromElement(勾選框)。
@@ -88,9 +89,10 @@
     return dialog;
   }
   let pending = null;
-  function ask({title, lead = '', rows = [], confirmLabel = '確認完成', cancelLabel = '先不要，繼續修改'}) {
+  function ask({title, eyebrow = '確認後會鎖定', lead = '', rows = [], confirmLabel = '確認完成', cancelLabel = '先不要，繼續修改'}) {
     if (pending) return Promise.resolve(false);
     const card = dialog || build();
+    card.querySelector('.lock-confirm__eyebrow').textContent = eyebrow;
     card.querySelector('.lock-confirm__title').textContent = title;
     card.querySelector('.lock-confirm__lead').textContent = lead;
     card.querySelector('.lock-confirm__lead').hidden = !lead;
@@ -129,6 +131,7 @@
   }
   const fromElement = trigger => ask({
     title: trigger.dataset.lockConfirm,
+    eyebrow: trigger.dataset.lockEyebrow || '確認後會鎖定',
     lead: trigger.dataset.lockLead || '',
     rows: rowsFor(trigger),
     confirmLabel: trigger.dataset.lockConfirmLabel || '確認完成',

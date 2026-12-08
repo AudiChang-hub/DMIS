@@ -1662,6 +1662,19 @@
       syncAccessoryCategory(row);
       refreshAccessoryRequired(row, true);
       scheduleDraft();
+      // T-479：訂單頁選「自行填寫名稱」且名稱空白：名稱欄標記「等輸入」並把游標移過去，自動存先不跳紅字；建單精靈不變。
+      const custom = row.querySelector('[name$="-custom_name"]');
+      if (orderForm.dataset.workspaceSave && productInput.value === "other" && custom && !custom.value.trim()) {
+        custom.dataset.autosaveWaitInput = "";
+        custom.focus({preventScroll: true});
+      }
+    });
+    // 離開名稱欄就拿掉「等輸入」；還是空白時送一次 change，照常顯示「請填寫其他配件名稱」。
+    row.querySelector('[name$="-custom_name"]')?.addEventListener("blur", event => {
+      const custom = event.target;
+      if (!custom.hasAttribute("data-autosave-wait-input")) return;
+      delete custom.dataset.autosaveWaitInput;
+      if (!custom.value.trim()) custom.dispatchEvent(new Event("change", {bubbles: true}));
     });
     row.querySelector('[name$="-line_type"]').addEventListener('change', () => { refreshAccessoryRequired(row, true); scheduleDraft(); });
     row.addEventListener('input', () => refreshAccessoryRequired(row));

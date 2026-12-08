@@ -71,7 +71,10 @@
     : {state: 'idle', text: '儲存配件'};
   // 按下時：正在送或已排隊就不再送（不和自動存重複）；有修改或上次失敗就立刻存；沒有修改不送出，只顯示已儲存。
   const saveNowAction = ({sending, dirty, failed}) => sending ? 'ignore' : dirty || failed ? 'save' : 'confirm';
-  if (typeof module !== 'undefined') module.exports = {canonical, decision, snapshot, rowPlan, identity, remoteValues, failureKind, listFields, offlineText, unavailableText, serverFailureText, serverFailure, shownError, swapVehicleCostCard, saveNowState, saveNowAction};
+  // 自填名稱等輸入（T-479，使用者 2026-12-08 選方案 A）：剛出現、還沒離開過的必填欄（order-form.js 加 data-autosave-wait-input），
+  // 自動存先不報錯；按「儲存配件」或離開頁面前先結束等輸入，照常檢查。
+  const waitsForInput = field => Boolean(field?.hasAttribute?.('data-autosave-wait-input'));
+  if (typeof module !== 'undefined') module.exports = {canonical, decision, snapshot, rowPlan, identity, remoteValues, failureKind, listFields, offlineText, unavailableText, serverFailureText, serverFailure, shownError, swapVehicleCostCard, saveNowState, saveNowAction, waitsForInput};
   if (typeof document === 'undefined') return;
   const root = document.querySelector('[data-order-workspace]');
   if (!root) return;
@@ -680,12 +683,25 @@
     const form = button.form;
     const action = saveNowAction({sending: saveNowSending(form), dirty: dirty(form), failed: saveNowFailed(form)});
     if (action === 'ignore') return;
+    if (action === 'save') endWaiting(form); // T-479：按下就算輸入完了，名稱空白照常顯示紅字
     if (action === 'save' && autosave(form)) { renderSaveState(); return; }
     // 沒有修改（或改回原值）：不送出，鍵上顯示已儲存。驗證沒過時 autosave() 已記進失敗清單，鍵改為「重試儲存」。
     if (!dirty(form)) confirmedClean.add(form);
     renderSaveState();
   });
   // ---- 「儲存配件」鍵結束 ----
+  // ---- 自填名稱等輸入（T-479）：名稱欄的 input 在欄位上就停止冒泡（T-138 打一半不存），所以在 root 用捕捉階段接，
+  // 打字時只收起這一欄的紅字，不排程存檔；上方提示列留到真的存好才消失。 ----
+  function endWaiting(form) {
+    fields(form).forEach(field => { if (waitsForInput(field)) delete field.dataset.autosaveWaitInput; });
+  }
+  root.addEventListener('input', event => {
+    const field = event.target;
+    if (!field?.matches?.('[data-accessory-row] [name$="-custom_name"]')) return;
+    if (field.hasAttribute('aria-invalid')) field.removeAttribute('aria-invalid');
+    clearFieldError(field);
+  }, true);
+  // ---- 自填名稱等輸入結束 ----
   function attention() {
     if (!alertBar || alertBar.hidden) return;
     alertBar.classList.remove('is-attention'); void alertBar.offsetWidth; alertBar.classList.add('is-attention');
@@ -724,6 +740,8 @@
     // 自動儲存的失敗只在欄位旁與上方提示列顯示。
     const invalid = fields(form).find(field => visible(field) && field.willValidate && !field.validity.valid);
     if (invalid) {
+      // T-479：自填名稱還在等輸入，自動存先不記失敗、不顯示紅字；離開欄位或按儲存時再檢查。
+      if (waitsForInput(invalid)) { renderSaveState(); return false; }
       setStatus(form, `尚未儲存：請${invalid.validity.valueMissing ? '填寫' : '修正'}「${labelOf(invalid)}」`, 'pending');
       invalid.setAttribute('aria-invalid', 'true');
       showFieldError(invalid, [invalid.validity.valueMissing ? '這一欄必填，填好才會儲存。'
@@ -737,6 +755,7 @@
   function saveNow(form) {
     return new Promise(resolve => {
       form.addEventListener('workspace-save-finished', () => resolve(), {once: true});
+      endWaiting(form);
       if (!autosave(form)) resolve();
     });
   }

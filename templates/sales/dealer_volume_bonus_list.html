@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load site_copy %}{% load static %}
+{% extends "base.html" %}{% load empty_state %}{% load site_copy %}{% load static %}
 {% block title %}車行台數獎金｜車輛銷售管理{% endblock %}
 {% block head %}<link rel="stylesheet" href="{% static 'css/dealer-volume-bonus.css' %}">{% endblock %}
 {% block page_class %}page-shell--wide{% endblock %}
@@ -52,9 +52,9 @@
   </section>
 {% empty %}
   <section class="form-section static-section bonus-empty">
-  {% if tab == 'rules' and status_tabs.status == 'inactive' %}<h2>沒有已停用的獎金規則</h2><p>停用的規則會收在這裡。</p>
-  {% elif tab == 'rules' %}<h2>尚未建立獎金規則</h2><p>{% site_text 'dealer_volume_bonus_list.bd098199f5fa' %}</p>
-  {% else %}<h2>目前沒有{% if not show_all %}符合條件的{% endif %}試算結果</h2><p>{% site_text 'dealer_volume_bonus_list.a2a0e29770a6' %}</p><a class="button ghost" href="{{ list_url }}?tab=rules">前往規則管理</a>{% endif %}
+  {% if tab == 'rules' and status_tabs.status == 'inactive' %}{% emptystate "none" title="沒有停用的獎金規則" heading=2 %}停用後會收在這裡，需要時可以重新啟用。{% endemptystate %}
+  {% elif tab == 'rules' %}{% emptystate "none" title="還沒有獎金規則" heading=2 %}{% site_text 'dealer_volume_bonus_list.bd098199f5fa' %}{% endemptystate %}
+  {% else %}{% with rules_url=list_url|add:"?tab=rules" %}{% if show_all %}{% emptystate "none" icon="chart" title="目前沒有試算結果" heading=2 action_url=rules_url action_label="前往規則管理" %}{% site_text 'dealer_volume_bonus_list.a2a0e29770a6' %}{% endemptystate %}{% else %}{% emptystate "none" icon="chart" title="目前沒有符合條件的試算結果" heading=2 action_url=rules_url action_label="前往規則管理" %}{% site_text 'dealer_volume_bonus_list.a2a0e29770a6' %}{% endemptystate %}{% endif %}{% endwith %}{% endif %}
   </section>
 {% endfor %}
 </div>{% endblock %}

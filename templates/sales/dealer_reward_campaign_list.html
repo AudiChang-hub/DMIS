@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load static screen_access pagination_tags %}
+{% extends "base.html" %}{% load empty_state %}{% load static screen_access pagination_tags %}
 {% block title %}車行獎勵活動｜車輛銷售管理{% endblock %}
 {% block head %}<link rel="stylesheet" href="{% static 'css/dealer-rewards.css' %}"><link rel="stylesheet" href="{% static 'css/campaigns.css' %}">{% endblock %}
 {% block page_class %}page-shell--wide{% endblock %}
@@ -53,7 +53,7 @@
           <td class="inventory-row-action">{% if_access 'dealer_reward_campaign_edit' %}<a class="button ghost small" href="{% url 'dealer_reward_campaign_edit' campaign.pk %}">編輯</a>{% endif_access %}</td>
         </tr>
         {% empty %}
-        <tr><td colspan="7"><div class="empty-state"><strong>沒有符合的活動</strong><p>例如「四家車行本月賣出 SUZUKI 油車，每台送機油 5 罐」：適用車行選四家、品牌 SUZUKI、能源別油車、期間本月。</p></div></td></tr>
+        {% has_filters "tab" as filtered %}{% if filtered %}{% clear_filters_url "tab" as clear_url %}{% emptystate "filtered" title="沒有符合條件的活動" clear_url=clear_url colspan=7 %}{% if selected.q %}找不到含「{{ selected.q }}」的活動。{% else %}目前套用的篩選條件下沒有活動。{% endif %}清除篩選就會看到這個分頁的全部活動。{% endemptystate %}{% else %}{% emptystate "none" title="這個分頁目前沒有活動" colspan=7 %}建立活動後會列在這裡。例如「四家車行本月賣出 SUZUKI 油車，每台送機油 5 罐」：適用車行選四家、品牌 SUZUKI、能源別油車、期間本月。{% endemptystate %}{% endif %}
         {% endfor %}
       </tbody>
     </table>

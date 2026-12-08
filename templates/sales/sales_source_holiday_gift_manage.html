@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load static %}{% load site_copy %}
+{% extends "base.html" %}{% load empty_state %}{% load static %}{% load site_copy %}
 {% block head %}<link rel="stylesheet" href="{% static 'css/sales-sources.css' %}">{% endblock %}
 {% block title %}管理年節送禮名單｜車輛銷售管理{% endblock %}
 {% block page_class %}page-shell--wide{% endblock %}
@@ -46,12 +46,12 @@
               <td data-label="狀態">{% include "sales/_active_quick_toggle.html" with resource="sales-source" pk=dealer.pk is_active=dealer.active item_name=dealer.name %}</td>
             </tr>
           {% empty %}
-            <tr><td colspan="4"><div class="empty-state compact"><strong>目前沒有車行資料</strong></div></td></tr>
+            {% emptystate "none" size="small" title="還沒有車行" colspan=4 %}在「車行」新增車行後，會列在這裡勾選送禮。{% endemptystate %}
           {% endfor %}
         </tbody>
       </table>
     </div>
-    <div class="holiday-gift-no-result" data-gift-no-result hidden><strong>找不到符合關鍵字的車行</strong><span>請清除搜尋文字後再試一次。</span></div>
+    {% emptystate "filtered" size="small" title="沒有符合條件的車行" hook="gift-no-result" hidden=True live=True clear_for="[data-gift-search]" clear_label="清除搜尋" %}可以改打車行名稱、地址或電話的一部分。{% endemptystate %}
     <div class="holiday-gift-save-actions">
       <div><strong>將儲存完整名單</strong><span>未勾選的車行會從年節送禮名單移除。</span></div>
       <a class="button ghost" href="{% url 'sales_source_list' %}">取消</a>

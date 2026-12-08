@@ -19,6 +19,7 @@
 - hidden、hook（輸出 data-<hook>，給既有 JS 找）、extra_class、template（輸出成 <template>，給 empty-state.js 複製）
 """
 import re
+from urllib.parse import urlencode
 
 from django import template
 from django.template.base import token_kwargs
@@ -84,3 +85,26 @@ def do_emptystate(parser, token):
     nodelist = parser.parse(("endemptystate",))
     parser.delete_first_token()
     return EmptyStateNode(kind, kwargs, nodelist)
+
+
+# 列表頁判斷「篩選後沒結果」與組「清除篩選」網址用。keep：頁籤這類不算篩選、清除時要保留的參數（例如 "status" "tab" "scope"）；
+# 分頁與排序一律不算篩選，清除時也拿掉。
+NOT_FILTERS = {"page", "sort", "per_page"}
+
+
+@register.simple_tag(takes_context=True)
+def has_filters(context, *keep):
+    """目前網址有沒有搜尋或篩選條件（keep 與分頁、排序不算）。用法：{% has_filters "status" as filtered %}"""
+    request = context.get("request")
+    if request is None:
+        return False
+    skip = NOT_FILTERS | set(keep)
+    return any(value.strip() for key, values in request.GET.lists() if key not in skip for value in values)
+
+
+@register.simple_tag(takes_context=True)
+def clear_filters_url(context, *keep):
+    """同一頁、只留下 keep 參數的網址（清除搜尋與篩選）。用法：{% clear_filters_url "status" as clear_url %}"""
+    request = context["request"]
+    params = [(key, value) for key in keep for value in request.GET.getlist(key) if value]
+    return request.path + ("?" + urlencode(params) if params else "")

@@ -1,4 +1,4 @@
-{% extends 'base.html' %}
+{% extends 'base.html' %}{% load empty_state %}
 {% block title %}指定訂單權限｜{{ request.permission_account.username }}{% endblock %}
 {% block content %}
 {% include 'sales/permissions/_header.html' %}
@@ -6,7 +6,7 @@
   <div class="permission-section-title"><div><p class="eyebrow">訂單例外設定</p><h2>找到訂單，再決定可用功能</h2></div><span class="permission-tag">僅 admin 可修改</span></div>
   <p class="muted">一般訂單沿用帳號設定；本筆自訂後，勾選允許、未勾選禁止。恢復一般設定可能重新開放原本的權限。</p>
   <form method="get" class="permission-search"><input type="hidden" name="tab" value="orders"><label for="permission-query">訂單編號／車主姓名<input class="form-control" id="permission-query" name="q" value="{{ query }}" type="search" placeholder="輸入訂單編號或姓名" maxlength="100"></label><button class="button primary">搜尋訂單</button></form>
-  {% if query %}<div class="permission-results">{% for item in page_obj %}<a href="?tab=orders&amp;order={{ item.pk }}"><strong>{{ item.owner_name }}</strong><span>{{ item.number }}</span><span>設定權限 →</span></a>{% empty %}<p class="muted">找不到符合的訂單，請更換搜尋條件。</p>{% endfor %}</div><nav class="permission-pagination" aria-label="搜尋分頁">{% if page_obj.has_previous %}<a href="?tab=orders&amp;q={{ query|urlencode }}&amp;page={{ page_obj.previous_page_number }}">上一頁</a>{% endif %}<span>第 {{ page_obj.number }}／{{ page_obj.paginator.num_pages }} 頁</span>{% if page_obj.has_next %}<a href="?tab=orders&amp;q={{ query|urlencode }}&amp;page={{ page_obj.next_page_number }}">下一頁</a>{% endif %}</nav>{% endif %}
+  {% if query %}<div class="permission-results">{% for item in page_obj %}<a href="?tab=orders&amp;order={{ item.pk }}"><strong>{{ item.owner_name }}</strong><span>{{ item.number }}</span><span>設定權限 →</span></a>{% empty %}{% emptystate "filtered" size="small" title="沒有符合條件的訂單" heading=0 %}找不到含「{{ query }}」的訂單。可以改打車主姓名、電話或訂單編號的一部分。{% endemptystate %}{% endfor %}</div><nav class="permission-pagination" aria-label="搜尋分頁">{% if page_obj.has_previous %}<a href="?tab=orders&amp;q={{ query|urlencode }}&amp;page={{ page_obj.previous_page_number }}">上一頁</a>{% endif %}<span>第 {{ page_obj.number }}／{{ page_obj.paginator.num_pages }} 頁</span>{% if page_obj.has_next %}<a href="?tab=orders&amp;q={{ query|urlencode }}&amp;page={{ page_obj.next_page_number }}">下一頁</a>{% endif %}</nav>{% endif %}
 </section>
 {% if not request.permission_profile %}<section class="permission-panel"><h2>先確認人員身分</h2><p>此帳號尚未設定訂單資料範圍，請先完成設定，再管理指定訂單。</p><a class="button primary" href="?tab=scope">設定訂單範圍</a></section>{% endif %}
 {% if selected_order %}<section class="permission-panel">
@@ -20,6 +20,6 @@
     <div class="permission-check-grid"><label>{{ form.can_view }}<span><strong>查看訂單</strong><small>取消後禁止查看本筆訂單</small></span></label><label>{{ form.can_print }}<span><strong>列印客戶文件</strong><small>取消後連直接開啟列印網址也禁止</small></span></label></div></fieldset>
   {% include 'sales/_field.html' with field=form.reason %}<footer class="permission-save"><span class="muted">保留修改人、時間與前後設定</span><button class="button primary">儲存本筆權限</button></footer></form>{% endif %}
 </section>{% endif %}
-<section class="permission-panel"><h2>已設定的訂單</h2><div class="permission-results">{% for item in saved_grants %}<a href="?tab=orders&amp;order={{ item.order_id }}"><strong>{{ item.order.owner_name }}</strong><span>{{ item.order.number }}</span><span>{% if not item.active %}沿用一般設定{% elif item.identity_epoch != request.permission_profile.identity_epoch %}身分已異動，設定失效{% elif item.is_override %}本筆自訂{% else %}既有額外授權{% endif %} →</span></a>{% empty %}<p class="muted">尚無指定訂單設定。一般訂單依「畫面與操作」及「訂單範圍」決定權限。</p>{% endfor %}</div></section>
+<section class="permission-panel"><h2>已設定的訂單</h2><div class="permission-results">{% for item in saved_grants %}<a href="?tab=orders&amp;order={{ item.order_id }}"><strong>{{ item.order.owner_name }}</strong><span>{{ item.order.number }}</span><span>{% if not item.active %}沿用一般設定{% elif item.identity_epoch != request.permission_profile.identity_epoch %}身分已異動，設定失效{% elif item.is_override %}本筆自訂{% else %}既有額外授權{% endif %} →</span></a>{% empty %}{% emptystate "none" size="small" icon="lock" title="還沒有指定訂單設定" heading=0 %}一般訂單依「畫面與操作」及「訂單範圍」決定權限。{% endemptystate %}{% endfor %}</div></section>
 {% if events %}<details class="permission-panel"><summary>本筆訂單最近權限異動</summary>{% for event in events %}<div class="permission-audit"><strong>{{ event.created_at|date:'Y/m/d H:i' }} · {{ event.actor_name }}</strong><p>{{ event.description }}</p></div>{% endfor %}</details>{% endif %}
 {% endblock %}

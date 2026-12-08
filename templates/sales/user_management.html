@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load site_copy static %}
+{% extends "base.html" %}{% load empty_state %}{% load site_copy static %}
 {% block title %}帳號與權限｜車輛銷售管理{% endblock %}
 {% block head %}<link rel="stylesheet" href="{% static 'css/user-management.css' %}"><link rel="stylesheet" href="{% static 'css/account-overview.css' %}">{% endblock %}
 {% block page_class %}page-shell--wide{% endblock %}
@@ -72,7 +72,7 @@
         </div>
       </article>
     {% empty %}
-      <div class="empty-state"><strong>找不到符合的帳號</strong><p>{% site_text 'user_management.0e410fb07e15' %}</p></div>
+      {% clear_filters_url "status" as clear_url %}{% emptystate "filtered" title="沒有符合條件的帳號" clear_url=clear_url %}{% site_text 'user_management.0e410fb07e15' %}{% endemptystate %}
     {% endfor %}
   </div>
 </section>
@@ -82,7 +82,7 @@
   <div class="account-audit__list">
     {% for log in audit_logs %}
       <div><span class="account-audit__dot" aria-hidden="true"></span><p><strong>{{ log.description }}</strong><small>{{ log.created_at|date:"Y/m/d H:i" }} · {% if log.actor %}{{ log.actor.get_full_name|default:log.actor.username }}{% else %}系統{% endif %}</small></p></div>
-    {% empty %}<p class="muted">目前尚無帳號異動紀錄。</p>{% endfor %}
+    {% empty %}{% emptystate "none" size="small" icon="doc" title="還沒有帳號異動紀錄" %}新增帳號或修改權限後，會記在這裡。{% endemptystate %}{% endfor %}
   </div>
 </details>
 </div>

@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 
 from django.template import Context, Template, TemplateSyntaxError
-from django.test import SimpleTestCase
+from django.test import RequestFactory, SimpleTestCase
 
 TEMPLATES = Path(__file__).resolve().parents[2] / "templates"
 
@@ -23,19 +23,9 @@ LEGACY_EMPTY_STATE_TEMPLATES = {
     "sales/_ops_drawer_orders.html",
     "sales/_ops_drawer_payouts.html",
     "sales/_ops_drawer_volume_bonus.html",
-    "sales/access/home.html",
-    "sales/accessory_category_list.html",
-    "sales/accessory_product_list.html",
-    "sales/brand_registration_fee_rule_list.html",
     "sales/catalog_manage.html",
     "sales/catalog_photo_board.html",
-    "sales/customer_detail.html",
-    "sales/customer_list.html",
-    "sales/dealer_reward_campaign_list.html",
-    "sales/dealer_reward_catalog_list.html",
-    "sales/dealer_sales_program_list.html",
     "sales/form_print.html",
-    "sales/installment_company_list.html",
     "sales/intake_drafts.html",
     "sales/inventory_form.html",
     "sales/inventory_receipt_list.html",
@@ -51,13 +41,8 @@ LEGACY_EMPTY_STATE_TEMPLATES = {
     "sales/price_list_distribution_assignments.html",
     "sales/reporting/center.html",
     "sales/reporting/dealer_payouts.html",
-    "sales/sales_source_holiday_gift_manage.html",
-    "sales/sales_source_simple_list.html",
-    "sales/settlement_cost_rule_list.html",
     "sales/stock_count.html",
-    "sales/subsidy_program_list.html",
     "sales/transfer_signoff_list.html",
-    "sales/user_management.html",
     "sales/vehicle_model_batch.html",
     "sales/vehicle_model_commission.html",
     "sales/vehicle_model_copy.html",
@@ -149,6 +134,24 @@ class EmptyStateTagTests(SimpleTestCase):
         html = Template('{% include "sales/_empty_state_templates.html" %}').render(Context())
         self.assertIn('<template data-empty-state-template="filtered">', html)
         self.assertIn('<template data-empty-state-template="none">', html)
+
+
+class FilterHelperTests(SimpleTestCase):
+    def render_with(self, query, source):
+        request = RequestFactory().get("/data/things/" + query)
+        return Template("{% load empty_state %}" + source).render(Context({"request": request}))
+
+    def test_has_filters_ignores_tabs_paging_and_sort(self):
+        source = '{% has_filters "status" as filtered %}{{ filtered }}'
+        self.assertEqual(self.render_with("?status=inactive&page=2&sort=name", source), "False")
+        self.assertEqual(self.render_with("?status=inactive&q=", source), "False")
+        self.assertEqual(self.render_with("?status=inactive&q=abc", source), "True")
+        self.assertEqual(self.render_with("?brand=SUZUKI", source), "True")
+
+    def test_clear_filters_url_keeps_only_tab(self):
+        source = '{% clear_filters_url "status" as url %}{{ url }}'
+        self.assertEqual(self.render_with("?status=inactive&q=abc&page=3", source), "/data/things/?status=inactive")
+        self.assertEqual(self.render_with("?q=abc", source), "/data/things/")
 
 
 class EmptyStateAdoptionTests(SimpleTestCase):

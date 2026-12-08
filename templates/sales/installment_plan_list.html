@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load static %}{% load site_copy screen_access %}
+{% extends "base.html" %}{% load empty_state %}{% load static %}{% load site_copy screen_access %}
 {% block title %}分期｜{{ vehicle_model.name }}｜車輛銷售管理{% endblock %}
 {% block page_class %}page-shell--wide model-workspace-page{% endblock %}
 {% block head %}<link rel="stylesheet" href="{% static 'css/vehicle-models.css' %}">{% include "sales/_vehicle_model_workspace_head.html" %}{% endblock %}
@@ -129,7 +129,7 @@
           </td>
           <td><a class="button ghost small" href="?{% if status_tabs.status == 'inactive' %}status=inactive&amp;{% endif %}edit={{ plan.pk }}">編輯</a></td>
         </tr>
-      {% empty %}<tr><td colspan="4">{% if status_tabs.status == 'inactive' %}沒有已停用的分期方案版本{% else %}尚無分期方案版本{% endif %}</td></tr>{% endfor %}
+      {% empty %}{% if status_tabs.status == 'inactive' %}{% emptystate "none" size="small" title="沒有停用的分期方案版本" colspan=4 %}停用後會收在這裡，需要時可以重新啟用。{% endemptystate %}{% else %}{% emptystate "none" size="small" title="還沒有分期方案版本" colspan=4 %}建立版本後會列在這裡。{% endemptystate %}{% endif %}{% endfor %}
       </tbody>
     </table>
   </div>

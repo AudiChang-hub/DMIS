@@ -86,8 +86,6 @@
 .holiday-gift-table th:first-child, .holiday-gift-table td:first-child { width: 112px; text-align: center; }
 .holiday-gift-table label { cursor: pointer; }
 .holiday-gift-checkbox { width: 22px; height: 22px; accent-color: var(--forest); cursor: pointer; }
-.holiday-gift-no-result { display: grid; min-height: 150px; place-content: center; gap: var(--space-1); text-align: center; }
-.holiday-gift-no-result span { color: var(--muted); }
 .holiday-gift-save-actions {
   position: sticky; z-index: 8; bottom: 14px; display: flex; width: fit-content;
   margin: var(--stack-gap-sm) var(--stack-gap-sm) var(--stack-gap-sm) auto; padding: var(--space-3); align-items: center; gap: var(--space-3);

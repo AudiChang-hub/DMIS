@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load empty_state %}
 {% block title %}配件類別｜車輛銷售管理{% endblock %}
 {% block page_class %}page-shell--wide{% endblock %}
 {% block content %}
@@ -46,7 +46,7 @@
               </span>
             </td>{% endif %}
           </tr>
-          {% empty %}<tr><td colspan="5"><div class="empty-state">{% if status_tabs.status == 'inactive' %}<strong>沒有已停用的類別</strong><p>停用的類別會收在這裡。</p>{% else %}<strong>尚未建立配件類別</strong><p>在左邊「新增類別」建立第一個類別。</p>{% endif %}</div></td></tr>{% endfor %}
+          {% empty %}{% if status_tabs.status == 'inactive' %}{% emptystate "none" title="沒有停用的類別" colspan=5 %}停用後會收在這裡，需要時可以重新啟用。{% endemptystate %}{% else %}{% emptystate "none" title="還沒有配件類別" colspan=5 %}在左邊「新增類別」建立第一個類別。{% endemptystate %}{% endif %}{% endfor %}
         </tbody>
       </table>
     </div>

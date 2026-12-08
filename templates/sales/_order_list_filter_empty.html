@@ -1,2 +1,0 @@
-{# T-449：全部訂單有篩選卻 0 張時，說明是篩選條件造成的，並給清除入口（表格與手機卡片共用）。 #}
-<p class="order-filter-empty">{% if status_filter %}目前套用了狀態「{{ status_filter }}」，沒有符合的訂單。{% elif query and not list_filtered %}找不到含「{{ query }}」的訂單。{% else %}目前套用了篩選條件，沒有符合的訂單。{% endif %}</p><a class="button ghost small" href="{% url 'order_list' %}">清除所有篩選</a>

@@ -44,8 +44,8 @@ class OrderListStatusFilterT449Tests(TestCase):
         response = self.client.get(reverse("order_list"), {"status": "draft"})
         block = results(response)
         # 電腦版表格與手機版卡片兩處空狀態都要說明。
-        self.assertEqual(block.count("目前套用了狀態「草稿」，沒有符合的訂單。"), 2)
-        self.assertEqual(block.count(f'href="{reverse("order_list")}">清除所有篩選</a>'), 2)
+        self.assertEqual(block.count("目前套用了狀態「草稿」，這個條件下沒有訂單。"), 2)
+        self.assertEqual(block.count(f'href="{reverse("order_list")}" data-empty-clear>清除篩選</a>'), 2)
         self.assertNotIn("建立第一張訂單後會顯示在這裡", block)
 
     def test_status_with_results_shows_banner_without_empty_note(self):
@@ -62,8 +62,8 @@ class OrderListStatusFilterT449Tests(TestCase):
         response = self.client.get(reverse("order_list"), {"date_from": "2000-01-01", "date_to": "2000-01-02"})
         self.assertEqual(response.context["page_obj"].paginator.count, 0)
         block = results(response)
-        self.assertEqual(block.count("目前套用了篩選條件，沒有符合的訂單。"), 2)
-        self.assertEqual(block.count(f'href="{reverse("order_list")}">清除所有篩選</a>'), 2)
+        self.assertEqual(block.count("目前套用的篩選條件下沒有訂單。"), 2)
+        self.assertEqual(block.count(f'href="{reverse("order_list")}" data-empty-clear>清除篩選</a>'), 2)
 
     def test_status_only_banner_follows_mobile_chip_rule(self):
         # 手機版狀態本來就以小標籤列出（order-list-filters.js NAMES 含 status），和其他小標籤條件一樣收起橫幅。
@@ -77,5 +77,5 @@ class OrderListStatusFilterT449Tests(TestCase):
         self.assertEqual(empty_tab.context["page_obj"].paginator.count, 0)
         block = results(empty_tab)
         self.assertNotIn("沒有符合的訂單。", block)
-        self.assertIn("尚無符合條件的訂單", block)
-        self.assertIn("建立第一張訂單後會顯示在這裡", block)
+        self.assertIn("這個頁籤目前沒有訂單", block)
+        self.assertIn(">看全部訂單</a>", block)

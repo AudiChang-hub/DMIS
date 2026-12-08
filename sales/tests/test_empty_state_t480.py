@@ -14,7 +14,6 @@ LEGACY_EMPTY_STATE_TEMPLATES = {
     "sales/catalog_photo_board.html",
     "sales/inventory_form.html",
     "sales/official_catalog.html",
-    "sales/order_list.html",
 }
 RAW_EMPTY_STATE = re.compile(r'class="[^"]*\bempty-state\b')
 

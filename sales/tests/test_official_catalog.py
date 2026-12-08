@@ -192,6 +192,46 @@ class OfficialCatalogParserTests(SimpleTestCase):
         # 只有系統有色碼：沿用色名
         self.assertEqual(self._matched(official, [Color(1, "淺棕", "AF531")]), {1: "b"})
 
+    def _compared(self, official, system):
+        class Color(self.CodedColor):
+            active = True
+
+            @property
+            def label(self):
+                return " ".join(part for part in (self.name, self.code) if part)
+
+        class Model:
+            model_number = ""
+            colors = type("Colors", (), {"all": staticmethod(lambda: [Color(*args) for args in system])})
+
+        rows = service.compare_with_model({"colors": official}, Model())["rows"][1:]
+        return [(row["official"], row["system"], row["note"]) for row in rows]
+
+    def test_compare_duplicate_color_code_is_resolved_by_color_name(self):
+        # T-471：與 match_colors 一致，官網同一色碼出現多次時，卡片對照也先用色名區分，不再只取第一筆。
+        official = [service._suzuki_color("冷勁黑(YKV)", "a"), service._suzuki_color("消光黑(YKV) 23年式", "b")]
+        self.assertEqual(self._compared(official, [(1, "消光黑", "YKV")]),
+                         [("冷勁黑 YKV", "", "系統沒有"), ("消光黑 YKV", "消光黑 YKV", "")])
+        self.assertEqual(self._compared(official, [(1, "消光黑", "YKV"), (2, "冷勁黑", "YKV")]),
+                         [("冷勁黑 YKV", "冷勁黑 YKV", ""), ("消光黑 YKV", "消光黑 YKV", "")])
+
+    def test_compare_duplicate_color_code_without_unique_name_keeps_first(self):
+        official = [service._suzuki_color("冷勁黑(YKV)", "a"), service._suzuki_color("消光黑(YKV) 23年式", "b")]
+        expected = [("冷勁黑 YKV", "黑 YKV", ""), ("消光黑 YKV", "", "系統沒有")]
+        self.assertEqual(self._compared(official, [(1, "黑", "YKV")]), expected)  # 色名一筆都對不上
+        official.append(service._suzuki_color("消光黑(YKV)", "c"))
+        self.assertEqual(self._compared(official, [(1, "消光黑", "YKV")]),  # 色名對上兩筆
+                         [("冷勁黑 YKV", "消光黑 YKV", ""), ("消光黑 YKV", "", "系統沒有"), ("消光黑 YKV", "", "系統沒有")])
+
+    def test_compare_unique_or_missing_color_codes_unchanged(self):
+        official = [service._suzuki_color("冷勁黑(YKV)", "a"), service._suzuki_color("珍珠白(YPA)", "b")]
+        self.assertEqual(self._compared(official, [(1, "黑", "YKV"), (2, "冷勁黑", "YZZ")]),
+                         [("冷勁黑 YKV", "黑 YKV", ""), ("珍珠白 YPA", "", "系統沒有"), ("", "冷勁黑 YZZ", "官網沒有")])
+        official = [{"name": "淺棕", "code": "", "stem": "淺棕", "image_url": "a"},
+                    {"name": "銀-黑", "code": "", "stem": "銀", "image_url": "b"}]
+        self.assertEqual(self._compared(official, [(1, "銀"), (2, "白")]),
+                         [("淺棕", "", "系統沒有"), ("銀", "銀", ""), ("", "白", "官網沒有")])
+
     def test_suggestion_skips_same_name_with_other_displacement(self):
         class Model:
             def __init__(self, pk, name, cc, year=2026):

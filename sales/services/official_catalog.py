@@ -644,29 +644,37 @@ def suggest_vehicle_models(entry, candidates):
     return [model for _, _, model in scored]
 
 
+def _same_color_name(name, official):
+    return name in {_norm(official.get("stem")), _norm(official.get("name"))}
+
+
+def _narrow_code_hits(name, code_hits, official_colors):
+    """T-446：官網同一色碼用在多個色（例如「消光黑(YKV) 23年式」與「冷勁黑(YKV)」）時，再用色名區分；
+    唯一對上才縮小為該筆，仍分不出來就原樣回傳（不猜）。"""
+    if len(code_hits) > 1:
+        named = [index for index in code_hits if _same_color_name(name, official_colors[index])]
+        if len(named) == 1:
+            return named
+    return code_hits
+
+
 def match_colors(official_colors, system_colors):
     """回傳 {系統車色 pk: 官網車色}；只接受雙向唯一的對應，其餘不猜。"""
     candidates = {}
     for color in system_colors:
         name = _norm(color.name)
         system_code = _code_key(getattr(color, "code", ""))
-        hits, code_hits, named_code_hits = [], [], []
+        hits, code_hits = [], []
         for index, official in enumerate(official_colors):
             code = _norm(official.get("code"))
             official_code = _code_key(official.get("code"))
-            same_name = name in {_norm(official.get("stem")), _norm(official.get("name"))}
             # T-223 起色碼存在車色的色碼欄，不再寫在色名裡；兩種寫法都比對。兩邊都有色碼卻不同時，同名也不算。
             if system_code and official_code:
                 if system_code == official_code:
                     code_hits.append(index)
-                    if same_name:
-                        named_code_hits.append(index)
-            elif (code and code in name) or same_name:
+            elif (code and code in name) or _same_color_name(name, official):
                 hits.append(index)
-        # T-446：官網同一色碼用在多個色（例如「消光黑(YKV) 23年式」與「冷勁黑(YKV)」）時，再用色名區分；仍分不出來就不猜。
-        if len(code_hits) > 1 and len(named_code_hits) == 1:
-            code_hits = named_code_hits
-        candidates[color.pk] = sorted(code_hits + hits)
+        candidates[color.pk] = sorted(_narrow_code_hits(name, code_hits, official_colors) + hits)
     usage = {}
     for hits in candidates.values():
         for index in hits:
@@ -693,12 +701,24 @@ def compare_with_model(entry, model):
                  "note": model_note, "mismatch": bool(model_note)}
 
     system_colors = [color for color in model.colors.all() if color.active]
-    used, rows = set(), []
-    for official in entry.get("colors", []):
+    official_colors = entry.get("colors", [])
+    # T-471：與 match_colors 一致，官網同一色碼出現多次時先用色名區分；唯一對上的系統車色保留給該筆官網色。
+    # 分不出來（或多個系統車色搶同一筆）時不保留，照舊由第一筆同色碼的官網色取用。
+    claims = {}
+    for color in system_colors:
+        system_code = _code_key(color.code)
+        code_hits = [index for index, official in enumerate(official_colors)
+                     if system_code and _code_key(official.get("code")) == system_code]
+        narrowed = _narrow_code_hits(_norm(color.name), code_hits, official_colors)
+        if len(code_hits) > 1 and len(narrowed) == 1:
+            claims.setdefault(narrowed[0], []).append(color)
+    reserved = {index: colors[0] for index, colors in claims.items() if len(colors) == 1}
+    used, rows = {color.pk for color in reserved.values()}, []
+    for index, official in enumerate(official_colors):
         official_code = _code_key(official.get("code"))
         names = {_norm(official.get("stem")), _norm(official.get("name"))}
-        match = next((c for c in system_colors if c.pk not in used and official_code
-                      and _code_key(c.code) == official_code), None)
+        match = reserved.get(index) or next((c for c in system_colors if c.pk not in used and official_code
+                                             and _code_key(c.code) == official_code), None)
         match = match or next((c for c in system_colors if c.pk not in used and _norm(c.name) in names), None)
         if match is None:
             note = "系統沒有"

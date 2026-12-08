@@ -1,0 +1,19 @@
+# T-406：異地倉庫「維護模式」服務。平常保持停止，只在每季清理過期快照時啟動，做完立刻停止。
+#
+# - 不加 --append-only，所以可以刪除過期快照；用另一份帳密檔（.htpasswd-maintenance），
+#   帳號名稱與正式主機相同（--private-repos 只認帳號名稱對應的倉庫），但密碼不同、只有維護的人知道。
+# - 開在 8001 埠；Tailscale ACL 只允許管理裝置（tag:dmis-admin）連，正式主機連不到。
+# - 佔位符與 qnap-rest-server.compose.yml 相同：QNAP_TAILSCALE_IP、QNAP_BACKUP_SHARE。
+# - 清理指令：scripts/offsite_backup_maintenance.sh（預設只預覽，加 --apply 才刪）。
+services:
+  dmis-backup-maintenance:
+    image: restic/rest-server:0.13.0
+    restart: "no"
+    ports:
+      - "QNAP_TAILSCALE_IP:8001:8000"
+    environment:
+      DATA_DIRECTORY: /data
+      PASSWORD_FILE: /data/.htpasswd-maintenance
+      OPTIONS: "--private-repos"
+    volumes:
+      - QNAP_BACKUP_SHARE:/data

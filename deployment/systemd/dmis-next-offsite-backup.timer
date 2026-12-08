@@ -1,0 +1,12 @@
+[Unit]
+Description=Hourly DMIS Next offsite backup
+
+[Timer]
+# 每小時 15 分執行，避開 02:30 的本機每日備份；撞到備份鎖時本輪略過，下一小時再送。
+OnCalendar=*-*-* *:15:00
+RandomizedDelaySec=2m
+Persistent=true
+Unit=dmis-next-offsite-backup.service
+
+[Install]
+WantedBy=timers.target

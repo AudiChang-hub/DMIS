@@ -1,0 +1,14 @@
+# T-406：由 scripts/install_django_offsite_backup_timer.sh 把 @PROJECT_DIR@ 換成實際專案路徑後安裝。
+[Unit]
+Description=DMIS isolated restore drill from the QNAP offsite repository
+After=docker.service network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=@PROJECT_DIR@
+Environment=DMIS_DATA_ROOT=/srv/dmis-data/dmis-next
+ExecStart=/usr/bin/python3 @PROJECT_DIR@/scripts/offsite_restore_drill.py
+TimeoutStartSec=45min
+TimeoutStopSec=2min
+UMask=0077

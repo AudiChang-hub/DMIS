@@ -1,0 +1,21 @@
+# T-406：QNAP Container Station 上的「每月自動清理」容器。常駐執行，內建 crond，每月 1 日 03:30 跑一次。
+#
+# 使用前把下面兩個佔位符換掉：
+#   QNAP_BACKUP_SHARE  → 備份共用資料夾路徑，例如 /share/dmis-backup（倉庫在裡面的 dmis-prod/）
+#   QNAP_MAINT_SHARE   → 另一個只給維護用的共用資料夾，例如 /share/dmis-maint；
+#                        放 nas_maintenance.sh、維護金鑰、清理紀錄。不要掛進 rest-server 容器。
+#
+# - network_mode: none：容器不接任何網路，直接讀寫 NAS 本機的倉庫資料夾，不經過 rest-server。
+# - 第一次設定：在容器終端機執行 `sh /maint/nas_maintenance.sh enroll`，輸入救援密碼。
+# - TZ=CST-8 讓排程用台灣時間（POSIX 時區字串，不需要 tzdata）。
+services:
+  dmis-backup-maintenance:
+    image: restic/restic:0.17.3
+    restart: unless-stopped
+    network_mode: none
+    entrypoint: ["/bin/sh", "/maint/nas_maintenance.sh", "daemon"]
+    environment:
+      TZ: CST-8
+    volumes:
+      - QNAP_BACKUP_SHARE:/data
+      - QNAP_MAINT_SHARE:/maint

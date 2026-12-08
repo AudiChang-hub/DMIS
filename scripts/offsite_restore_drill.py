@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import re
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -104,6 +105,31 @@ def latest_snapshot(config):
     return snapshot["id"], parse_restic_time(snapshot["time"])
 
 
+def verify_config(manifest, restored_root):
+    """核對還原出來的設定包：每一項都在，權限、uid、gid 與備份當下相同（權限沒有變寬）。
+
+    傳回核對的項目數；不一致時丟出不含路徑的錯誤（設定包路徑本身不寫進狀態檔或 log）。
+    """
+    count = 0
+    for line in manifest.read_text(encoding="utf-8").splitlines():
+        if not line:
+            continue
+        mode, uid, gid, kind, original = line.split("\t", 4)
+        if not original.startswith("/") or "/../" in original:
+            raise ValueError("設定包權限清單格式不正確")
+        restored = restored_root / original.lstrip("/")
+        if not os.path.lexists(restored):
+            raise ValueError("設定包有項目沒有還原")
+        info = restored.lstat()
+        if kind != "l" and (stat.S_IMODE(info.st_mode) != int(mode, 8)
+                            or info.st_uid != int(uid) or info.st_gid != int(gid)):
+            raise ValueError("設定包權限與備份當下不一致")
+        count += 1
+    if count == 0:
+        raise ValueError("設定包權限清單是空的")
+    return count
+
+
 def single(paths, kind):
     paths = list(paths)
     if len(paths) != 1:
@@ -157,6 +183,9 @@ def main(environ=None):
         dump = single((work / "offsite").glob("**/upload/database.sql.gz"), "資料庫 dump")
         media = single((path for path in (work / "offsite").glob("**/media-current") if path.is_dir()), "媒體資料夾")
         media_files = len(restore_drill.file_hashes(media))
+        stage = "config"
+        manifest = single((work / "offsite").glob("**/upload/config-manifest.tsv"), "設定包權限清單")
+        config_entries = verify_config(manifest, work / "offsite")
 
         def mark(name):
             nonlocal stage
@@ -164,7 +193,7 @@ def main(environ=None):
 
         expected = restore_drill.restore_and_smoke(dump, work, network, database, app, mark)
         result.update(status="success", tables=len(expected), rows=sum(expected.values()),
-                      media_files=media_files)
+                      media_files=media_files, config_entries=config_entries)
     except Exception:
         result.update(status="failed", failed_stage=stage)
     finally:

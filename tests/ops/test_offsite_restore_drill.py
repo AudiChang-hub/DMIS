@@ -48,6 +48,19 @@ FAKE_RESTIC = textwrap.dedent("""\
         media.mkdir(parents=True)
         (media / "a.jpg").write_bytes(b"photo")
         (media / "b.jpg").write_bytes(b"photo-2")
+        # 設定包：照原本的絕對路徑還原，權限清單記錄備份當下的權限與擁有者。
+        if mode != "no-manifest":
+            uid, gid = os.getuid(), os.getgid()
+            config = target / "home/app/project"
+            (config / "secrets").mkdir(parents=True)
+            (config / ".env.django").write_text("SECRET_KEY=x")
+            (config / ".env.django").chmod(0o644 if mode == "widened" else 0o600)
+            (config / "secrets").chmod(0o700)
+            rows = [f"600\\t{uid}\\t{gid}\\tf\\t/home/app/project/.env.django",
+                    f"700\\t{uid}\\t{gid}\\td\\t/home/app/project/secrets"]
+            if mode == "config-missing":
+                rows.append(f"600\\t{uid}\\t{gid}\\tf\\t/home/app/project/secrets/gone.json")
+            (staging / "upload/config-manifest.tsv").write_text("\\n".join(rows) + "\\n")
     """)
 
 
@@ -158,6 +171,20 @@ class OffsiteRestoreDrillTests(unittest.TestCase):
 
         code, status, _ = self.run_drill(smoke=broken)
         self.assertEqual((code, status["failed_stage"]), (1, "application"))
+
+    def test_config_bundle_is_restored_with_same_permissions(self):
+        code, status, _ = self.run_drill()
+        self.assertEqual(code, 0, status)
+        self.assertEqual(status["config_entries"], 2)
+        # 狀態檔不帶設定包路徑。
+        self.assertNotIn("/home/app/project", json.dumps(status))
+
+    def test_widened_missing_or_absent_config_fails_at_config_stage(self):
+        for mode in ("widened", "config-missing", "no-manifest"):
+            with self.subTest(mode=mode):
+                code, status, calls = self.run_drill(FAKE_RESTIC_MODE=mode)
+                self.assertEqual((code, status["failed_stage"]), (1, "config"))
+                self.assertEqual(calls, [])
 
     def test_command_line_run_does_not_print_secrets(self):
         # 假的 docker：清理時查不到容器與網路，結果與 CI 有沒有 docker 無關。

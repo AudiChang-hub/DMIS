@@ -1,11 +1,10 @@
-from unittest.mock import patch
-
+from django.contrib.auth import get_user_model
 from django.core import mail
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from django.urls import reverse
 
 from sales.models import Notification, SalesOrder
-from sales.services.notifications import deliver_notification, notify, resend_pending
+from sales.services.notifications import notify
 from sales.tests import test_order_lifecycle as lifecycle
 
 
@@ -39,30 +38,20 @@ class NotificationTests(TestCase):
         self.client.post(reverse("notification_list"))
         self.assertFalse(inbox.filter(read_at__isnull=True).exists())
 
-    @override_settings(DMIS_NOTIFICATION_EMAIL_ENABLED=False, REDIS_URL="")
-    def test_email_skipped_when_channel_not_configured(self):
+    def test_recipient_with_email_only_gets_in_app_notification(self):
+        """T-476：Email 通道已移除；收件人有 email 也只建系統內通知，不寄信，通知頁不再有 Email 區塊。"""
         order = self.prepared_order(email="staff@example.test")
         with self.captureOnCommitCallbacks(execute=True):
             notify("test_event", order, "測試通知")
-        email = Notification.objects.get(channel="email")
-        self.assertEqual(email.status, Notification.Status.SKIPPED)
+        notices = Notification.objects.filter(recipient=self.user)
+        self.assertEqual(list(notices.values_list("channel", "status")),
+                         [(Notification.Channel.IN_APP, Notification.Status.SENT)])
+        self.assertFalse(Notification.objects.filter(channel=Notification.Channel.EMAIL).exists())
         self.assertEqual(len(mail.outbox), 0)
-
-    @override_settings(DMIS_NOTIFICATION_EMAIL_ENABLED=True, REDIS_URL="",
-                       EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
-    def test_email_failure_retries_then_marks_failed_and_can_resend(self):
-        order = self.prepared_order(email="staff@example.test")
-        with patch("django.core.mail.send_mail", side_effect=OSError("smtp down")):
-            with self.captureOnCommitCallbacks(execute=True):
-                notify("test_event", order, "測試通知")
-            email = Notification.objects.get(channel="email")
-            self.assertEqual((email.status, email.attempts), (Notification.Status.PENDING, 1))
-            deliver_notification(email.pk)
-            deliver_notification(email.pk)
-            email.refresh_from_db()
-            self.assertEqual((email.status, email.attempts), (Notification.Status.FAILED, 3))
-            self.assertIn("smtp down", email.last_error)
-        self.assertEqual(resend_pending(), 1)
-        email.refresh_from_db()
-        self.assertEqual(email.status, Notification.Status.SENT)
-        self.assertEqual(len(mail.outbox), 1)
+        admin = get_user_model().objects.create_superuser("notice-admin", email="admin@example.test",
+                                                          password="Test-Only-123")
+        self.client.force_login(admin)
+        page = self.client.get(reverse("notification_list"))
+        self.assertEqual(page.status_code, 200)
+        self.assertNotContains(page, "Email 發送狀況")
+        self.assertNotContains(page, 'value="resend"')

@@ -11,15 +11,4 @@
   <p class="muted">目前沒有通知。</p>
   {% endfor %}
 </section>
-{% if user.is_superuser %}
-<section class="section-block notification-inbox">
-  <div class="section-title"><div><h2>Email 發送狀況</h2><small>未設定 Email 通道時，通知只會出現在系統內。</small></div>
-  {% if email_issues %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="resend"><button class="button ghost" type="submit">重新發送待處理與失敗通知</button></form>{% endif %}</div>
-  {% for item in email_issues %}
-  <article class="notification-item"><div><strong>{{ item.title }}</strong><small class="muted">{{ item.recipient.get_username }}・{{ item.get_status_display }}・已嘗試 {{ item.attempts }} 次{% if item.last_error %}・{{ item.last_error }}{% endif %}</small></div></article>
-  {% empty %}
-  <p class="muted">沒有待發送或失敗的 Email 通知。</p>
-  {% endfor %}
-</section>
-{% endif %}
 {% endblock %}

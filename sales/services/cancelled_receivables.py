@@ -3,7 +3,7 @@
 訂單取消完成（狀態變成「已取消」：沒有已確認實收直接取消，或待退款結算完成）時，同一交易內刪除
 系統自動產生、還沒收到錢的應收列：訂金、尾款、分期撥款、平台撥款等 `system_key` 有值的收款列，
 且未確認、實收 0、沒有收款證明、沒有沖銷紀錄。已確認的實收（含已入帳的撥款列，T-96）、退款／沖銷紀錄、
-人工新增的收款列一律不動。刪除前每列完整欄位寫進 OrderChange，供 `clear_cancelled_receivables --rollback` 還原；
+人工新增的收款列一律不動。刪除前每列完整欄位寫進 OrderChange，供追溯與 `restore_cleared_receivables` 重建（原 `--rollback` 指令已於 T-476 移除）；
 已取消的訂單之後同步也不再重建這些列（`operations_sync.sync_order_operations`）。
 """
 import datetime

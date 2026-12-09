@@ -76,13 +76,14 @@ class OrderListOverpaidTests(TestCase):
         self.assertNotIn("多收應退", html)
 
     def test_installment_order_unchanged(self):
-        # 分期單照舊（T-492 同口徑）：即使 payment_summary 算得出溢收，也不在列表標多收。
+        # T-509（使用者 2026-12-09 選 B，規則改變才改本測試）：分期單也一樣，payment_summary 算得出溢收就在列表標應退。
         order = self.cash_order()
         SalesOrder.objects.filter(pk=order.pk).update(payment_type=SalesOrder.PaymentType.INSTALLMENT)
         order = SalesOrder.objects.get(pk=order.pk)
-        self.assertGreater(payment_summary(order)["customer_overpaid"], 0)
+        amount = payment_summary(order)["customer_overpaid"]
+        self.assertGreater(amount, 0)
         html = self.order_list()
-        self.assertNotIn("order-overpaid", html)
+        self.assertEqual(html.count(f'應退 <b>−${amount:,.0f}</b>'), 2)  # 電腦表格與手機卡片
         self.assertNotIn("多收應退", html)
 
     def test_cancelled_order_not_marked(self):

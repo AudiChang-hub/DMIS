@@ -2,7 +2,7 @@
 
 金額照使用者那張單（合成資料）：車價 70,000、配件 10 項 14,590、牌險 1,500、選號 1,200、已核准優惠 3,000 → 總價 84,290；
 訂金 86,000 已收妥 → 多收 1,710。尾款區應收顯示「−$1,710」、旁邊「多收，應退客人 $1,710」，右欄寫應退客人 $1,710。
-只改呈現：delivery_due、customer_due、customer_settled 與交車判斷不變（多收仍算收清、不擋交車）；分期單照舊（訂金多收另有琥珀提醒）。
+只改呈現：delivery_due、customer_due、customer_settled 與交車判斷不變（多收仍算收清、不擋交車）；分期單 T-509 起也一樣（見 InstallmentOverpaidUnchangedTests）。
 """
 import json
 from decimal import Decimal
@@ -112,11 +112,13 @@ class CashOverpaidDeliveryTests(TestCase):
 
 
 class InstallmentOverpaidUnchangedTests(t431.InstallmentFixtures):
-    def test_installment_deposit_overpaid_keeps_reminder_without_refund_row(self):
+    # T-509（使用者 2026-12-09 選 B，規則改變才改本測試）：分期單客人應付＝總價－分期金額，多退少補；
+    # 訂金多收也顯示負數應退客人，不再只有琥珀提醒（原「分期單照舊」）。
+    def test_installment_deposit_overpaid_shows_refund_instead_of_reminder(self):
         order = self.installment(deposit="5000")
         b = balance_breakdown(order)
-        self.assertEqual((b["due"], b["overpaid"], b["signed_due"]), (0, 0, 0))
+        self.assertEqual((b["due"], b["overpaid"], b["signed_due"]), (0, Decimal("1950"), Decimal("-1950")))
         ledger = t431.ledger_html(self.page(order))
-        self.assertIn(t431.DepositOverpaidA04Tests.REMINDER, ledger)
-        self.assertIn("<dt>應收</dt><dd>$0</dd>", ledger)
-        self.assertNotIn("應退客人", ledger)
+        self.assertNotIn(t431.DepositOverpaidA04Tests.REMINDER, ledger)
+        self.assertIn("多收，應退客人 $1,950", ledger)
+        self.assertNotIn("<dt>應收</dt><dd>$0</dd>", ledger)

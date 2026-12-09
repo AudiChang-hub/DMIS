@@ -36,6 +36,13 @@ def payment_summary(order, records=None):
     deposit = keyed["deposit"].expected_amount if "deposit" in keyed else (order.deposit_amount or ZERO)
     balance = keyed["balance"].expected_amount if "balance" in keyed else default_customer_balance(order)
     customer_expected = deposit + balance
+    if order.payment_type == "installment" and order.cash_receivable_v2 and balance <= ZERO and deposit > ZERO:
+        # 分期單客人應付＝總價－分期金額，多退少補（T-509，使用者 2026-12-09 選 B）：約定訂金超過客人應付時，
+        # 應收停在客人應付，超出的訂金收妥後算溢收（應退客人）。人工改過的尾款（>0）照舊。
+        from .customer_receivable import installment_payable
+        payable = installment_payable(order)
+        if payable is not None:
+            customer_expected = min(customer_expected, payable)
     lender_expected = (keyed["installment_disbursement"].expected_amount if "installment_disbursement" in keyed
                        else _expected_installment_disbursement(order)) if order.payment_type == "installment" else ZERO
     totals = {"customer": ZERO, "lender": ZERO}
@@ -156,7 +163,7 @@ def balance_breakdown(order, summary=None, records=None):
     if valuation:
         deductions.append({"label": "舊車折抵", "amount": valuation})
     # 系統建立的分期單直接讀車價分期（T-431 A-03）：倒推的值在訂金多收時會少掉多收的部分；
-    # 多收時餘數為負、應收照舊取 max(…, 0)＝delivery_due，多收由琥珀提醒說明（A-04）。舊單照舊倒推。
+    # 多收時應收照舊取 max(…, 0)＝delivery_due，畫面另顯示負數應退（T-509）。舊單照舊倒推。
     split = order.installment_split_amount if order.payment_type == "installment" and order.cash_receivable_v2 else ZERO
     if split > 0:
         deductions.append({"label": SPLIT_LABEL, "amount": split})
@@ -175,9 +182,11 @@ def balance_breakdown(order, summary=None, records=None):
              + ([("其他應收", extras, "+")] if extras else [])
              + [(row["label"], row["amount"], "-") for row in deductions]
              + [(row["label"], row["amount"], "+") for row in refund_rows])
-    # 現金單多收（T-492，使用者 2026-12-09 選 A）：訂金或已收款大於總價時，尾款區的應收顯示負數並標「多收，應退客人」。
-    # 只是呈現：due（＝delivery_due，交車判斷）仍是 0，customer_due／customer_overpaid 的意義不變；分期單照舊由 deposit_overpaid 提醒。
-    overpaid = summary["customer_overpaid"] if order.payment_type != "installment" else ZERO
+    # 多收（T-492 現金單；T-509 使用者 2026-12-09 起分期單也一樣）：尾款區的應收顯示負數並標「多收，應退客人」。
+    # 只是呈現：due（＝delivery_due，交車判斷）仍是 0，customer_due／customer_overpaid 的意義不變。
+    overpaid = summary["customer_overpaid"]
+    # 分期訂金多收的琥珀提醒（A-04）和應退不重複：已顯示應退或已登記已退客人時不再提醒（T-509 方案第 3 節）。
+    deposit_notice = "" if overpaid or refund_rows else deposit_overpaid_notice(order, records)
     fallback = []
     if not exact:
         fallback = [{"label": "客戶應收合計", "amount": summary["customer_expected"], "sign": "+"},
@@ -190,7 +199,7 @@ def balance_breakdown(order, summary=None, records=None):
         # T-495：已退客人的退還溢收；received_gross＝退款前的已確認收款（應收卡寫「已確認收款 $86,000、已退客人 $1,710」）。
         "refund_rows": refund_rows, "refunded": refunded, "received_gross": summary["customer_received"] + refunded,
         "disbursement": installment_disbursement_basis(order, records),
-        "deposit_overpaid": deposit_overpaid_notice(order, records),
+        "deposit_overpaid": deposit_notice,
     }
 
 

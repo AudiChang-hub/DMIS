@@ -77,6 +77,7 @@
 .order-hero-receipt__value em { font-style: normal; }
 .order-hero-receipt__value .is-due { color: var(--amber); }
 .order-hero-receipt__value .is-settled { color: var(--green-ink); }
+.order-hero-receipt__value .is-refund { color: var(--amber-ink); }
 .order-hero-receipt__value [hidden] { display: none; }
 @media (max-width: 600px) {
   .order-hero-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-3); }

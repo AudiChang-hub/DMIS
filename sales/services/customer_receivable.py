@@ -34,6 +34,21 @@ def default_customer_balance(order):
     return order.actual_balance or zero
 
 
+def installment_payable(order):
+    """分期單客人應付＝總價－分期金額（舊車折抵一併扣，即分期外應收），多退少補（T-509，使用者 2026-12-09：
+    「總價扣掉分期的金額就是客人要多退少補的部分」）。取代 U-06／A-04「訂金多收不算溢收」。
+
+    只適用系統建立的分期單（cash_receivable_v2、非 Excel 匯入）；其他回傳 None。分期車行單照 T-154 扣傭金
+    （`dealer_account_due`），扣完不大於 0 時差額由給付頁付給車行、不算溢收，也回傳 None。回傳值不小於 0。"""
+    if (order.payment_type != "installment" or not order.cash_receivable_v2
+            or not order.pk or hasattr(order, "legacy_snapshot")):
+        return None
+    dealer_due = dealer_account_due(order)
+    if dealer_due is not None:
+        return dealer_due if dealer_due > 0 else None
+    return max(installment_customer_part(order), Decimal("0"))
+
+
 def dealer_account_due(order, profile=None):
     """系統建立的車行單向車行收的金額（扣訂金前）＝車行結算的合計，可為負（傭金比要收的費用多，差額付給車行）。
 
@@ -91,6 +106,21 @@ def customer_balance(order):
     # 優先採用已保存的應收，包含有原因與稽核的人工調整。
     payment = order.payment_records.filter(system_key="balance").first() if order.pk else None
     return payment.expected_amount if payment is not None else default_customer_balance(order)
+
+
+def signed_customer_balance(order):
+    """尾款的顯示值，可為負（T-509，使用者 2026-12-09：「統一開放負數…該寫收就寫收、該寫退就寫退」）。
+
+    一般就是保存的尾款（customer_balance，≥0）；分期單約定訂金超過客人應付（`installment_payable`）時
+    改成「客人應付－訂金」，負數＝訂金多收、應退客人。訂單總覽「金額與付款」、訂購單、建單確認頁的尾款用；
+    判斷（交車、待辦、應收列）照舊用 customer_balance。"""
+    balance = customer_balance(order)
+    deposit = order.deposit_amount or Decimal("0")
+    if balance <= 0 and deposit > 0:
+        payable = installment_payable(order)
+        if payable is not None and deposit > payable:
+            return balance + payable - deposit
+    return balance
 
 
 def customer_receivable_total(order):

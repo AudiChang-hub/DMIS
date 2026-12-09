@@ -288,7 +288,8 @@ class IntakeBalanceA06Tests(TestCase):
             ("minus", "車價分期（由分期公司付）", f"−${money(amounts['financed'])}"),
             ("total", "分期外應收", f"${money(amounts['receivable'])}"),
             ("minus", "已收訂金2026-12-03", "−$5,000"),
-            ("due", "尾款", f"${money(amounts['balance'])}")])
+            # T-509 D10（使用者 2026-12-09 選定全站顯示負數，PM 同意改這一行）：訂金超過分期外應收時尾款印負數、註明應退。
+            ("due", "尾款（多收，應退）", f"−${money(-amounts['balance'])}")])
         self.assertEqual(self.submitted_rows(order)[0], rows)
 
     def test_dealer_orders_keep_current_screens(self):

@@ -78,6 +78,14 @@ def _money_row(label, value, *, skip_zero=False):
     return _row(label, shown, copy=raw, mono=True)
 
 
+def _balance_row(value):
+    """「金額與付款」的尾款（T-509）：多收時印負數並註明應退，複製時給帶負號的純數字。"""
+    if value >= 0:
+        return _money_row("尾款", value)
+    shown, raw = _money(-value)
+    return _row("尾款", f"−{shown}（訂金多收，應退）", copy=f"-{raw}", mono=True)
+
+
 def _display(order, field):
     if not getattr(order, field, None):
         return ""
@@ -186,6 +194,8 @@ def build_order_overview(order, *, include_finance=True):
     # 中古車（T-482）：沒有庫存車時，號碼取開單或確認車輛資料時填的；領牌步驟叫過戶。
     legacy_identifier = legacy_identifier or (order.used_vehicle_identifier if not vehicle else "")
     step = order.registration_step_name
+    from sales.services.customer_receivable import signed_customer_balance
+    signed_balance = signed_customer_balance(order)
 
     sections = [
         _section("order", "訂單", [
@@ -257,13 +267,15 @@ def build_order_overview(order, *, include_finance=True):
             _money_row("訂金", order.deposit_amount),
             _row("訂金收款日", _date(order.deposit_date) if order.deposit_amount else "", mono=True),
             _row("訂金收款方式", _display(order, "deposit_method") if order.deposit_amount else ""),
-            _money_row("尾款", order.customer_balance_due),
+            _balance_row(signed_balance),
         ]),
     ]
 
     # 分期單訂金多收的琥珀提醒（T-431 A-04）：接在「金額與付款」最下方，只顯示、不進複製內容。
+    # T-509（使用者 2026-12-09 選 B）：訂金超過客人應付時尾款已寫「−$X（訂金多收，應退）」，不再重複提醒。
     from sales.services.deposit_step import deposit_overpaid_notice
-    next(section for section in sections if section["key"] == "price")["notice"] = deposit_overpaid_notice(order)
+    next(section for section in sections if section["key"] == "price")["notice"] = (
+        "" if signed_balance < 0 else deposit_overpaid_notice(order))
 
     # 分期一律列出（現金單各欄「—」），區塊位置不因付款方式改變（T-289）。
     sections.append(_section("installment", "分期", [
@@ -448,6 +460,9 @@ def _payment_glance(order):
     due = summary["customer_due"]
     if due > 0:
         main, tone = f"尚欠 {_money(due)[0]}", "due"
+    elif summary["customer_overpaid"] > 0:
+        # 多收（T-509，使用者 2026-12-09）：寫「應退 −$X」，同全部訂單列表（T-505）。
+        main, tone = f"應退 −{_money(summary['customer_overpaid'])[0]}", "refund"
     else:
         main, tone = ("車行已付清" if dealer else "客人已收清"), "done"
     lines = [("車行應付" if dealer else "客人應收", _money(summary["customer_expected"])[0], ""),

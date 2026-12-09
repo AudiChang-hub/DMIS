@@ -621,6 +621,7 @@
 {% endif %}
 {% if workspace_finance %}<section class="section-block delivery-prep" aria-labelledby="delivery-prep-title">
   <div class="section-title"><div><p class="eyebrow">交車資料</p><h2 id="delivery-prep-title">交車前確認</h2></div>{% if order.is_electric_vehicle %}{% if order.operations.vehicle_control_confirmed_at %}<span class="archive-status done">✓ 已確認</span>{% else %}<span class="archive-status">交車時確認</span>{% endif %}{% endif %}</div>
+  <div class="section-body">{# T-483：無內距面板的內容包進 section-body，與標題同一條左緣。 #}
   <p class="muted">拿這份清單對照實車，逐項確認配件已安裝、{% if order.is_electric_vehicle %}車控、電池合約已處理、{% endif %}贈品已備齊。{% if order.is_electric_vehicle %}車控與電池合約可在這裡先確認，或完成交車時在下方一起勾選。{% endif %}</p>
   {% comment %}T-467（使用者 2026-12-08 同意示意圖）：數量｜品名｜金額，金額與贈送標示同價款明細；
   最後一列「配件總額（贈送不計）」＝價款明細的「配件」，有配件金時多一列折抵。{% endcomment %}
@@ -635,6 +636,7 @@
   </div>{% endwith %}{% endwith %}
   {# 贈品與履約拿掉後（使用者 2026-10-21 T-57），交車前確認只剩電動車的車控與電池合約。 #}
   {% if order.is_electric_vehicle %}{% include "sales/_ops_section_form.html" with section_form=operations_fulfillment_form section_key="fulfillment" fields_template="sales/_ops_fulfillment_fields.html" submit_label="儲存交車前確認" %}{% endif %}
+  </div>
 </section>{% endif %}
 {# 上傳文件可能讓領牌完成而開放交車：整個區塊跟著原地更新換新（使用者 2026-10-22 T-92）。 #}
 <section class="section-block delivery-stage" id="delivery-stage" data-inplace-region>

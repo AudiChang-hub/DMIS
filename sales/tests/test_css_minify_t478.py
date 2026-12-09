@@ -2,12 +2,15 @@
 
 瀏覽器解析後逐條相同的檢查在 tools/ui_audit/css_minify_check.py（CI 瀏覽器檢查 job）；這裡測縮小規則與儲存層。
 """
+import hashlib
 import importlib.util
+import json
 import tempfile
 from pathlib import Path
 
 from django.conf import settings
 from django.core.files.base import ContentFile
+from django.core.management import call_command
 from django.test import SimpleTestCase, override_settings
 
 from config.css_minify import minify_css
@@ -64,6 +67,47 @@ class MinifiedStorageTests(SimpleTestCase):
             storage._save("admin/css/x.css", ContentFile(css.encode()))
             self.assertEqual((Path(root) / "css" / "x.css").read_text(encoding="utf-8"), ".a {\ncolor: red;\n}\n")
             self.assertEqual((Path(root) / "admin" / "css" / "x.css").read_text(encoding="utf-8"), css)
+
+    def test_hashed_name_is_md5_of_minified_content(self):
+        """雜湊檔名要跟發布出去的（縮小後）內容一致；只改縮小邏輯時檔名也要跟著變，長快取才不會拿到舊內容。"""
+        with tempfile.TemporaryDirectory() as source, tempfile.TemporaryDirectory() as root:
+            files = {
+                "css/a.css": "/* 標題 */\n.a {\n    color: red; /* 說明 */\n}\n\n.b { background: url(b.css); }\n",
+                "css/b.css": "/* 只有註解不同 */\n.b {\n  color: blue;\n}\n",
+                "admin/css/x.css": "/* 第三方 */\n.x {\n  color: red;\n}\n",
+            }
+            for name, text in files.items():
+                path = Path(source) / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(text.encode("utf-8"))
+            storages = {
+                "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+                "staticfiles": {"BACKEND": "config.storage.MinifiedCompressedManifestStaticFilesStorage"},
+            }
+            with override_settings(STATIC_ROOT=root, STATICFILES_DIRS=[source], STORAGES=storages,
+                                   STATICFILES_FINDERS=["django.contrib.staticfiles.finders.FileSystemFinder"]):
+                call_command("collectstatic", interactive=False, verbosity=0)
+            manifest = json.loads((Path(root) / "staticfiles.json").read_text(encoding="utf-8"))["paths"]
+            for name in files:
+                with self.subTest(name):
+                    hashed = manifest[name]
+                    content = (Path(root) / hashed).read_bytes()
+                    self.assertEqual(hashed.rsplit(".", 2)[1], hashlib.md5(content).hexdigest()[:12])
+                    self.assertEqual(should_minify(name), b"/*" not in content)
+            # 原始內容的雜湊不可再拿來當檔名
+            original = files["css/b.css"].encode("utf-8")
+            self.assertNotEqual(manifest["css/b.css"].rsplit(".", 2)[1], hashlib.md5(original).hexdigest()[:12])
+            # a.css 裡引用 b.css 的網址也改寫成同一個（縮小後內容的）雜湊檔名
+            self.assertIn(f'url("{manifest["css/b.css"].split("/")[-1]}")',
+                          (Path(root) / manifest["css/a.css"]).read_text(encoding="utf-8"))
+
+    def test_file_hash_uses_minified_content_for_project_css_only(self):
+        storage = MinifiedCompressedManifestStaticFilesStorage(location=tempfile.gettempdir())
+        css = b"/* x */\n.a {\n  color: red;\n}\n"
+        minified = minify_css(css.decode()).encode()
+        self.assertEqual(storage.file_hash("css/a.css", ContentFile(css)), hashlib.md5(minified).hexdigest()[:12])
+        self.assertEqual(storage.file_hash("admin/css/a.css", ContentFile(css)), hashlib.md5(css).hexdigest()[:12])
+        self.assertIsNone(storage.file_hash("css/a.css", None))
 
     def test_production_uses_minified_storage(self):
         source = (Path(settings.BASE_DIR) / "config" / "settings.py").read_text(encoding="utf-8")

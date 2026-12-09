@@ -1,0 +1,247 @@
+/* T-489（使用者 2026-12-09）：車輛訂購單與個資同意書的網頁版面。
+   簽署頁嵌入、瀏覽器列印（@media print，A4）、伺服器 headless Chromium 轉 PDF 存檔共用這一份；
+   存檔時整份內嵌進 HTML（templates/sales/documents/archive.html），讀不到 app.css，所以參數在這裡自己定義
+   （間距、圓角刻度與 app.css 相同），也不引用任何外部資源（字型、圖片）。
+   文件是「紙」：不跟著站台深色主題變色，深色模式下仍是白底深字。
+   版面依文件本身的寬度（container query）重排：窄於 560px 一組一列，A4 與寬畫面三組一列。 */
+
+.order-doc, .order-doc-print--screen {
+  --doc-ink: #17221d;
+  --doc-muted: #5e6b64;
+  --doc-line: #cbd5cf;
+  --doc-line-strong: #9fb0a7;
+  --doc-green: #174a39;
+  --doc-green-deep: #0f3628;
+  --doc-green-2: #2d765b;
+  --doc-label: #eaf4ef;
+  --doc-due: #ddefe6;
+  --doc-terms: #fbfcfb;
+  --doc-zebra: #f6f9f7;
+  --doc-hatch: #f2f5f3;
+  --doc-hover: #f1f5f3;
+  --doc-desk: #e9eeeb;
+  --doc-red: #b23a30;
+  --doc-paper: #fff;
+  --doc-shadow: 0 1px 2px rgba(17, 21, 26, .05), 0 10px 28px rgba(17, 21, 26, .08);
+  /* 間距刻度同 app.css 的 --space-1…7；cell-* 是表格格子的內距。 */
+  --doc-space-1: 4px;
+  --doc-space-2: 8px;
+  --doc-space-3: 12px;
+  --doc-space-4: 16px;
+  --doc-space-5: 24px;
+  --doc-space-6: 32px;
+  --doc-space-7: 48px;
+  --doc-cell-y: 6px;
+  --doc-cell-x: 10px;
+  --doc-pad: clamp(16px, 4.2vw, 44px);
+  --doc-radius: 6px;
+  --doc-radius-sm: 4px;
+  --doc-radius-control: 8px;
+  --doc-text: 15px;
+  --doc-text-privacy: 16px;
+  --doc-font-sans: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "WenQuanYi Zen Hei", sans-serif;
+  --doc-font-kai: "DFKai-SB", "BiauKai", "標楷體", "Kaiti TC", "AR PL KaitiM Big5", "AR PL UKai TW", "AR PL UMing TW", serif;
+}
+
+.order-doc {
+  container-type: inline-size;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 840px;
+  margin: 0 auto;
+  padding: var(--doc-pad);
+  color: var(--doc-ink);
+  font-family: var(--doc-font-sans);
+  font-size: var(--doc-text);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+  text-align: left;
+  background: var(--doc-paper);
+  border: 1px solid var(--doc-line);
+  border-radius: var(--doc-radius);
+  box-shadow: var(--doc-shadow);
+  color-scheme: light;
+}
+.order-doc *, .order-doc *::before, .order-doc *::after { box-sizing: border-box; }
+.order-doc p { margin: 0; }
+
+/* 頁首：公司｜文件標題｜訂單資料；窄時標題在最上面。 */
+.order-doc__head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-areas: "company title meta";
+  gap: var(--doc-cell-y) var(--doc-space-5);
+  align-items: start;
+  padding-bottom: var(--doc-space-3);
+  border-bottom: 1px solid var(--doc-line);
+}
+.order-doc__company { grid-area: company; color: var(--doc-muted); font-size: .8em; line-height: 1.6; overflow-wrap: anywhere; }
+.order-doc .order-doc__company-name { margin-bottom: var(--doc-space-1); color: var(--doc-green); font-size: 1.45em; font-weight: 700; line-height: 1.3; }
+.order-doc__sep { margin: 0 .5em; color: var(--doc-line); }
+.order-doc__title-block { grid-area: title; text-align: center; }
+.order-doc__title { color: var(--doc-ink); font-size: 1.75em; font-weight: 800; line-height: 1.25; letter-spacing: .06em; white-space: nowrap; }
+.order-doc .order-doc__notice { margin-top: var(--doc-cell-y); color: var(--doc-red); font-size: .74em; line-height: 1.5; }
+.order-doc__meta { grid-area: meta; font-size: .8em; line-height: 1.7; text-align: right; }
+.order-doc .order-doc__copy {
+  display: inline-block; margin-top: var(--doc-cell-y); padding: 1px var(--doc-space-3);
+  color: var(--doc-green-2); font-weight: 700; border: 1px solid var(--doc-green-2); border-radius: var(--doc-radius-sm);
+}
+
+/* 區段標題：左側綠色短線。 */
+.order-doc__section { margin-top: var(--doc-space-4); }
+.order-doc__heading {
+  display: flex; align-items: center; gap: var(--doc-space-2); margin: 0 0 var(--doc-space-2);
+  color: var(--doc-green); font-size: 1em; font-weight: 800; line-height: 1.3; letter-spacing: .02em;
+}
+.order-doc__heading::before { content: ""; flex: none; width: var(--doc-space-1); height: 1.05em; background: var(--doc-green); border-radius: 2px; }
+
+/* 「標籤｜值」格線：用 1px 間隙露出底色當格線，內容多時整列一起撐高。 */
+.order-doc__grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px;
+  background: var(--doc-line); border: 1px solid var(--doc-line);
+}
+.order-doc__field { display: grid; grid-template-columns: 5.6em minmax(0, 1fr); min-width: 0; background: var(--doc-paper); }
+.order-doc__field.is-wide { grid-column: 1 / -1; }
+.order-doc__field.is-span2 { grid-column: span 2; }
+.order-doc__label { padding: var(--doc-cell-y) var(--doc-space-2); color: var(--doc-green); font-size: .84em; font-weight: 700; line-height: 1.45; background: var(--doc-label); }
+.order-doc__value { min-width: 0; padding: var(--doc-cell-y) var(--doc-cell-x); line-height: 1.5; overflow-wrap: anywhere; }
+.order-doc__field[data-field="balance"] .order-doc__label,
+.order-doc__field[data-field="balance"] .order-doc__value { font-weight: 800; background: var(--doc-due); }
+
+/* 舊版「車價與費用明細」 */
+.order-doc__detail { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: .92em; }
+.order-doc__detail th, .order-doc__detail td { padding: var(--doc-cell-y) var(--doc-space-2); text-align: left; vertical-align: top; overflow-wrap: anywhere; border: 1px solid var(--doc-line); }
+.order-doc__detail th { color: var(--doc-green); font-weight: 700; text-align: center; white-space: nowrap; background: var(--doc-label); }
+.order-doc__detail th:nth-child(1) { width: 4.6em; }
+.order-doc__detail th:nth-child(3) { width: 4em; }
+.order-doc__detail th:nth-child(4), .order-doc__detail th:nth-child(5) { width: 6.6em; }
+.order-doc__detail tbody tr:nth-child(even) { background: var(--doc-zebra); }
+.order-doc__detail .is-center { text-align: center; }
+.order-doc__detail .is-amount { text-align: right; white-space: nowrap; }
+
+/* 新版「價款明細」：排法同原本簽署頁上方的價款明細卡片，尾款最大。 */
+.order-doc__ledger { margin: 0; }
+.order-doc__ledger-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: var(--doc-space-4);
+  padding: var(--doc-cell-y) 2px; border-top: 1px solid var(--doc-line);
+}
+.order-doc__ledger-row:first-child { border-top: 0; }
+.order-doc__ledger-row dt { min-width: 0; overflow-wrap: anywhere; }
+.order-doc__ledger-row dd { margin: 0; font-weight: 650; text-align: right; white-space: nowrap; }
+.order-doc__hint { margin-left: .6em; color: var(--doc-muted); font-size: .78em; font-weight: 500; }
+.order-doc__ledger-row.is-item { padding: 1px 2px 1px 1.6em; color: var(--doc-muted); font-size: .88em; border-top: 0; }
+.order-doc__ledger-row.is-item dd { font-weight: 500; }
+.order-doc__ledger-row.is-item + .order-doc__ledger-row:not(.is-item) { border-top: 1px solid var(--doc-line); }
+.order-doc__ledger-row dd.is-gift { color: var(--doc-green-2); font-weight: 700; }
+.order-doc__ledger-row:is(.is-subtotal, .is-total) { font-weight: 800; border-top: 1px solid var(--doc-ink); }
+.order-doc__ledger-row.is-total dd { font-size: 1.12em; font-weight: 800; }
+.order-doc__ledger-tail .order-doc__ledger-row:first-child { border-top: 1px solid var(--doc-ink); }
+.order-doc__ledger-row.is-due {
+  margin-top: var(--doc-space-1); padding: var(--doc-space-2) var(--doc-space-3); font-size: 1.15em; font-weight: 800;
+  background: var(--doc-due); border-top: 3px double var(--doc-ink);
+}
+.order-doc__ledger-row.is-due dd { font-size: 1.4em; font-weight: 800; }
+
+/* 確認事項、附註、簽名 */
+.order-doc__terms { margin: 0; padding: 0; list-style: none; font-size: .86em; background: var(--doc-terms); border: 1px solid var(--doc-line); }
+.order-doc__terms li { padding: var(--doc-cell-y) var(--doc-cell-x); line-height: 1.55; }
+.order-doc__terms li + li { border-top: 1px solid var(--doc-line); }
+.order-doc .order-doc__note { margin-top: var(--doc-space-2); color: var(--doc-muted); font-size: .76em; }
+.order-doc__signatures { display: flex; flex-wrap: wrap; gap: var(--doc-space-4) var(--doc-space-7); margin-top: var(--doc-space-6); }
+.order-doc__sign { display: flex; flex: 1 1 15em; align-items: flex-end; gap: var(--doc-space-2); min-width: 0; }
+.order-doc__sign-label { flex: none; font-size: 1.05em; font-weight: 800; }
+.order-doc__sign-line {
+  display: flex; flex: 1; align-items: flex-end; min-width: 6em; min-height: 3.4em; padding: 0 var(--doc-space-1) 3px;
+  border-bottom: 1.5px solid var(--doc-ink);
+}
+.order-doc__sign-line img { display: block; max-width: 100%; max-height: 3.6em; }
+.order-doc__sign-placeholder {
+  flex: 1; align-self: stretch; display: grid; place-items: center; margin-bottom: -3px; padding: 0 var(--doc-space-2);
+  color: var(--doc-muted); font-size: .78em; text-align: center; border-radius: 3px 3px 0 0;
+  background: repeating-linear-gradient(135deg, var(--doc-hatch) 0 8px, var(--doc-paper) 8px 16px);
+}
+.order-doc .order-doc__esign { margin-top: var(--doc-space-3); color: var(--doc-muted); font-size: .72em; overflow-wrap: anywhere; }
+
+/* 個資同意書：楷書、置中大標題，結尾（簽名、日期）在頁面下方。 */
+.order-doc--privacy { display: flex; flex-direction: column; font-family: var(--doc-font-kai); font-size: var(--doc-text-privacy); line-height: 1.85; }
+.privacy-doc__title { padding-bottom: var(--doc-space-3); font-size: 1.6em; font-weight: 700; letter-spacing: .08em; text-align: center; border-bottom: 1px solid var(--doc-line); }
+.order-doc .privacy-doc__greeting { margin-top: var(--doc-space-5); font-size: 1.05em; }
+.order-doc .privacy-doc__intro { margin-top: var(--doc-space-3); text-align: justify; }
+.privacy-doc__plate { text-underline-offset: 3px; }
+.privacy-doc__clauses { margin: var(--doc-space-3) 0 0; padding: 0; list-style: none; text-align: justify; }
+.privacy-doc__clauses li + li { margin-top: var(--doc-space-2); }
+.privacy-doc__closing { margin-top: var(--doc-space-6); }
+.privacy-doc__regards { display: flex; gap: 4.5em; }
+.privacy-doc__sign { max-width: 24em; margin: var(--doc-space-5) 0 0 auto; }
+.order-doc .privacy-doc__date { margin-top: var(--doc-space-5); font-size: 1.1em; }
+.privacy-doc__foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--doc-space-1) var(--doc-space-4); margin-top: var(--doc-space-4); }
+.order-doc .privacy-doc__foot .order-doc__esign { margin-top: 0; }
+.order-doc .privacy-doc__number { margin-left: auto; color: var(--doc-muted); font-family: var(--doc-font-sans); font-size: .7em; }
+
+/* 文件窄時（手機）：頁首直排、資料一組一列。 */
+@container (max-width: 559px) {
+  .order-doc__head { grid-template-columns: minmax(0, 1fr); grid-template-areas: "title" "company" "meta"; }
+  .order-doc__title-block { text-align: left; }
+  .order-doc__title { font-size: 1.5em; }
+  .order-doc__meta { text-align: left; }
+  .order-doc__grid { grid-template-columns: minmax(0, 1fr); }
+  .order-doc__field.is-span2 { grid-column: auto; }
+  .order-doc__detail { font-size: .84em; }
+  .order-doc__detail th, .order-doc__detail td { padding: var(--doc-space-1); }
+  .order-doc__detail th:nth-child(1) { width: 3.6em; }
+  .order-doc__detail th:nth-child(3) { width: 3.2em; }
+  .order-doc__detail th:nth-child(4), .order-doc__detail th:nth-child(5) { width: 5.4em; }
+  .privacy-doc__title { font-size: 1.2em; letter-spacing: 0; white-space: nowrap; }
+}
+
+/* 列印頁（尚未簽署的文件）：螢幕上的工具列與文件堆疊。 */
+.order-doc-print--screen { margin: 0; color: var(--doc-ink); font-family: var(--doc-font-sans); background: var(--doc-desk); }
+.order-doc-toolbar {
+  position: sticky; top: 0; z-index: 1;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--doc-space-3) var(--doc-space-5);
+  padding: var(--doc-space-3) var(--doc-pad); background: var(--doc-paper); border-bottom: 1px solid var(--doc-line);
+}
+.order-doc-toolbar h1 { margin: 0; font-size: 1.1em; line-height: 1.4; }
+.order-doc-toolbar p { margin: 2px 0 0; color: var(--doc-muted); font-size: .875em; }
+.order-doc-toolbar__actions { display: flex; flex-wrap: wrap; gap: var(--doc-space-2); }
+.order-doc-toolbar__actions form { margin: 0; }
+.order-doc-button {
+  min-height: 44px; padding: 0 var(--doc-space-4); color: var(--doc-ink); font: inherit; font-size: .9375em; font-weight: 700;
+  background: var(--doc-paper); border: 1px solid var(--doc-line-strong); border-radius: var(--doc-radius-control); cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+.order-doc-button:hover { background: var(--doc-hover); border-color: var(--doc-muted); }
+.order-doc-button:focus-visible { outline: 3px solid var(--doc-green-2); outline-offset: 2px; }
+.order-doc-button--primary { color: var(--doc-paper); background: var(--doc-green); border-color: var(--doc-green); }
+.order-doc-button--primary:hover { background: var(--doc-green-deep); border-color: var(--doc-green-deep); }
+.order-doc-stack { display: grid; gap: var(--doc-space-6); padding: var(--doc-pad) var(--doc-pad) var(--doc-space-7); }
+@media (prefers-reduced-motion: reduce) { .order-doc-button { transition: none; } }
+
+/* ── A4 列印與存檔 PDF ────────────────────────────────────────────
+   兩聯各用一個具名頁面：每一聯從新的一頁開始，頁尾印聯別與頁次（瀏覽器支援頁邊框時）。 */
+@media print {
+  @page { size: A4; margin: 11mm 12mm 14mm; }
+  @page contract-store { @bottom-right { content: "店家留存聯　頁次：" counter(page) " / " counter(pages); color: #5e6b64; font-size: 7pt; } }
+  @page contract-customer { @bottom-right { content: "客戶留存聯　頁次：" counter(page) " / " counter(pages); color: #5e6b64; font-size: 7pt; } }
+  @page privacy { margin: 20mm 20mm 12mm; }
+  html, body { margin: 0; padding: 0; background: #fff; }
+  .order-doc-print--screen { background: #fff; }
+  .order-doc-toolbar { display: none; }
+  .order-doc-stack { display: block; padding: 0; }
+  .order-doc {
+    --doc-pad: 0;
+    max-width: none; padding: 0; font-size: 9.6pt; line-height: 1.5;
+    border: 0; border-radius: 0; box-shadow: none;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .order-doc + .order-doc { break-before: page; }
+  .order-doc--store { page: contract-store; }
+  .order-doc--customer { page: contract-customer; }
+  .order-doc__head, .order-doc__field, .order-doc__ledger-row, .order-doc__detail tr, .order-doc__terms li { break-inside: avoid; }
+  .order-doc__heading { break-after: avoid; }
+  .order-doc__detail thead { display: table-header-group; }
+  .order-doc__closing { break-inside: avoid; }
+  .order-doc__signatures { margin-top: 12mm; }
+  .order-doc--privacy { page: privacy; min-height: 262mm; font-size: 11pt; line-height: 1.75; }
+  .privacy-doc__closing { margin-top: auto; padding-top: 8mm; }
+}

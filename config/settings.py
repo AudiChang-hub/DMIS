@@ -161,6 +161,10 @@ RQ_QUEUES = {
 }
 # 訂單檔案同步到 NAS 的根目錄（容器內路徑）；留空則不同步（services/order_archive.py）。
 ORDER_ARCHIVE_DIR = os.environ.get("DMIS_ORDER_ARCHIVE_DIR", "")
+# T-489：訂購單、個資同意書簽署存檔的 PDF 產生方式。html＝網頁版面經 headless Chromium 轉 PDF（預設）；
+# reportlab＝過渡期退路，簽署頁、列印與存檔整套切回原本的 reportlab PDF 版面。轉檔逾時秒數見 sales/services/html_pdf.py。
+DMIS_DOCUMENT_PDF_ENGINE = os.environ.get("DMIS_DOCUMENT_PDF_ENGINE", "html")
+DMIS_HTML_PDF_TIMEOUT = float(os.environ.get("DMIS_HTML_PDF_TIMEOUT", "30"))
 # 台鈴官方零件圖冊（目前為測試網址）；官方換網域時只改環境變數。
 SUZUKI_PARTS_MANUAL_URL = os.environ.get("SUZUKI_PARTS_MANUAL_URL", "https://suzukimanual-rko4frxn.manus.space/")
 CHANNEL_LAYERS = {

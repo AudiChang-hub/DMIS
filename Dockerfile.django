@@ -5,7 +5,8 @@ ARG DJANGO_GID=1000
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
 
 WORKDIR /app
 
@@ -16,7 +17,11 @@ RUN apt-get update \
     && useradd --uid "${DJANGO_UID}" --gid dmis --no-create-home --home-dir /app --shell /usr/sbin/nologin dmis
 
 COPY requirements-django.txt .
-RUN pip install --no-cache-dir -r requirements-django.txt
+# T-489：簽署存檔用 headless Chromium 轉 PDF；只裝 headless shell（不含完整瀏覽器），系統函式庫由 --with-deps 補齊。
+# 瀏覽器放在 /opt（root 擁有、所有人可讀），執行時的 dmis 使用者不能改動它。
+RUN pip install --no-cache-dir -r requirements-django.txt \
+    && python -m playwright install --with-deps --only-shell chromium \
+    && rm -rf /var/lib/apt/lists/* /root/.cache
 
 # 第二層防線：即使 build context 日後擴大，也只複製 Django runtime 必要檔案。
 COPY --chown=dmis:dmis manage.py ./manage.py

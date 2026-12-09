@@ -1,0 +1,80 @@
+{% comment %}T-489：車輛訂購單網頁版（一聯）。簽署頁嵌入、瀏覽器列印、伺服器轉 PDF 存檔共用；資料來自 sales/services/order_document.py。
+新版（價款明細）與舊版（明細表）共用頁首、車主資料、確認事項與簽名區，中段依版本切換。
+part.copy_key／copy_label：列印與存檔是店家聯或客戶聯（具名頁面印聯別與頁次）；簽署頁不分聯、留空。{% endcomment %}{% with doc=part.context %}
+{% if part.copy_key %}<style>@media print { @page contract-{{ part.copy_key }} { @bottom-left { content: "{{ doc.page_footer|safe }}"; color: #5e6b64; font-size: 7pt; } } }</style>{% endif %}
+<article class="order-doc order-doc--contract{% if part.copy_key %} order-doc--{{ part.copy_key }}{% endif %}" data-order-doc="contract"{% if part.copy_label %} aria-label="車輛訂購單・{{ part.copy_label }}"{% endif %}>
+  <header class="order-doc__head">
+    <div class="order-doc__company">
+      <p class="order-doc__company-name">{{ doc.company.legal_name }}</p>
+      <p>{{ doc.company.address }}</p>
+      <p>電話：{{ doc.company.phone }}<span class="order-doc__sep" aria-hidden="true">｜</span>統編：{{ doc.company.tax_id }}</p>
+    </div>
+    <div class="order-doc__title-block">
+      <p class="order-doc__title">車 輛 訂 購 單</p>
+      <p class="order-doc__notice">本文件含個人資料<br>請妥善保管並限業務用途使用</p>
+    </div>
+    <div class="order-doc__meta">
+      <p>訂單日期：{{ doc.order.order_date|date:"Y-m-d" }}</p>
+      <p>訂單編號：{{ doc.order.number }}</p>
+      <p>列印時間：{{ doc.printed_at|date:"Y-m-d H:i" }}</p>
+      {% if part.copy_label %}<p class="order-doc__copy">{{ part.copy_label }}</p>{% endif %}
+    </div>
+  </header>
+
+  <section class="order-doc__section">
+    <h3 class="order-doc__heading">訂單與車主資料</h3>
+    <div class="order-doc__grid">{% for item in doc.info_fields %}
+      <div class="order-doc__field{% if item.span %} is-{{ item.span }}{% endif %}"{% if item.key %} data-field="{{ item.key }}"{% endif %}><span class="order-doc__label">{{ item.label }}</span><span class="order-doc__value">{% for line in item.lines %}{% if not forloop.first %}<br>{% endif %}{{ line }}{% endfor %}</span></div>{% endfor %}
+    </div>
+  </section>
+
+  {% if doc.is_ledger %}
+  <section class="order-doc__section">
+    <h3 class="order-doc__heading">汰舊／補助資料</h3>
+    <div class="order-doc__grid">{% for item in doc.subsidy_fields %}
+      <div class="order-doc__field{% if item.span %} is-{{ item.span }}{% endif %}"><span class="order-doc__label">{{ item.label }}</span><span class="order-doc__value">{{ item.lines.0 }}</span></div>{% endfor %}
+    </div>
+  </section>
+  <section class="order-doc__section order-doc__ledger-head">
+    <h3 class="order-doc__heading">{{ doc.ledger_title }}</h3>
+    <dl class="order-doc__ledger">{% for item in doc.ledger_head %}{% include "sales/documents/_ledger_row.html" %}{% endfor %}</dl>
+  </section>
+  {% else %}
+  <section class="order-doc__section">
+    <h3 class="order-doc__heading">車價與費用明細</h3>
+    <table class="order-doc__detail">
+      <thead><tr><th scope="col">類別</th><th scope="col">項目</th><th scope="col">數量</th><th scope="col">單價</th><th scope="col">小計</th></tr></thead>
+      <tbody>{% for row in doc.detail_rows %}<tr><td>{{ row.category }}</td><td>{{ row.item }}</td><td class="is-center">{{ row.quantity }}</td><td class="is-amount">{{ row.unit }}</td><td class="is-amount">{{ row.subtotal }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </section>
+  <section class="order-doc__section">
+    <h3 class="order-doc__heading">汰舊／補助資料</h3>
+    <div class="order-doc__grid">{% for item in doc.subsidy_fields %}
+      <div class="order-doc__field{% if item.span %} is-{{ item.span }}{% endif %}"><span class="order-doc__label">{{ item.label }}</span><span class="order-doc__value">{{ item.lines.0 }}</span></div>{% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {# 金額的最後一段、確認事項與簽名放在同一頁：客人簽名的那頁一定看得到總價與尾款。 #}
+  <div class="order-doc__closing">
+    {% if doc.is_ledger %}<section class="order-doc__ledger-tail">
+      <dl class="order-doc__ledger" aria-label="{{ doc.ledger_title }}合計">{% for item in doc.ledger_tail %}{% include "sales/documents/_ledger_row.html" %}{% endfor %}</dl>
+    </section>{% else %}<section class="order-doc__section">
+      <h3 class="order-doc__heading">收款資料</h3>
+      <div class="order-doc__grid">{% for item in doc.payment_fields %}
+        <div class="order-doc__field{% if item.span %} is-{{ item.span }}{% endif %}"{% if item.key %} data-field="{{ item.key }}"{% endif %}><span class="order-doc__label">{{ item.label }}</span><span class="order-doc__value">{{ item.lines.0 }}</span></div>{% endfor %}
+      </div>
+    </section>{% endif %}
+    <section class="order-doc__section">
+      <h3 class="order-doc__heading">確認事項</h3>
+      <ul class="order-doc__terms">{% for term in doc.terms %}<li>{{ term }}</li>{% endfor %}</ul>
+      <p class="order-doc__note">{{ doc.note }}</p>
+    </section>
+    <div class="order-doc__signatures">
+      <div class="order-doc__sign"><span class="order-doc__sign-label">承辦人員：</span><span class="order-doc__sign-line">{% if doc.signature %}{{ doc.signature.staff_name }}{% endif %}</span></div>
+      <div class="order-doc__sign"><span class="order-doc__sign-label">客戶簽名：</span><span class="order-doc__sign-line is-signature">{% if doc.signature %}<img src="{{ doc.signature.image }}" alt="客戶簽名">{% elif sign_preview %}<img alt="" hidden data-doc-signature><span class="order-doc__sign-placeholder" data-doc-signature-hint>在下方簽名後顯示於此</span>{% endif %}</span></div>
+    </div>
+    {% if doc.signature %}<p class="order-doc__esign">{{ doc.signature.note }}</p>{% endif %}
+  </div>
+</article>
+{% endwith %}

@@ -1,0 +1,11 @@
+<!DOCTYPE html>{% comment %}T-489：伺服器轉 PDF 存檔用。樣式內嵌、簽名是 data URL，不引用任何外部資源（html_pdf 轉檔時不連網、不跑 JavaScript）。{% endcomment %}
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>{{ title }}</title>
+<style>{{ stylesheet|safe }}</style>
+</head>
+<body class="order-doc-print">
+<main class="order-doc-stack">{% for part in parts %}{% include part.template %}{% endfor %}</main>
+</body>
+</html>

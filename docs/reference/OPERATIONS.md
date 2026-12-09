@@ -162,6 +162,20 @@ chmod +x scripts/deploy_django.sh scripts/deploy_web_bluegreen.sh scripts/backup
   - 先查是不是有請求長時間占用連線，例如大檔下載、大型報表。
   - 要關掉連線池：從 `x-web-color` 拿掉 `DJANGO_DB_POOL_*` 再部署；如果是剛啟用連線池的那一版，也可以先用 `--rollback` 回到沒有連線池的上一版。
 
+### 簽署文件轉 PDF（T-489）
+
+- 訂購單、個資同意書簽完，web 容器用 headless Chromium（Playwright 的 headless shell，裝在映像的 `/opt/ms-playwright`）把網頁版文件轉成 PDF 存檔（`sales/services/html_pdf.py`）。
+  - 同一個 web 程序同時只轉一份，逾時 30 秒（`DMIS_HTML_PDF_TIMEOUT`）。轉檔期間第二份最多等同樣的秒數，等不到就請客人再送一次。
+  - HTML、CSS、簽名圖都內嵌，瀏覽器設成離線、不跑 JavaScript，轉檔不連網。
+  - 失敗時整筆簽署不存（交易回復），簽署頁請客人重簽；daphne log 會出現 `HTML 轉 PDF 失敗` 或 `逾時`。
+- 資源：web 兩色 `mem_limit`、`pids_limit` 已依轉檔時的 Chromium 用量調整（數字與量測方式見 `docker-compose.django.prod.yml` 的 `x-web-color` 註解）。部署後在正式站簽一張測試單，唯讀量轉檔時間與容器記憶體：
+
+  ```bash
+  docker stats --no-stream dmis-next-web-blue-1 dmis-next-web-green-1
+  ```
+
+- 切回 reportlab（過渡期退路）：在 `.env.django` 加 `DMIS_DOCUMENT_PDF_ENGINE=reportlab` 後重新部署，簽署頁、列印與存檔整套回到原本的 PDF 版面；已用網頁版簽好的 PDF 照樣能看、能印。也可以直接 `--rollback` 回上一版（沒有 migration）。
+
 ## 各版退版注意
 
 - T-96 統一撥款對帳（2026-10-22）：

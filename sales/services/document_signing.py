@@ -147,7 +147,14 @@ def decode_signature(data_url):
 
 
 def build_document_pdf(order, document, signature=None, version=None):
-    """version 只對訂購單有效：新版（價款明細，預設）或舊版（明細表），見 order_contract_pdf.contract_version。"""
+    """version 只對訂購單有效：新版（價款明細，預設）或舊版（明細表），見 order_contract_pdf.contract_version。
+
+    T-489：訂購單與個資同意書預設用網頁版面轉 PDF（headless Chromium，`order_document.build_web_pdf`）；
+    過渡期設定 DMIS_DOCUMENT_PDF_ENGINE=reportlab 可切回原本的 reportlab 版。退稅同意書維持 reportlab。"""
+    from sales.services.order_document import build_web_pdf, uses_web_layout
+
+    if uses_web_layout(document):
+        return build_web_pdf(order, document, signature=signature, version=version)
     from sales.services.order_contract_pdf import build_order_contract_pdf
     from sales.services.privacy_consent_pdf import build_privacy_consent_pdf
     from sales.services.tax_consent_pdf import build_tax_consent_pdf
@@ -200,6 +207,7 @@ def sign_documents(order, *, documents, signature_png, signer_name, staff_name, 
     version 是這次簽的訂購單版本（T-467，使用者選 B：不存在訂單上），寫進訂購單的簽署事件紀錄。"""
     from sales.models import OrderEvent, SalesOrder, SignatureMethod
     from sales.services.order_contract_pdf import VERSIONS, contract_version
+    from sales.services.order_document import LAYOUT_LABEL, uses_web_layout
 
     version = contract_version(version)
 
@@ -212,8 +220,9 @@ def sign_documents(order, *, documents, signature_png, signer_name, staff_name, 
     signed_at = timezone.localtime()
     replaced = {}
     update_fields = {"updated_at"}
+    # T-489：先把每份 PDF 都產生好再寫檔；轉檔失敗（例如 Chromium 逾時）時一個檔都不留、交易整筆回復。
+    built = []
     for document in documents:
-        field = DOCUMENTS[document]["field"]
         fingerprint = order.document_fingerprint(document)
         signature = DocumentSignature(
             image=signature_png,
@@ -222,7 +231,9 @@ def sign_documents(order, *, documents, signature_png, signer_name, staff_name, 
             fingerprint=fingerprint,
             staff_name=staff_name,
         )
-        pdf = build_document_pdf(order, document, signature, version=version)
+        built.append((document, fingerprint, build_document_pdf(order, document, signature, version=version)))
+    for document, fingerprint, pdf in built:
+        field = DOCUMENTS[document]["field"]
         replaced[field] = getattr(order, field).name or ""
         getattr(order, field).save(
             f"{order.number}-{document}-esign-{signed_at:%Y%m%d%H%M%S}.pdf",
@@ -241,6 +252,7 @@ def sign_documents(order, *, documents, signature_png, signer_name, staff_name, 
                 f"經手：{staff_name}；IP：{client_ip or '未知'}；裝置：{(user_agent or '未知')[:160]}；"
                 f"內容指紋：{fingerprint}；檔案 SHA-256：{hashlib.sha256(pdf).hexdigest()}"
                 + (f"；訂購單版本：{VERSIONS[version]}" if document == "contract" else "")
+                + (f"；版面：{LAYOUT_LABEL}" if uses_web_layout(document) else "")
             ),
             actor_name=actor,
         )

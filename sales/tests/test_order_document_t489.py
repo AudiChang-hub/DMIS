@@ -8,6 +8,7 @@
 """
 import re
 import unicodedata
+import time
 from decimal import Decimal
 from io import BytesIO
 from unittest import mock
@@ -174,8 +175,19 @@ class WebDocumentTests(TestCase):
         self.assertIn("列印欣鈴退稅同意書（PDF）", html)
         self.assertIn('name="part" value="tax_consent"', html)
         self.assertIn('method="post"', html)
+        self.assertIn("data-tax-consent-notice", html)
         only_tax = self.client.get(url, {"part": ["tax_consent"]})
         self.assertEqual(only_tax["Content-Type"], "application/pdf")
+        # 「列印全部客戶簽署文件」連結（GET、不帶 part）：網頁三份之外，工具列有明顯提醒與按鈕，不會漏印退稅同意書。
+        print_all = self.client.get(url).content.decode()
+        self.assertEqual(print_all.count('data-order-doc="contract"'), 2)
+        self.assertIn('data-order-doc="privacy"', print_all)
+        self.assertIn("這張單還要印「欣鈴退稅同意書」", print_all)
+        self.assertIn('method="get"', print_all)
+        self.assertIn("order-doc-button--attention", print_all)
+        # 不需要退稅同意書的單沒有提醒。
+        SalesOrder.objects.filter(pk=order.pk).update(is_trade_in_subsidy=False)
+        self.assertNotIn("data-tax-consent-notice", self.client.get(url).content.decode())
 
     # ── 存檔 ──────────────────────────────────────
     def test_archive_html_has_no_external_resources(self):
@@ -260,6 +272,39 @@ class WebDocumentTests(TestCase):
         order.refresh_from_db()
         self.assertFalse(order.signed_contract)
         self.assertFalse(order.privacy_consent)
+        self.assertFalse(order.events.filter(event_type__endswith="_esigned").exists())
+
+    def test_timeout_fails_whole_signing_within_budget_and_saves_nothing(self):
+        """簽署在交易內轉檔（T-484 閒置交易 60 秒切斷）：每份最多 15 秒、等鎖也算在內；逾時整筆不存、請重簽。"""
+        with override_settings(DMIS_HTML_PDF_TIMEOUT=30):
+            self.assertEqual(html_pdf.timeout_seconds(), 15)
+        self.assertLess(html_pdf.MAX_TIMEOUT * 2, 40)
+        order = self.make_order()
+        self.client.force_login(self.user)
+
+        def slow_render(html, timeout_ms):
+            time.sleep(1.5)
+            return b""
+
+        try:
+            with override_settings(DMIS_HTML_PDF_TIMEOUT=0.3),                     mock.patch("sales.services.html_pdf._render", side_effect=slow_render):
+                started = time.monotonic()
+                response = self.sign(order)
+                elapsed = time.monotonic() - started
+        finally:
+            # 背景轉檔執行緒睡完才放鎖；等它結束，不影響後面的測試。
+            self.assertTrue(html_pdf._lock.acquire(timeout=5))
+            html_pdf._lock.release()
+        self.assertEqual(response.status_code, 400)
+        self.assertContains(response, "文件產生逾時", status_code=400)
+        self.assertContains(response, "這次簽名沒有存檔", status_code=400)
+        # 第一份逾時就停，不會再轉第二份：整個請求在一份的預算內結束。
+        self.assertLess(elapsed, 1.5)
+        order.refresh_from_db()
+        self.assertFalse(order.signed_contract)
+        self.assertFalse(order.privacy_consent)
+        self.assertIsNone(order.signed_contract_uploaded_at)
+        self.assertEqual(order.signed_contract_fingerprint, "")
         self.assertFalse(order.events.filter(event_type__endswith="_esigned").exists())
 
     def test_only_one_conversion_at_a_time(self):

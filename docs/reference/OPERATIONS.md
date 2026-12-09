@@ -165,7 +165,7 @@ chmod +x scripts/deploy_django.sh scripts/deploy_web_bluegreen.sh scripts/backup
 ### 簽署文件轉 PDF（T-489）
 
 - 訂購單、個資同意書簽完，web 容器用 headless Chromium（Playwright 的 headless shell，裝在映像的 `/opt/ms-playwright`）把網頁版文件轉成 PDF 存檔（`sales/services/html_pdf.py`）。
-  - 同一個 web 程序同時只轉一份，逾時 30 秒（`DMIS_HTML_PDF_TIMEOUT`）。轉檔期間第二份最多等同樣的秒數，等不到就請客人再送一次。
+  - 同一個 web 程序同時只轉一份。每份最多 15 秒，等鎖的時間也算在內（`DMIS_HTML_PDF_TIMEOUT` 只能調低）；簽署在交易內轉檔，兩份合計不超過 30 秒，低於閒置交易 60 秒的切斷（T-484）。逾時就整筆不存，請客人再送一次。
   - HTML、CSS、簽名圖都內嵌，瀏覽器設成離線、不跑 JavaScript，轉檔不連網。
   - 失敗時整筆簽署不存（交易回復），簽署頁請客人重簽；daphne log 會出現 `HTML 轉 PDF 失敗` 或 `逾時`。
 - 資源：web 兩色 `mem_limit`、`pids_limit` 已依轉檔時的 Chromium 用量調整（數字與量測方式見 `docker-compose.django.prod.yml` 的 `x-web-color` 註解）。部署後在正式站簽一張測試單，唯讀量轉檔時間與容器記憶體：

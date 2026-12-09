@@ -21,6 +21,9 @@
   --doc-hover: #f1f5f3;
   --doc-desk: #e9eeeb;
   --doc-red: #b23a30;
+  --doc-warn-bg: #fdf3e1;
+  --doc-warn-line: #d9a23a;
+  --doc-warn-ink: #6b4500;
   --doc-paper: #fff;
   --doc-shadow: 0 1px 2px rgba(17, 21, 26, .05), 0 10px 28px rgba(17, 21, 26, .08);
   /* 間距刻度同 app.css 的 --space-1…7；cell-* 是表格格子的內距。 */
@@ -214,6 +217,13 @@
 .order-doc-button:focus-visible { outline: 3px solid var(--doc-green-2); outline-offset: 2px; }
 .order-doc-button--primary { color: var(--doc-paper); background: var(--doc-green); border-color: var(--doc-green); }
 .order-doc-button--primary:hover { background: var(--doc-green-deep); border-color: var(--doc-green-deep); }
+/* 退稅同意書不在網頁裡：工具列下方整列提醒，按鈕同色，避免「列印全部」只印到網頁這幾份。 */
+.order-doc-toolbar__notice {
+  box-sizing: border-box; flex: 1 0 100%; margin: 0; padding: var(--doc-space-2) var(--doc-space-3); color: var(--doc-warn-ink); font-size: .9375em; font-weight: 700;
+  background: var(--doc-warn-bg); border: 1px solid var(--doc-warn-line); border-radius: var(--doc-radius-control);
+}
+.order-doc-button--attention { color: var(--doc-warn-ink); background: var(--doc-warn-bg); border-color: var(--doc-warn-line); }
+.order-doc-button--attention:hover { background: var(--doc-paper); border-color: var(--doc-warn-ink); }
 .order-doc-stack { display: grid; gap: var(--doc-space-6); padding: var(--doc-pad) var(--doc-pad) var(--doc-space-7); }
 @media (prefers-reduced-motion: reduce) { .order-doc-button { transition: none; } }
 

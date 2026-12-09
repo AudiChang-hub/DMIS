@@ -1,7 +1,8 @@
 """T-489：用 headless Chromium（Playwright）把網頁版文件轉成 PDF 存檔。
 
 - 同一個程序同時只轉一份：Chromium 一次約 200 MB，低規格主機的 web 容器不能同時開好幾個。
-- 逾時（預設 30 秒，DMIS_HTML_PDF_TIMEOUT）就放棄並回報錯誤，不讓簽署請求卡住。
+- 每份最多 15 秒（DMIS_HTML_PDF_TIMEOUT 只能調低）：等鎖與轉檔合計算在這 15 秒裡，逾時就放棄並回報錯誤。
+  簽署在交易內轉檔，訂購單＋個資兩份合計不超過 30 秒，低於 PostgreSQL 閒置交易 60 秒的切斷（T-484、PM 2026-12-09）。
 - HTML 與 CSS 都內嵌、簽名是 data URL；瀏覽器設成離線並擋掉所有非 data: 的請求，轉檔時不連網、不跑 JavaScript。
 - 在獨立的執行緒、自己的事件迴圈裡跑 Playwright，不受 daphne／asgiref 的事件迴圈影響。
 """
@@ -10,13 +11,15 @@ import logging
 import re
 import sys
 import threading
+import time
 import unicodedata
 from io import BytesIO
 
 from django.conf import settings
 
 logger = logging.getLogger(__name__)
-DEFAULT_TIMEOUT = 30
+DEFAULT_TIMEOUT = 15
+MAX_TIMEOUT = 15
 _lock = threading.Lock()
 CHROMIUM_ARGS = ["--disable-dev-shm-usage", "--disable-gpu", "--disable-extensions", "--no-first-run"]
 
@@ -26,7 +29,8 @@ class HtmlPdfError(RuntimeError):
 
 
 def timeout_seconds():
-    return float(getattr(settings, "DMIS_HTML_PDF_TIMEOUT", DEFAULT_TIMEOUT))
+    """每份的上限秒數；設定值超過 15 秒也只用 15 秒。"""
+    return min(float(getattr(settings, "DMIS_HTML_PDF_TIMEOUT", DEFAULT_TIMEOUT)), MAX_TIMEOUT)
 
 
 async def _block_network(route):
@@ -154,13 +158,16 @@ def _with_metadata(pdf, title, author):
 
 def html_to_pdf(html, *, title="", author=""):
     timeout = timeout_seconds()
+    deadline = time.monotonic() + timeout
     if not _lock.acquire(timeout=timeout):
         raise HtmlPdfError("目前有其他文件正在產生，請稍後再試一次。")
+    # 等鎖用掉的時間從同一份預算扣：這一份從呼叫到回傳不超過 timeout 秒。
+    remaining = max(deadline - time.monotonic(), 0.1)
     result = {}
 
     def work():
         try:
-            result["pdf"] = _render(html, int(timeout * 1000))
+            result["pdf"] = _render(html, int(remaining * 1000))
         except Exception as exc:  # noqa: BLE001 — 任何錯誤都轉成使用者看得懂的訊息，原始例外保留在 __cause__
             result["error"] = exc
         finally:
@@ -168,7 +175,7 @@ def html_to_pdf(html, *, title="", author=""):
 
     worker = threading.Thread(target=work, name="html-pdf", daemon=True)
     worker.start()
-    worker.join(timeout + 5)
+    worker.join(remaining)
     if worker.is_alive():
         logger.error("HTML 轉 PDF 逾時（%s 秒）", timeout)
         raise HtmlPdfError("文件產生逾時，請稍後再試一次。")

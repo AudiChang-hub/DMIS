@@ -2,12 +2,12 @@ Django==5.2.17
 Pillow==13.0.0
 # T-190: ID card corner detection and perspective crop (sales/services/id_card_crop.py); headless build needs no libGL.
 opencv-python-headless==4.13.0.92
-numpy==2.4.4
-psycopg[binary,pool]==3.2.9
+numpy==2.5.5
+psycopg[binary,pool]==3.3.9
 # T-477：Django 內建連線池（OPTIONS["pool"]）；固定版本，避免 extras 自動拉到新版。
-psycopg-pool==3.2.6
-whitenoise==6.9.0
-google-cloud-vision==3.10.1
+psycopg-pool==3.3.3
+whitenoise==6.12.0
+google-cloud-vision==3.16.0
 channels==4.3.2
 channels-redis==4.3.0
 daphne==4.2.3
@@ -19,10 +19,10 @@ django-rq==3.1
 rq==3.0.1
 reportlab==4.4.3
 pypdf==6.21.4
-pypdfium2==5.13.0
+pypdfium2==5.15.2
 # T-489：訂購單、個資同意書簽完用 headless Chromium 把網頁版面轉成 PDF（sales/services/html_pdf.py）；
 # 瀏覽器由 Dockerfile.django 以 `playwright install --only-shell chromium` 安裝，版本與 CI 的瀏覽器檢查相同。
-playwright==1.58.0
+playwright==1.65.3
 cryptography==50.0.0
 defusedxml==0.7.1
 openpyxl==3.1.5

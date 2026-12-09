@@ -3813,7 +3813,8 @@ def order_sign(request, pk):
         signature_png = None
         if not errors:
             try:
-                signature_png = decode_signature(request.POST.get("signature", ""))
+                signature_png = decode_signature(request.POST.get("signature", ""),
+                                                 request.POST.get("signature_scale"))
             except ValidationError as exc:
                 errors.extend(exc.messages)
         if not errors:

@@ -33,6 +33,21 @@ PRINT_PARTS = {
 MAX_SIGNATURE_BYTES = 1_500_000
 MAX_SIGNATURE_SIDE = 4000
 MIN_INK_PIXELS = 120
+MIN_INK_WIDTH = 30
+# T-506：簽名畫布倍率（前端 signature_scale）；「簽名太短」的門檻依倍率換算，檢查標準和 1 倍時一樣。
+MIN_SIGNATURE_SCALE = 1.0
+MAX_SIGNATURE_SCALE = 4.0
+
+
+def signature_scale(value):
+    """前端送來的畫布倍率，限制在 1–4；沒帶或格式不對（舊版頁面）當 1 倍。"""
+    try:
+        scale = float(value)
+    except (TypeError, ValueError):
+        return MIN_SIGNATURE_SCALE
+    if scale != scale:  # NaN
+        return MIN_SIGNATURE_SCALE
+    return min(max(scale, MIN_SIGNATURE_SCALE), MAX_SIGNATURE_SCALE)
 
 
 def _plain(value):
@@ -112,8 +127,11 @@ def document_state(order, document):
     return "missing"
 
 
-def decode_signature(data_url):
-    """只接受畫布輸出的 PNG；重新編碼並裁切空白，避免保存原始上傳內容。"""
+def decode_signature(data_url, scale=1):
+    """只接受畫布輸出的 PNG；重新編碼並裁切空白，避免保存原始上傳內容。
+
+    scale 是畫布倍率（T-506 起至少 3 倍）：墨跡像素數隨倍率平方、寬度隨倍率放大，門檻照比例換算。"""
+    scale = signature_scale(scale)
     prefix = "data:image/png;base64,"
     if not data_url or not data_url.startswith(prefix):
         raise ValidationError("請在簽名框內簽名。")
@@ -131,7 +149,7 @@ def decode_signature(data_url):
     alpha = image.getchannel("A").point(lambda value: 255 if value > 40 else 0)
     box = alpha.getbbox()
     ink = alpha.histogram()[255] if box else 0
-    if not box or ink < MIN_INK_PIXELS or box[2] - box[0] < 30:
+    if not box or ink < MIN_INK_PIXELS * scale * scale or box[2] - box[0] < MIN_INK_WIDTH * scale:
         raise ValidationError("簽名太短或空白，請完整簽名。")
     pad = 8
     box = (

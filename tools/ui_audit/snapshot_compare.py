@@ -8,7 +8,7 @@
 
 capture 選項：
   --widths 375,390,1024,1440   寬度（預設這 4 種；375／390 以手機模式拍）
-  --themes all                 主題（預設 6 種全部；逗號分隔可只拍幾種）
+  --themes all                 主題（預設 6 種外觀＋跟隨裝置的淺色 system、深色 system-dark；逗號分隔可只拍幾種）
   --limit 260                  最多爬幾頁（同一 URL 樣式最多 2 頁）
   --urls FILE                  沿用另一次的網址清單，前後兩次才比得起來
   --db-from DIR                先把同一份合成資料庫複製來用（前後比對必用；GET 頁面也可能寫入資料）
@@ -32,6 +32,10 @@ from common import ROOT, THEMES, crawl, prepare, route_of, session_key, start_se
 PORT = 8864
 WORK = Path(os.environ.get("UI_AUDIT_DB_DIR") or ROOT / "tmp" / "ui-snap-db")  # 同時跑兩支工具時用不同資料夾
 MOBILE = {375: 812, 390: 844}
+# 「跟隨裝置」主題（data-theme="system"）的顏色由作業系統深淺色決定：system 照預設淺色拍，
+# system-dark 另外模擬作業系統深色（prefers-color-scheme: dark）再拍（T-478）。
+SYSTEM_THEMES = ("system", "system-dark")
+ALL_THEMES = THEMES + SYSTEM_THEMES
 NOISE_PIXELS, NOISE_LEVEL = 80, 48
 MASK = ("[data-brand-clock], .ops-stamp, time, [data-relative-time], .home-hero h1, .deletion-review-stats__wait, "
         "input[type=datetime-local], .system-status-summary, .system-status-card p, .system-status-card small { visibility: hidden !important; }"
@@ -67,6 +71,13 @@ def restore_db(source):
 
 def slug(url):
     return (re.sub(r"[^\w-]+", "_", url.strip("/")) or "home")[:90]
+
+
+def apply_theme(page, theme):
+    """套用主題；system-dark 是 data-theme="system" 加上模擬作業系統深色，其他主題一律模擬淺色。"""
+    page.emulate_media(color_scheme="dark" if theme == "system-dark" else "light")
+    value = "system" if theme == "system-dark" else theme
+    page.evaluate("t => { document.documentElement.dataset.theme = t; void document.body.offsetHeight; }", value)
 
 
 def capture(out, widths, themes, limit, urls_file, reuse, db_from=None, port=PORT):
@@ -109,7 +120,7 @@ def capture(out, widths, themes, limit, urls_file, reuse, db_from=None, port=POR
                             failures.append(f"{width} {url} {str(error)[:80]}")
                             continue
                         for theme in themes:
-                            page.evaluate("t => { document.documentElement.dataset.theme = t; void document.body.offsetHeight; }", theme)
+                            apply_theme(page, theme)
                             path = out / theme / str(width) / f"{slug(url)}.png"
                             path.parent.mkdir(parents=True, exist_ok=True)
                             page.screenshot(path=str(path), full_page=True, animations="disabled", caret="hide")
@@ -178,7 +189,7 @@ def main():
     cmp_.add_argument("--out", type=Path)
     args = parser.parse_args()
     if args.command == "capture":
-        themes = THEMES if args.themes == "all" else tuple(t for t in args.themes.split(",") if t in THEMES)
+        themes = ALL_THEMES if args.themes == "all" else tuple(t for t in args.themes.split(",") if t in ALL_THEMES)
         capture(args.out, [int(w) for w in args.widths.split(",") if w], themes, args.limit, args.urls, args.reuse, args.db_from, args.port)
     else:
         compare(args.before, args.after, args.out)

@@ -8,7 +8,7 @@
     {% if item.order_id %}<a class="button ghost small" href="{% url 'order_detail' item.order_id %}">查看訂單</a>{% endif %}
   </article>
   {% empty %}
-  {% emptystate "none" icon="check" title="目前沒有通知" %}有需要你跟進的事時，會通知在這裡。{% endemptystate %}
+  {% emptystate "none" icon="check" heading=2 title="目前沒有通知" %}有需要你跟進的事時，會通知在這裡。{% endemptystate %}
   {% endfor %}
 </section>
 {% endblock %}

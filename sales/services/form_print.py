@@ -750,6 +750,17 @@ ID_ROW_GAP = (297 - ID_MARGIN_TOP * 2 - ID_ROWS * ID_CARD_H) / (ID_ROWS - 1)  # 
 ID_NOTE_GAP = 3.0
 ID_MARGIN_RIGHT = 5.0
 ID_SIDES = (("id_front", "front", "正面"), ("id_back", "back", "反面"))
+ID_PRINT_MAX_WIDTH = 2024  # T-491：影本卡片最寬 85.6 mm @ 600 dpi（印在 82.7 mm 約 620 dpi）；最窄照舊 CROP_WIDTH（300 dpi）
+
+
+def id_print_size(params):
+    """影本卡片的輸出像素（T-491）：照片上卡片最長邊有幾個像素就輸出幾個，夾在 1012–2024 之間，不放大也不浪費。"""
+    from sales.services import id_card_crop
+
+    corners = id_card_crop.pixel_corners(params)
+    longest = max(float(((corners[(index + 1) % 4] - corners[index]) ** 2).sum()) ** 0.5 for index in range(4))
+    width = int(min(ID_PRINT_MAX_WIDTH, max(id_card_crop.CROP_WIDTH, round(longest))))
+    return width, round(width * ID_REAL_H / ID_REAL_W)
 
 
 def id_row_top(row):
@@ -814,7 +825,7 @@ def id_copy_slots(order, row=0):
                 params, _image = id_card_crop.stored_or_auto_params(
                     file_field, saved, id_card_crop.card_side_for(order.owner_type, side), image=image)
                 slot["crop"] = params
-                slot["card"] = id_card_crop.apply_crop(image, params)
+                slot["card"] = id_card_crop.apply_crop(image, params, *id_print_size(params))
             except Exception:  # noqa: BLE001  照片缺檔或損壞：該格留白，不擋其他組。
                 slot["card"] = None
         slots.append(slot)

@@ -4,7 +4,7 @@
 
 | 問題 | 程式／畫面定位 | 主要測試 |
 | --- | --- | --- |
-| SUI 顏色、展示與篩選 | `sales/catalog_views.py`、`templates/sales/catalog.html`、`catalog_detail.html`、`catalog_manage.html`、`catalog_edit.html` | `test_catalog_color_list.py`、`test_catalog_management.py` |
+| SUI 顏色、展示與篩選 | `sales/catalog_views.py`、`templates/sales/catalog.html`、`catalog_detail.html`、`catalog_edit.html` | `test_catalog_color_list.py`、`test_catalog_management.py` |
 | 原廠車型比對（官網檢查、補圖） | `sales/official_catalog_views.py`、`sales/services/official_catalog.py`、`templates/sales/official_catalog.html` | `test_official_catalog.py` |
 | 機種沿用建立／批次調整／批次套用附加獎勵 | `sales/vehicle_model_tool_views.py`、`sales/services/vehicle_model_copy.py`、`vehicle_model_batch.py`、`vehicle_model_reward_batch.py`、`templates/sales/vehicle_model_copy.html`、`vehicle_model_batch.html`、`vehicle_model_reward_batch.html` | `test_vehicle_model_copy.py`、`test_vehicle_model_batch.py`、`test_vehicle_model_reward_batch.py` |
 | 車色／分期帶入填單 | `sales/services/catalog_selection.py` | `test_catalog_selection.py`；`tests/frontend/catalog-payment.test.cjs` |

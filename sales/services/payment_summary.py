@@ -116,7 +116,14 @@ def balance_breakdown(order, summary=None, records=None):
     extras = sum((p.expected_amount or ZERO for p in customer if p.system_key not in EXPECTED_KEYS), ZERO)
     base = summary["customer_expected"] - extras  # 訂金＋尾款的應收
     deposit_received = sum((p.received_amount or ZERO for p in customer if p.system_key == "deposit" and p.confirmed), ZERO)
-    other_received = summary["customer_received"] - deposit_received
+    # 尾款區勾「已退客人」登記的退還溢收（T-495）另列一行「已退客人 +$」，不併進「其他已收款」（否則會出現 −$-1,710）。
+    from sales.services.payment_ledger import is_overpayment_refund
+    refund_rows = [{"label": "已退客人", "amount": -(p.received_amount or ZERO), "pk": p.pk,
+                    "hint": "・".join(part for part in (p.received_on and f"{p.received_on:%Y/%m/%d}", p.payment_method,
+                                                         p.confirmed_by and f"經手 {p.confirmed_by}") if part)}
+                   for p in customer if p.confirmed and is_overpayment_refund(p)]
+    refunded = sum((row["amount"] for row in refund_rows), ZERO)
+    other_received = summary["customer_received"] - deposit_received + refunded
 
     # 配件金列列實際折抵（最多折到配件小計 0，T-305），子項加總＝配件合計。
     accessories = [(f"{line.name}{'（配件金）' if line.is_credit else ''}{f' ×{line.quantity}' if line.quantity != 1 else ''}", line.effective_total)
@@ -139,9 +146,9 @@ def balance_breakdown(order, summary=None, records=None):
     charges = [row for row in charges if row["amount"] or row.get("note")]
     charges_total = sum((row["amount"] for row in charges), ZERO)
     discount = order.approved_discount_amount or ZERO
-    # 折扣列顯示使用者填的名稱（例「配件金」「最終成交抹零」），沒填寫「已核准優惠」；訂購單、簽署頁同一規則（T-467）。
+    # 折扣列：有優惠備註（內部）就顯示備註（T-494，只限店內交車步驟），否則同訂購單、簽署頁的折扣名稱，沒填寫「已核准優惠」（T-467）。
     from sales.services.contract_ledger import discount_label
-    discount_name = discount_label(order.discount_reason)
+    discount_name = (order.discount_internal_note or "").strip() or discount_label(order.discount_reason)
     total = charges_total - discount
     valuation = order.old_vehicle_valuation or ZERO
     lender = total - valuation - base
@@ -161,21 +168,27 @@ def balance_breakdown(order, summary=None, records=None):
         deductions.append({"label": "已收訂金", "amount": deposit_received})
     if other_received:
         deductions.append({"label": "其他已收款", "amount": other_received})
-    computed = total + extras - sum((row["amount"] for row in deductions), ZERO)
+    computed = total + extras - sum((row["amount"] for row in deductions), ZERO) + refunded
     exact = lender == ZERO and charges_total == order.pre_discount_total and max(computed, ZERO) == due
     lines = ([(row["label"], row["amount"], "+") for row in charges]
              + ([(discount_name, discount, "-")] if discount else [])
              + ([("其他應收", extras, "+")] if extras else [])
-             + [(row["label"], row["amount"], "-") for row in deductions])
+             + [(row["label"], row["amount"], "-") for row in deductions]
+             + [(row["label"], row["amount"], "+") for row in refund_rows])
+    # 現金單多收（T-492，使用者 2026-12-09 選 A）：訂金或已收款大於總價時，尾款區的應收顯示負數並標「多收，應退客人」。
+    # 只是呈現：due（＝delivery_due，交車判斷）仍是 0，customer_due／customer_overpaid 的意義不變；分期單照舊由 deposit_overpaid 提醒。
+    overpaid = summary["customer_overpaid"] if order.payment_type != "installment" else ZERO
     fallback = []
     if not exact:
         fallback = [{"label": "客戶應收合計", "amount": summary["customer_expected"], "sign": "+"},
                     {"label": "已收款", "amount": summary["customer_received"], "sign": "-"}]
     return {
-        "due": due, "exact": exact, "charges": charges, "charges_total": charges_total, "discount": discount,
+        "due": due, "overpaid": overpaid, "signed_due": due - overpaid, "exact": exact, "charges": charges, "charges_total": charges_total, "discount": discount,
         "discount_label": discount_name,
         "total": total, "extras": extras, "deductions": deductions, "lines": lines if exact else [], "fallback": fallback,
         "received": summary["customer_received"],
+        # T-495：已退客人的退還溢收；received_gross＝退款前的已確認收款（應收卡寫「已確認收款 $86,000、已退客人 $1,710」）。
+        "refund_rows": refund_rows, "refunded": refunded, "received_gross": summary["customer_received"] + refunded,
         "disbursement": installment_disbursement_basis(order, records),
         "deposit_overpaid": deposit_overpaid_notice(order, records),
     }

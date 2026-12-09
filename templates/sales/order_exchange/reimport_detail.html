@@ -25,7 +25,7 @@
       </tr>{% endfor %}</tbody>
     </table>
   </div>
-  {% else %}<div class="section-body">{% emptystate "none" icon="check" size="small" title="沒有需要寫入的欄位" %}{% endemptystate %}</div>{% endif %}
+  {% else %}<div class="section-body">{% emptystate "none" icon="check" size="small" title="沒有需要寫入的欄位" %}這次上傳的檔案和系統資料一樣，沒有欄位被修改。要再改，修改 Excel 後按右上角「重新上傳」。{% endemptystate %}</div>{% endif %}
 </section>
 {% else %}
 

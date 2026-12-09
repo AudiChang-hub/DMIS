@@ -86,3 +86,56 @@ test('建議確認裁切：needs_review 且非手動才標', () => {
   assert.equal(needsReview({...full(0), mode: 'auto', needs_review: false}), false);
   assert.equal(label({...full(2), mode: 'auto', needs_review: false}), '已自動轉正 180°');
 });
+
+// T-491：調整視窗的「裁切後預覽」模糊。
+test('預覽 canvas 寬度用內容寬（不含 1px 邊框）乘螢幕倍率，畫素和畫面 1:1', () => {
+  const {previewCanvasWidth} = require('../../static/js/id-crop-editor.js');
+  const preview = {clientWidth: 393, getBoundingClientRect: () => ({width: 395})};
+  assert.equal(previewCanvasWidth(preview, 1), 393);
+  assert.equal(previewCanvasWidth(preview, 1.25), 491);
+  assert.equal(previewCanvasWidth({clientWidth: 0, getBoundingClientRect: () => ({width: 0})}, 2), 1);
+});
+
+test('輸出比來源小很多時先用高品質縮圖預縮一層再取樣；接近原尺寸時直接取樣', () => {
+  const made = [];
+  const fakeCanvas = () => {
+    const canvas = {width: 0, height: 0};
+    canvas.getContext = () => {
+      const context = {
+        drawImage(source) { canvas.drawnFrom = source; canvas.smoothing = context.imageSmoothingQuality; },
+        // 原圖快照讀回 128，預縮層讀回 77：輸出是 77 就表示取樣用的是預縮層。
+        getImageData: (x, y, width, height) => ({data: new Uint8ClampedArray(width * height * 4).fill(canvas.drawnFrom?.getContext ? 77 : 128)}),
+        createImageData: (width, height) => ({data: new Uint8ClampedArray(width * height * 4)}),
+        putImageData(output) { canvas.output = output.data; },
+        setTransform() {},
+      };
+      return context;
+    };
+    made.push(canvas);
+    return canvas;
+  };
+  const previous = global.document;
+  global.document = {createElement: () => fakeCanvas()};
+  try {
+    const {renderCard} = require('../../static/js/id-crop-editor.js');
+    const whole = {v: 1, corners: [[0, 0], [1, 0], [1, 1], [0, 1]], turn: 0};
+
+    const small = Object.assign(fakeCanvas(), {width: 100, height: 63});
+    const before = made.length;
+    assert.equal(renderCard({naturalWidth: 800, naturalHeight: 600, complete: true, currentSrc: 'https://example.test/a'}, whole, small), true);
+    const level = made.slice(before).find(canvas => canvas.drawnFrom?.getContext);
+    assert.ok(level, '應建立預縮層');
+    assert.equal(level.width, 200);  // 輸出 100 ÷ 卡片 800 × 2 倍超取樣
+    assert.equal(level.height, 150);
+    assert.equal(level.smoothing, 'high');
+    assert.equal(small.output[0], 77);
+
+    const large = Object.assign(fakeCanvas(), {width: 700, height: 441});
+    const count = made.length;
+    assert.equal(renderCard({naturalWidth: 800, naturalHeight: 600, complete: true, currentSrc: 'https://example.test/b'}, whole, large), true);
+    assert.equal(made.length - count, 1);  // 只有原圖快照，沒有預縮層
+    assert.equal(large.output[0], 128);
+  } finally {
+    global.document = previous;
+  }
+});

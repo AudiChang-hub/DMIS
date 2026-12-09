@@ -143,6 +143,11 @@ chmod +x scripts/deploy_django.sh scripts/deploy_web_bluegreen.sh scripts/backup
 - **worker 連線（T-484）**：RQ worker 用 `sales.rq_worker.DjangoSimpleWorker`，每個 job 前後各呼叫一次 `close_old_connections()`，所以每個 job 都用新連線，閒置時不佔連線。
   - 原本的 `rq.worker.SimpleWorker` 在同一個程序裡跑 job，Django 只在 request 前後關連線，第一個 job 開的連線會一直留著。資料庫重啟後，之後每個 job 都會失敗，直到 worker 重啟。
   - 只開 `CONN_HEALTH_CHECKS` 沒有用：沒有呼叫 `close_old_connections()` 就不會重做健康檢查。
+- **worker 排程（T-496）**：三個 worker 的指令都帶 `--with-scheduler`（`docker-compose.django.yml`）。`Retry(interval=...)` 的重試、`enqueue_in`／`enqueue_at` 的 job 都先進排程區（ScheduledJobRegistry），由 scheduler 到時間搬回佇列；沒開就永遠不會執行。
+  - scheduler 是 worker 另外 fork 的子程序，只讀寫 Redis，不開資料庫連線。
+  - 每個佇列一把 Redis 鎖（`rq:scheduler-lock:<佇列>`），同一佇列同時只有一個 scheduler 在搬；多個 worker 都帶這個參數也不會重複搬。
+  - 確認有啟動：worker log 會有 `Scheduler for <佇列> started with PID ...`。
+  - 上線後，之前卡在排程區、時間已過的 job 會被立刻搬回佇列補跑一次。
 - **交易閒置逾時（T-484）**：web、三個 worker 都設 `DJANGO_DB_IDLE_IN_TRANSACTION_TIMEOUT: "60"`（`docker-compose.django.yml`）。交易中兩個查詢之間閒置超過 60 秒，PostgreSQL 就關掉那條連線，避免忘了結束的交易一直佔住連線和鎖。
   - 只計算交易中的閒置空檔，不限制交易總長度，也不中斷正在執行的查詢；持續下查詢的長匯入、匯出不受影響。
   - 這個值用連線參數 `options` 帶給 PostgreSQL。設了 `options` 後 libpq 會忽略 `PGOPTIONS`，所以 settings 會把 `PGOPTIONS` 併在前面；部署跑 migration 時的 `lock_timeout` 靠它生效。

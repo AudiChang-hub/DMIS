@@ -50,10 +50,6 @@ class CatalogFilterDesktopPageTests(TestCase):
             with self.subTest(params=params):
                 self.assertEqual(self.form_tag(**params).group(1), "card stacked-form catalog-filter")
 
-    def test_catalog_manage_form_is_untouched(self):
-        manage = (TEMPLATES / "catalog_manage.html").read_text(encoding="utf-8")
-        self.assertNotIn("has-catalog-filters", manage)
-
 
 class CatalogFilterDesktopCssTests(SimpleTestCase):
     def test_desktop_rules_put_clear_beside_the_help_text(self):

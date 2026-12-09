@@ -1,0 +1,4 @@
+{% load sales_format %}{% comment %}「應收怎麼算」最後一列（T-492，使用者 2026-12-09 選 A）：現金單多收時應收印負數並標「多收，應退客人」；
+交車判斷仍以 b.due（0）為準，這裡只是呈現。{% endcomment %}{% if b.overpaid %}
+      <div class="ledger__row is-due is-refund"><dt>應收<span class="ledger__hint">多收，應退客人 ${{ b.overpaid|number_with_commas }}</span></dt><dd>{{ b.signed_due|signed_money }}</dd></div>{% else %}
+      <div class="ledger__row is-due"><dt>應收</dt><dd>${{ b.due|number_with_commas }}</dd></div>{% endif %}

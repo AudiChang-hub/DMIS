@@ -78,8 +78,8 @@ jobs:
             echo "migrations=false" >> "$GITHUB_OUTPUT"
           fi
           # 瀏覽器版面與無障礙檢查（T-405 U1，題 5 A 案）：只在改到畫面相關檔案時跑——樣板、靜態檔、
-          # sales 底下檔名含 views 的 Python（不含測試），以及檢查工具與本 workflow 自己。
-          UI_PATHS='^(templates/|static/|sales/([^/]+/)*[^/]*views[^/]*\.py$|tools/ui_audit/|\.github/workflows/ci\.yml$)'
+          # sales 底下檔名含 views 的 Python（不含測試）、發布時縮小 CSS 的程式（T-478），以及檢查工具與本 workflow 自己。
+          UI_PATHS='^(templates/|static/|sales/([^/]+/)*[^/]*views[^/]*\.py$|config/(css_minify|storage)\.py$|tools/ui_audit/|\.github/workflows/ci\.yml$)'
           UI_CHANGED="$(printf '%s\n' "$CHANGED" | grep -Ev '^sales/tests/' | grep -E "$UI_PATHS" || true)"
           if [[ -n "$UI_CHANGED" ]]; then
             echo "ui=true" >> "$GITHUB_OUTPUT"
@@ -326,6 +326,10 @@ jobs:
 
       - name: Install Chromium for Playwright
         run: python -m playwright install --with-deps chromium
+
+      # T-478：發布時縮小 CSS（config/css_minify.py）後，Chromium 解析出的每條規則必須和原檔完全相同。
+      - name: Check CSS minification keeps every rule
+        run: python tools/ui_audit/css_minify_check.py
 
       - name: Install pinned axe-core
         run: |

@@ -292,12 +292,30 @@ def delivery_balance_payload(request, order, summary, collect_balance):
     breakdown = delivery_breakdown(order, summary, collect_balance)
     if breakdown is None:
         return {}
-    context = {'order': order, 'balance_breakdown': breakdown}
+    context = {'order': order, 'balance_breakdown': breakdown,
+               'overpaid_refund': overpaid_refund_context(request, order, breakdown, summary)}
     return {
         'delivery_due': str(breakdown['due']),
+        # T-492：現金單多收應退的金額（只給尾款區顯示負數與「應退客人」用，delivery_due 的意義不變）。
+        'delivery_overpaid': str(breakdown['overpaid']),
         'delivery_ledger_html': render_to_string('sales/_delivery_balance_ledger.html', context, request=request),
         'delivery_overview_html': render_to_string('sales/_delivery_due_overview.html', context, request=request),
     }
+
+
+def overpaid_refund_context(request, order, breakdown, summary):
+    """交車頁尾款區的「已退客人」（T-495，使用者 2026-12-09 選 A）：多收（T-492 的 overpaid）或已登記退還溢收時才顯示。
+
+    沿用退還溢收（payment_overpayment_refund）的權限：訂單作業操作＋財務編輯；沒權限只看已退紀錄。取消類訂單由取消結算處理，不列。"""
+    from sales.forms import OverpaymentRefundForm
+
+    if breakdown is None or order.is_cancelled_sale or not (breakdown['overpaid'] or breakdown.get('refund_rows')):
+        return None
+    can_edit = bool(can_edit_finance(request.user)
+                    and policy_for(request).route('payment_overpayment_refund', 'POST', kwargs={'pk': order.pk}))
+    form = (OverpaymentRefundForm(order, summary, user=request.user, auto_id='overpaid_refund_%s')
+            if can_edit and breakdown['overpaid'] else None)
+    return {'form': form, 'rows': breakdown.get('refund_rows', []), 'can_edit': can_edit}
 
 
 def can_collect_balance(request):

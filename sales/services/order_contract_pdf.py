@@ -19,7 +19,7 @@ from sales.services.money import fmt
 from sales.services.pdf_signature import draw_signature_image, draw_signature_note
 from sales.services.registration_fee import registration_rate_label
 from sales.services.site_copy import print_copy
-from sales.services.used_vehicle import detail_vehicle_text
+from sales.services.used_vehicle import detail_vehicle_text, is_used_vehicle_model
 from sales.services.print_company import validate_header
 
 
@@ -562,12 +562,9 @@ def draw_order_copy(c, order, copy_label, first_page, total_pages, printed_at, s
         [
             p("<b>車型／車色</b>"),
             p(
-                f"{safe(order.vehicle_model.brand)} "
-                f"{safe(order.vehicle_model.name)}／{safe(order.color.label)}"
-                # 中古車（T-443）：另印引擎／車身號碼與車牌（有填才印）。
-                + "".join(f"<br/>{label} {safe(value)}" for label, value in (
-                    ("引擎／車身號碼", order.used_vehicle_identifier), ("車牌", order.final_plate_number))
-                    if order.is_used_transaction and value)
+                # 中古車專用車型的品牌是佔位的「中古車」，不印（T-488，使用者 2026-12-09；交易類型已寫中古車交易）。
+                ("" if is_used_vehicle_model(order.vehicle_model) else f"{safe(order.vehicle_model.brand)} ")
+                + f"{safe(order.vehicle_model.name)}／{safe(order.color.label)}"
             ),
             p("<b>交車方式</b>"),
             p(
@@ -603,21 +600,50 @@ def draw_order_copy(c, order, copy_label, first_page, total_pages, printed_at, s
         ],
     ]
     info_widths = [19 * mm, 45 * mm, 19 * mm, 32 * mm, 19 * mm, 52 * mm]
+    info_minimums = [7 * mm, 7 * mm, 8 * mm, 8 * mm, 12 * mm]
+    # 每列的合併範圍（欄位 → 合併到第幾欄）；戶籍地址與備註的值橫跨第 2～6 欄。
+    info_spans = {2: {1: 5}, 4: {1: 5}}
+    info_styles = []
+    if order.is_used_transaction:
+        # 中古車（T-443；T-488 使用者 2026-12-09 決定各自獨立欄位）：引擎／車身號碼與車牌另起一列、
+        # 排在車型／車色之下，不接在車型格裡；沒填印「—」。標籤欄 19 mm 放不下一行，分兩行。
+        # 新車單沒有這一列，表格完全不變。
+        info_data.insert(4, [
+            p("<b>引擎／<br/>車身號碼</b>"),
+            p(safe(order.used_vehicle_identifier), wrap_style),
+            p("<b>車牌</b>"),
+            p(safe(order.final_plate_number), wrap_style),
+            "",
+            "",
+        ])
+        info_minimums.insert(4, 8 * mm)
+        info_spans = {2: {1: 5}, 4: {3: 5}, 5: {1: 5}}
+        info_styles = [("BACKGROUND", (2, 4), (2, 4), GREEN_LIGHT)]
+    # 每列至少維持原本列高，內容放不下時撐高該列（T-488）：付款方式多筆、長地址、長備註、長送達地點等。
+    # 固定列高時 ReportLab 不撐高，置中的文字會往上下溢出蓋到鄰列。合併儲存格用合併後的寬度量。
+    info_heights = []
+    for index, (row, minimum) in enumerate(zip(info_data, info_minimums)):
+        spans = info_spans.get(index, {})
+        cells, widths, column = [], [], 0
+        while column < len(row):
+            end = spans.get(column, column)
+            cells.append(row[column])
+            widths.append(sum(info_widths[column:end + 1]))
+            column = end + 1
+        info_heights.append(fitted_row_height(cells, widths, minimum))
     y = draw_table(
         c,
         info_data,
         info_widths,
         y,
-        # 付款方式多筆時每筆一行，第 2 列依內容撐高。
-        row_heights=[7 * mm, fitted_row_height(info_data[1], info_widths), 8 * mm, 8 * mm, 12 * mm],
+        row_heights=info_heights,
         styles=[
             ("BACKGROUND", (0, 0), (0, -1), GREEN_LIGHT),
             ("BACKGROUND", (2, 0), (2, 3), GREEN_LIGHT),
             ("BACKGROUND", (4, 0), (4, 3), GREEN_LIGHT),
-            ("SPAN", (1, 2), (5, 2)),
-            ("BACKGROUND", (1, 2), (5, 2), white),
-            ("SPAN", (1, 4), (5, 4)),
-            ("BACKGROUND", (1, 4), (5, 4), white),
+            *[command for row, spans in info_spans.items() for start, end in spans.items() for command in (
+                ("SPAN", (start, row), (end, row)), ("BACKGROUND", (start, row), (end, row), white))],
+            *info_styles,
         ],
     )
     if version == VERSION_LEDGER:

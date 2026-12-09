@@ -1,0 +1,42 @@
+{% load sales_format %}{% comment %}交車頁尾款區的「已退客人」（T-495，使用者 2026-12-09 選 A）：多收退給客人後在這裡勾選登記。
+登記＝新增一筆「退還溢收」退款列（負數實收），經手人記在退款列、登記的人記在處理紀錄；日期可補填過去、不可晚於今天。
+勾錯可撤回：刪除該筆退還溢收、處理紀錄留原內容。權限同退還溢收（訂單作業操作＋財務編輯）。{% endcomment %}
+{% with r=overpaid_refund %}
+<div class="overpaid-refund" data-overpaid-refund>
+  {% for row in r.rows %}
+  {% if r.can_edit %}<form method="post" action="{% url 'payment_overpayment_refund' order.pk %}" class="deposit-step is-received overpaid-refund__done">
+    {% csrf_token %}<input type="hidden" name="return_to" value="delivery"><input type="hidden" name="action" value="withdraw"><input type="hidden" name="payment" value="{{ row.pk }}">{% else %}
+  <div class="deposit-step is-received overpaid-refund__done">{% endif %}
+    <div class="deposit-receipt overpaid-refund__status">
+      <span class="deposit-receipt__copy">
+        <strong class="deposit-receipt__title">已退客人 ${{ row.amount|number_with_commas }}</strong>
+        <small class="deposit-receipt__hint">{{ row.hint }}{% if r.can_edit %}；勾錯可撤回{% endif %}</small>
+      </span>
+      <span class="overpaid-refund__mark" aria-hidden="true"></span>
+    </div>
+    {% if r.can_edit %}<button class="button danger-outline overpaid-refund__withdraw" type="submit" data-confirm="撤回後這筆退還溢收會刪除，應收回到多收應退；處理紀錄會留下原內容。確定撤回嗎？">勾錯了，撤回</button>
+  </form>{% else %}
+  </div>{% endif %}
+  {% endfor %}
+  {% if r.form %}{% with form=r.form %}
+  <form method="post" action="{% url 'payment_overpayment_refund' order.pk %}" class="deposit-step overpaid-refund__form">
+    {% csrf_token %}<input type="hidden" name="return_to" value="delivery"><input type="hidden" name="kind" value="customer">
+    <label class="deposit-receipt" for="overpaid_refund_check">
+      <span class="deposit-receipt__copy">
+        <strong class="deposit-receipt__title">已退客人？</strong>
+        <small class="deposit-receipt__hint">多收的 ${{ balance_breakdown.overpaid|number_with_commas }} 退給客人後打開，填退款日期與經手人再登記。</small>
+      </span>
+      <input type="checkbox" id="overpaid_refund_check" name="refunded" class="deposit-receipt__input" required><span class="deposit-receipt__switch" aria-hidden="true"></span>
+    </label>
+    <div class="form-grid deposit-step__fields overpaid-refund__fields">
+      {% include "sales/_field.html" with field=form.amount %}
+      {% include "sales/_field.html" with field=form.refunded_on %}
+      {% include "sales/_field.html" with field=form.handler %}
+      {% include "sales/_field.html" with field=form.method %}
+      {% include "sales/_field.html" with field=form.reason %}
+      <div class="span-2"><button class="button primary" type="submit" data-confirm="確認已實際把多收的錢退給客人，登記這筆退款嗎？">登記已退客人</button></div>
+    </div>
+  </form>
+  {% endwith %}{% endif %}
+</div>
+{% endwith %}

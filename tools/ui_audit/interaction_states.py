@@ -14,7 +14,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import prepare, session_key, start_server  # noqa: E402
-from snapshot_compare import MASK, SETTLE, WORK, restore_db  # noqa: E402
+from snapshot_compare import MASK, SETTLE, WORK, apply_theme, restore_db  # noqa: E402
 
 TARGETS = "main a[href], main button, main summary, main [role=tab], main input:not([type=hidden]), main select, main tr, main [tabindex='0']"
 
@@ -57,7 +57,7 @@ def main():
                             if not response or response.status >= 400:
                                 log_rows.append(f"{width} {url} HTTP {response.status if response else '-'}"); break
                             page.add_style_tag(content=MASK)
-                            page.evaluate("t => { document.documentElement.dataset.theme = t; }", theme)
+                            apply_theme(page, theme)
                             page.evaluate(SETTLE)
                             page.screenshot(path=str(folder / "page.png"), full_page=True, animations="disabled", caret="hide")
                             if page.evaluate("(() => { const d = document.querySelector('main details:not([open])'); if (d) d.open = true; return !!d; })()"):

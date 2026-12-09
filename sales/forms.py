@@ -698,7 +698,11 @@ class SalesOrderForm(forms.ModelForm):
             # 過戶確認後車牌在過戶步驟修改。
             self.fields["used_plate_number"].disabled = True
         self.fields["used_vehicle_identifier"].label = "引擎／車身號碼"
-        self.fields["used_vehicle_identifier"].help_text = "選填；配車步驟確認車輛資料時也可以填。"
+        # 中古車的第 4 步叫「車輛資料」（T-482 Q5）。既有的非中古車訂單頁照舊（這欄在那裡是收起來的中古車區塊，
+        # 維持原文讓新車頁面逐字不變）；建單頁與中古車單用新說法。
+        self.fields["used_vehicle_identifier"].help_text = (
+            "選填；「車輛資料」步驟確認時也可以填。" if not instance.pk or self.used_vehicle_selected
+            else "選填；配車步驟確認車輛資料時也可以填。")
         self.fields["used_vehicle_identifier"].widget.attrs.update(
             {"autocomplete": "off", "autocapitalize": "characters", "spellcheck": "false"})
 
@@ -4277,30 +4281,58 @@ class PaymentReversalForm(forms.Form):
         return self.fields["payment"].queryset.exists()
 
 
+def refund_handler_choices(current_user=None, extra=()):
+    """退還溢收的經手人選項（T-495）：在職、有訂單財務編輯權限的帳號，值與顯示都是姓名（同處理紀錄的人員名稱）。
+    登入者與既有值一定列入，免得自己或舊資料選不到。"""
+    from django.contrib.auth import get_user_model
+    from sales.services.order_intake import can_edit_finance
+
+    names = []
+    for user in get_user_model().objects.filter(is_active=True).order_by("username"):
+        if can_edit_finance(user):
+            names.append(user.get_full_name() or user.get_username())
+    if current_user is not None and current_user.is_authenticated:
+        names.append(current_user.get_full_name() or current_user.get_username())
+    names.extend(name for name in extra if name)
+    return [(name, name) for name in dict.fromkeys(names)]
+
+
 class OverpaymentRefundForm(forms.Form):
     KIND_CHOICES = (("customer", "客戶"), ("lender", "分期公司"))
     kind = forms.ChoiceField(label="退還對象", choices=KIND_CHOICES)
     amount = forms.DecimalField(label="退款金額", max_digits=12, decimal_places=0, min_value=1)
-    refunded_on = forms.DateField(label="退款日期", widget=DateInput())
+    refunded_on = forms.DateField(label="退款日期", widget=DateInput(), help_text="可補填過去的日期，不可晚於今天")
+    # 經手人：實際退錢給客人的人（T-495），選填，空白＝登記的人。
+    handler = forms.ChoiceField(label="經手人", required=False, choices=())
     method = forms.ChoiceField(label="退款方式", choices=SalesOrder.PaymentMethod.choices)
     reference = forms.CharField(label="退款帳號／交易資訊", max_length=120, required=False)
     reason = forms.CharField(label=NOTE_LABEL, max_length=250, required=False, help_text=NOTE_HELP)
 
-    def __init__(self, order, summary, *args, **kwargs):
+    def __init__(self, order, summary, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.overpaid = {
             "customer": summary["customer_overpaid"], "lender": summary["lender_overpaid"],
         }
         choices = [(key, label) for key, label in self.KIND_CHOICES if self.overpaid[key] > 0]
         self.fields["kind"].choices = choices or self.KIND_CHOICES[:1]
+        self.fields["handler"].choices = [("", "登記的人")] + refund_handler_choices(user)
+        self.fields["refunded_on"].widget.attrs["max"] = timezone.localdate().isoformat()
         if not self.is_bound:
             first = choices[0][0] if choices else "customer"
-            # 金額帶溢收額作建議；退款日期不預填（T-130 第 1 層）。
+            # 金額帶溢收額作建議；退款日期不預填（T-130 第 1 層）；經手人預設登入的人（T-495）。
             self.initial.update({"kind": first, "amount": self.overpaid[first]})
+            if user is not None and user.is_authenticated:
+                self.initial["handler"] = user.get_full_name() or user.get_username()
         hide_used_card_refund(self, order)
         for field in self.fields.values():
             field.widget.attrs.setdefault("class", "form-control")
         apply_mobile_keyboard_attrs(self)
+
+    def clean_refunded_on(self):
+        value = self.cleaned_data.get("refunded_on")
+        if value and value > timezone.localdate():
+            raise ValidationError("退款日期不可晚於今天。")
+        return value
 
     def clean(self):
         cleaned = super().clean()

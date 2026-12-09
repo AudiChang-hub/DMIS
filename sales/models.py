@@ -3399,6 +3399,9 @@ class SalesOrder(TimeStampedModel):
         # 中古車的領牌站叫「過戶」（T-469 Q1=A）：只改單張訂單的顯示；篩選、營運總表、匯出照舊叫「待領牌」。
         if self.status == self.Status.ALLOCATED and self.is_used_transaction:
             return f"待{self.registration_step_name}"
+        # 中古車的配車步驟是「確認車輛資料」（T-482 Q4）：同樣只改單張訂單的顯示，篩選、營運總表、匯出照舊叫「待配車」。
+        if self.status == self.Status.ALLOCATION_PENDING and self.is_used_transaction:
+            return "待確認車輛資料"
         return self.STATUS_STAGE_LABELS.get(self.status) or self.get_status_display()
 
     @property
@@ -5456,7 +5459,9 @@ _PAYMENT_LEDGER_MAINTENANCE = contextvars.ContextVar("payment_ledger_maintenance
 
 @contextlib.contextmanager
 def payment_ledger_maintenance():
-    """僅供歷史匯入等受控批次使用；一般畫面與服務不得繞過收款防改。"""
+    """僅供歷史匯入等受控批次使用；一般畫面與服務不得繞過收款防改。
+
+    例外：撤回尾款區登記的「退還溢收」（payment_ledger.withdraw_overpayment_refund，T-495），刪前留快照。"""
     token = _PAYMENT_LEDGER_MAINTENANCE.set(True)
     try:
         yield

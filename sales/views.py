@@ -185,6 +185,7 @@ from .services.operations_sync import refresh_payment_confirmation
 from .services.payment_summary import payment_summary
 from .services.payment_ledger import (
     refund_overpayment,
+    withdraw_overpayment_refund,
     reverse_payment,
     settlement_gap,
 )
@@ -1477,6 +1478,9 @@ def order_list(request):
     page = Paginator(orders, per_page).get_page(request.GET.get("page"))
     from sales.services.order_list_unsettled import mark_unsettled
     mark_unsettled(page.object_list)
+    # T-497：現金單訂金多收，狀態下面列「應收 −$X／多收應退」（同 T-492 口徑，只算這一頁）。
+    from sales.services.order_list_overpaid import mark_overpaid
+    mark_overpaid(page.object_list)
     # T-399 C-11：待配車、待領牌、待交付的單在狀態下面列「已停留 N 天」（同營運總表 stage_age／門檻）。
     from sales.services.order_list_stage import mark_stage_age
     mark_stage_age(page.object_list)
@@ -1528,6 +1532,12 @@ def order_list(request):
             "draft_count": draft_rows.count(), "show_drafts": show_drafts,
             "drafts_tab_active": drafts_tab_active, "drafts_tab_url": drafts_tab_url,
             "order_tabs": order_tabs, "order_tab": order_tab,
+            # T-486：有搜尋或篩選、目前頁籤 0 筆、其他頁籤有符合時，空狀態直接指出在哪個頁籤（網址保留搜尋與篩選）。
+            "other_tab_hits": [tab for tab in order_tabs[1:] if tab["count"] and tab["key"] != order_tab] if order_tab != "all" and (query or list_filtered) else [],
+            "current_tab_label": next((tab["label"] for tab in order_tabs if tab["key"] == order_tab), ""),
+            # T-486：條件摘要列出狀態、隱藏條件、車行／平台與品牌；篩選列上其他有值的欄位（日期、能源…）只寫項數。
+            "other_filter_count": len([key for key, _value in filter_context["analysis_filters"]
+                                       if key not in {"drafts", "src", "brand"} | {item[0] for item in filter_context["hidden_filters"]}]),
             **sort_context(request.GET, sort_tokens, profit_unlocked=profit_visible),
             "default_sort_label": default_sort_label,
             "registration_marks": registration_marks(),
@@ -2785,6 +2795,7 @@ def order_detail(request, pk, *, commission_form=None, workspace_context_only=Fa
     from .services.order_intake import can_edit_finance
     # 交車時可在同一表單收尾款；尾款阻擋改在送出時連同收款一起驗證（與自動儲存回應共用同一判斷）。
     collect_balance, delivery_blockers = order_workspace.delivery_gate(request, order, detail_summary, balance_payment)
+    balance_breakdown = order_workspace.delivery_breakdown(order, detail_summary, collect_balance)
     deposit_payment = next((p for p in order.payment_records.all() if p.system_key == "deposit"), None)
     deposit_payment_form = None
     if (deposit_payment is not None or not order.is_cancelled_sale) and can_edit_finance(request.user):
@@ -2905,7 +2916,9 @@ def order_detail(request, pk, *, commission_form=None, workspace_context_only=Fa
                 else None
             ),
             # 尾款應收的計算式（使用者 2026-10-22 T-73），與交車判斷同一份 payment_summary。
-            "balance_breakdown": order_workspace.delivery_breakdown(order, detail_summary, collect_balance),
+            "balance_breakdown": balance_breakdown,
+            # T-495：尾款區「已退客人」勾選與撤回（多收或已登記退還溢收時）。
+            "overpaid_refund": order_workspace.overpaid_refund_context(request, order, balance_breakdown, detail_summary),
             # T-399 A-05：頁首「收款：應收・已收・尚欠」，與收入與支出步驟副標同一份 payment_summary；取消類的單不列。
             "hero_receipt": None if order.is_cancelled_sale else detail_summary,
             "delivery_blockers": delivery_blockers,
@@ -4761,6 +4774,8 @@ def cancellation_withdraw(request, pk):
 def _finance_redirect(request, order):
     if request.POST.get("return_to") == "operations":
         return redirect("order_operations", pk=order.pk)
+    if request.POST.get("return_to") == "delivery":  # 交車頁尾款區的「已退客人」（T-495）
+        return redirect(order_step_url(order.pk, "delivery"))
     return redirect(order_step_url(order.pk, "finance"))
 
 
@@ -4789,10 +4804,20 @@ def payment_reverse(request, pk):
 @login_required
 @transaction.atomic
 def payment_overpayment_refund(request, pk):
+    """登記退還溢收；action=withdraw 撤回勾錯的「已退客人」（T-495，同一個權限）。"""
     order = get_object_or_404(SalesOrder.objects.select_for_update(), pk=pk)
     if request.method != "POST":
         return _finance_redirect(request, order)
-    form = OverpaymentRefundForm(order, payment_summary(order), request.POST)
+    if request.POST.get("action") == "withdraw":
+        try:
+            withdraw_overpayment_refund(order_id=order.pk, payment_id=request.POST.get("payment") or 0,
+                                        actor_name=_editing_name(request.user))
+        except (ValidationError, ValueError) as exc:
+            messages.error(request, "撤回未完成：" + " ".join(getattr(exc, "messages", [str(exc)])))
+            return _finance_redirect(request, order)
+        messages.success(request, "已撤回退還溢收，處理紀錄已保留原內容。")
+        return _finance_redirect(request, order)
+    form = OverpaymentRefundForm(order, payment_summary(order), request.POST, user=request.user)
     if not form.is_valid():
         messages.error(request, "退款未完成：" + _form_error_text(form))
         return _finance_redirect(request, order)
@@ -4802,7 +4827,7 @@ def payment_overpayment_refund(request, pk):
             order_id=order.pk, kind=data["kind"], amount=data["amount"],
             actor_name=_editing_name(request.user), reason=data["reason"],
             method_label=dict(SalesOrder.PaymentMethod.choices)[data["method"]],
-            refunded_on=data["refunded_on"], reference=data["reference"],
+            refunded_on=data["refunded_on"], reference=data["reference"], handler=data["handler"],
         )
     except ValidationError as exc:
         messages.error(request, "退款未完成：" + " ".join(exc.messages))

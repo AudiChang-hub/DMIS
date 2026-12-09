@@ -17,14 +17,17 @@
       {% for row in b.deductions %}
       <div class="ledger__row is-minus"><dt>{{ row.label }}</dt><dd>−${{ row.amount|number_with_commas }}</dd></div>
       {% endfor %}
-      <div class="ledger__row is-due"><dt>應收</dt><dd>${{ b.due|number_with_commas }}</dd></div>
+      {% for row in b.refund_rows %}{# T-495：尾款區登記的退還溢收，加回應收；應收歸 0。 #}
+      <div class="ledger__row is-refunded"><dt>{{ row.label }}{% if row.hint %}<span class="ledger__hint">{{ row.hint }}</span>{% endif %}</dt><dd>+${{ row.amount|number_with_commas }}</dd></div>
+      {% endfor %}
+      {% include "sales/_delivery_balance_due_row.html" %}
     </dl>
     {% else %}
     <dl class="ledger">
       {% for row in b.fallback %}
       <div class="ledger__row{% if row.sign == '-' %} is-minus{% endif %}"><dt>{{ row.label }}</dt><dd>{% if row.sign == '-' %}−{% endif %}${{ row.amount|number_with_commas }}</dd></div>
       {% endfor %}
-      <div class="ledger__row is-due"><dt>應收</dt><dd>${{ b.due|number_with_commas }}</dd></div>
+      {% include "sales/_delivery_balance_due_row.html" %}
     </dl>
     <p class="ledger__note" role="note">這張單的尾款有人工調整或屬舊資料，逐項加總對不上，這裡改列收支合計；明細請到「收入與支出」核對。</p>
     {% endif %}

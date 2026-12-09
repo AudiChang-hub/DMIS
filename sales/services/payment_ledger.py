@@ -9,6 +9,8 @@ from sales.services.audit_note import SUMMARY_PREFIX, note_or_summary, with_note
 
 ZERO = Decimal("0")
 KINDS = ("customer", "lender")
+# 溢收退款列的項目名稱；退款列的項目名稱寫入後鎖定（PaymentRecord.ADJUSTMENT_LOCKED_FIELDS）。
+OVERPAYMENT_REFUND_ITEM = "退還溢收"
 
 
 def ledger_totals(order, records=None):
@@ -122,7 +124,8 @@ def reverse_payment(*, order_id, payment_id, actor_name, reason):
     return reversal
 
 
-def create_refund_entry(order, *, kind, amount, actor_name, reason, method_label, refunded_on, reference, item_name):
+def create_refund_entry(order, *, kind, amount, actor_name, reason, method_label, refunded_on, reference, item_name,
+                        handler=""):
     from sales.models import PaymentRecord, SalesOrder
 
     # 中古車退款不能刷卡（T-469）：取消結算、例外結案、溢收退款、交車後退車都經過這裡；呼叫端都在交易內，擋下就整筆回復。
@@ -139,18 +142,24 @@ def create_refund_entry(order, *, kind, amount, actor_name, reason, method_label
         payment_method=method_label,
         receiving_account=(reference or "")[:120],
         confirmed=True,
-        confirmed_by=actor_name,
+        # 經手人（實際退錢的人，T-495）；沒指定時同登記人。登記人另寫在處理紀錄。
+        confirmed_by=(handler or actor_name)[:150],
         confirmed_at=timezone.now(),
         adjustment_reason=reason,
     )
 
 
 @transaction.atomic
-def refund_overpayment(*, order_id, kind, amount, actor_name, reason, method_label, refunded_on, reference=""):
-    """退還溢收；金額不得超過目前已確認淨實收超出應收的部分。"""
+def refund_overpayment(*, order_id, kind, amount, actor_name, reason, method_label, refunded_on, reference="", handler=""):
+    """退還溢收；金額不得超過目前已確認淨實收超出應收的部分。
+
+    T-495（使用者 2026-12-09 選 A）：交車頁尾款區勾「已退客人」也走這裡。退款日期可補填過去、不可晚於今天；
+    handler＝經手人（記在退款列），actor_name＝實際登記的人（記在處理紀錄）。"""
     note = _note(reason)
     if kind not in KINDS:
         raise ValidationError("款項分類不正確。")
+    if refunded_on and refunded_on > timezone.localdate():
+        raise ValidationError("退款日期不可晚於今天。")
     order, _payment = _locked(order_id)
     if order.is_cancelled_sale:
         raise ValidationError("取消中或已取消的訂單請由取消退款結算處理。")
@@ -158,18 +167,63 @@ def refund_overpayment(*, order_id, kind, amount, actor_name, reason, method_lab
     limit = refundable_overpayment(order, kind)
     if amount <= 0 or amount > limit:
         raise ValidationError(f"退款金額須大於 0 且不超過溢收 {limit:,.0f} 元。")
+    handler = (handler or "").strip() or actor_name
     reason = note_or_summary(note, f"退還溢收 {amount:,.0f} 元（{method_label}）", 250)
     record = create_refund_entry(
         order, kind=kind, amount=amount, actor_name=actor_name, reason=reason, method_label=method_label,
-        refunded_on=refunded_on, reference=reference,
-        item_name="退還溢收" if kind == "customer" else "退還分期公司溢撥",
+        refunded_on=refunded_on, reference=reference, handler=handler,
+        item_name=OVERPAYMENT_REFUND_ITEM if kind == "customer" else "退還分期公司溢撥",
     )
     _audit(
         order, actor_name=actor_name, reason=reason, event_type="overpayment_refunded",
         changes={"退還溢收": {"before": f"{limit:,.0f}", "after": f"{limit - amount:,.0f}"}},
-        description=with_note(f"退還溢收 ${amount:,.0f}（{method_label}）", note and f"備註：{note}"),
+        description=with_note(f"退還溢收 ${amount:,.0f}（{method_label}，{refunded_on:%Y/%m/%d}，經手 {handler}）"
+                              if refunded_on else f"退還溢收 ${amount:,.0f}（{method_label}，經手 {handler}）",
+                              note and f"備註：{note}"),
     )
     return record
+
+
+def is_overpayment_refund(payment):
+    """尾款區「已退客人」登記的退款列（T-495）：客戶的「退還溢收」退款。取消結算、例外結案、退車的退款不算。"""
+    from sales.models import PaymentRecord
+
+    return bool(payment.entry_type == PaymentRecord.EntryType.REFUND and payment.item_name == OVERPAYMENT_REFUND_ITEM
+                and payment.effective_receipt_kind == "customer")
+
+
+def refund_snapshot(payment):
+    """撤回前留在處理紀錄的內容：金額、退款日期、方式、經手人、登記時間。"""
+    parts = [f"{payment.item_name} ${-(payment.received_amount or ZERO):,.0f}",
+             f"{payment.received_on:%Y/%m/%d}" if payment.received_on else "未填日期",
+             payment.payment_method or "未填方式", f"經手 {payment.confirmed_by or '未填'}"]
+    if payment.confirmed_at:
+        parts.append(f"登記 {timezone.localtime(payment.confirmed_at):%Y/%m/%d %H:%M}")
+    return "｜".join(parts)
+
+
+@transaction.atomic
+def withdraw_overpayment_refund(*, order_id, payment_id, actor_name):
+    """撤回勾錯的「已退客人」（T-495，使用者 2026-12-09 同意）：刪除該筆退還溢收列，刪前把內容寫進處理紀錄。
+
+    只限進行中訂單的客戶「退還溢收」列；取消結算等其他退款列、沖銷列照舊不可刪（PaymentRecord.delete）。"""
+    from sales.models import PaymentRecord, payment_ledger_maintenance
+
+    order, _payment = _locked(order_id)
+    payment = PaymentRecord.objects.select_for_update(of=("self",)).filter(pk=payment_id, order=order).first()
+    if payment is None or not is_overpayment_refund(payment):
+        raise ValidationError("只能撤回尾款區登記的退還溢收。")
+    if order.is_cancelled_sale:
+        raise ValidationError("取消中或已取消的訂單帳務由取消結算處理，不能撤回退款。")
+    snapshot = refund_snapshot(payment)
+    with payment_ledger_maintenance():
+        payment.delete()
+    _audit(
+        order, actor_name=actor_name, reason="撤回退還溢收", event_type="overpayment_refund_withdrawn",
+        changes={f"撤回退還溢收：{payment.item_name}": {"before": snapshot, "after": "已撤回（刪除）"}},
+        description=f"撤回退還溢收：{snapshot}",
+    )
+    return snapshot
 
 
 @transaction.atomic

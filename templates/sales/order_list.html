@@ -101,7 +101,7 @@
 {% if not drafts_tab_active %}{% if order_tab == 'all' %}<p class="muted order-scope-note">依目前搜尋與篩選列出全部符合的訂單；點上方頁籤可只看進行中、已交車、已結案或已取消。</p>{% endif %}
 <div class="section-block">
   <div class="inventory-list-summary order-list-summary">
-    <strong>共 {{ page_obj.paginator.count }} 張訂單</strong>
+    <div class="order-list-summary__count"><strong>共 {{ page_obj.paginator.count }} 張訂單</strong>{% if query or list_filtered %}{# T-486：目前生效的搜尋與篩選；有這一行時，上方 T-449「已套用篩選條件」橫幅由 order-list.css 隱藏，不重複。 #}<p class="order-list-conditions"><span>套用中：</span>{% if query %}<span class="order-list-conditions__item">搜尋「{{ query }}」</span>{% endif %}{% if status_filter %}<span class="order-list-conditions__item">狀態「{{ status_filter }}」</span>{% endif %}{% for key, value, label in hidden_filters %}<span class="order-list-conditions__item">{{ label }}</span>{% endfor %}{% if source_filter.summary %}<span class="order-list-conditions__item">{{ source_filter.label }}「{{ source_filter.summary }}」</span>{% endif %}{% if brand_filter.summary %}<span class="order-list-conditions__item">品牌「{{ brand_filter.summary }}」</span>{% endif %}{% if other_filter_count %}<span class="order-list-conditions__item">篩選列的其他條件 {{ other_filter_count }} 項</span>{% endif %}<span class="order-list-conditions__note">頁籤數字都是套用後的筆數</span><a class="button ghost small" href="{% url 'order_list' %}?tab={{ order_tab }}" data-order-conditions-clear>清除條件</a></p>{% endif %}</div>
     <div class="order-list-summary__controls">
       <form class="order-page-size-form" method="get">
         {% for key,value in analysis_filters %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}

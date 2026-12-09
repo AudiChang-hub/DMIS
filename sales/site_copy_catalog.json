@@ -198,7 +198,7 @@
   },
   "catalog_detail.9fa9d403b69d": {
     "page": "共通畫面說明",
-    "default": "目前沒有可選車色，請洽馭盛。",
+    "default": "這款車的車色還沒上架，所以暫時不能選；想先知道有哪些顏色，可以洽馭盛。",
     "template": "templates/sales/catalog_detail.html"
   },
   "catalog_detail.8eb0ce5b14af": {
@@ -238,28 +238,13 @@
   },
   "catalog_edit.1a17c7a726a0": {
     "page": "編輯車款展示",
-    "default": "目前沒有啟用車色，請先至機種資料啟用需要展示的顏色。",
+    "default": "展示頁只列啟用中的車色。先到這個機種的資料啟用要展示的顏色，再回來補圖片與介紹。",
     "template": "templates/sales/catalog_edit.html"
   },
   "catalog_edit.4a0c35de26ac": {
     "page": "編輯車款展示",
     "default": "選車卡片使用各車色圖片，不會自動共用主圖。若已有主圖，可在此明確對應一個啟用車色。",
     "template": "templates/sales/catalog_edit.html"
-  },
-  "catalog_manage.504ae0cdacfd": {
-    "page": "選車展示管理",
-    "default": "只列出啟用車款；機種啟用即自動上架、停用即下架。規格、售價與分期共用機種主檔，這裡只維護展示圖片、介紹與排序。",
-    "template": "templates/sales/catalog_manage.html"
-  },
-  "catalog_manage.fc99099c0daa": {
-    "page": "選車展示管理",
-    "default": "依品牌、車型逐步縮小型號選項，選好後按「套用篩選」。變更上層條件會清除下層選擇。",
-    "template": "templates/sales/catalog_manage.html"
-  },
-  "catalog_manage.06eb430fed89": {
-    "page": "選車展示管理",
-    "default": "找不到符合條件的啟用車款，請調整或清除篩選。",
-    "template": "templates/sales/catalog_manage.html"
   },
   "contract_print.70d3495a23f1": {
     "page": "機車訂購合約",
@@ -849,6 +834,11 @@
   "order_detail.8f7144ef61f6": {
     "page": "訂單內容",
     "default": "上傳已簽署或掃描的訂購合約；未上傳不影響配車與交付。",
+    "template": "templates/sales/order_detail.html"
+  },
+  "order_detail.64d2720c0edf": {
+    "page": "訂單內容",
+    "default": "上傳已簽署或掃描的訂購合約；未上傳不影響過戶與交付。",
     "template": "templates/sales/order_detail.html"
   },
   "order_detail.d97010d7fe91": {

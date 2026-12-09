@@ -17,6 +17,9 @@
       {% for row in b.deductions %}
       <div class="ledger__row is-minus"><dt>{{ row.label }}</dt><dd>−${{ row.amount|number_with_commas }}</dd></div>
       {% endfor %}
+      {% for row in b.refund_rows %}{# T-495：尾款區登記的退還溢收，加回應收；應收歸 0。 #}
+      <div class="ledger__row is-refunded"><dt>{{ row.label }}{% if row.hint %}<span class="ledger__hint">{{ row.hint }}</span>{% endif %}</dt><dd>+${{ row.amount|number_with_commas }}</dd></div>
+      {% endfor %}
       {% include "sales/_delivery_balance_due_row.html" %}
     </dl>
     {% else %}

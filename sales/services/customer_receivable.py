@@ -108,6 +108,21 @@ def customer_balance(order):
     return payment.expected_amount if payment is not None else default_customer_balance(order)
 
 
+def signed_customer_balance(order):
+    """尾款的顯示值，可為負（T-509，使用者 2026-12-09：「統一開放負數…該寫收就寫收、該寫退就寫退」）。
+
+    一般就是保存的尾款（customer_balance，≥0）；分期單約定訂金超過客人應付（`installment_payable`）時
+    改成「客人應付－訂金」，負數＝訂金多收、應退客人。訂單總覽「金額與付款」、訂購單、建單確認頁的尾款用；
+    判斷（交車、待辦、應收列）照舊用 customer_balance。"""
+    balance = customer_balance(order)
+    deposit = order.deposit_amount or Decimal("0")
+    if balance <= 0 and deposit > 0:
+        payable = installment_payable(order)
+        if payable is not None and deposit > payable:
+            return balance + payable - deposit
+    return balance
+
+
 def customer_receivable_total(order):
     """扣訂金前的客人應收：現金單的「應收」、分期單的「分期外應收」。
 

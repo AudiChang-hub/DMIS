@@ -75,7 +75,20 @@
   // 自填名稱等輸入（T-479，使用者 2026-12-08 選方案 A）：剛出現、還沒離開過的必填欄（order-form.js 加 data-autosave-wait-input），
   // 自動存先不報錯；按「儲存配件」或離開頁面前先結束等輸入，照常檢查。
   const waitsForInput = field => Boolean(field?.hasAttribute?.('data-autosave-wait-input'));
-  if (typeof module !== 'undefined') module.exports = {canonical, decision, snapshot, rowPlan, identity, remoteValues, failureKind, listFields, offlineText, unavailableText, serverFailureText, serverFailure, shownError, swapVehicleCostCard, saveNowState, saveNowAction, waitsForInput};
+  // T-509（使用者 2026-12-09：該寫收就寫收、該寫退就寫退）：收款存檔後，多收時頁首寫「應退 −$X」（不寫已收清），
+  // 收入與支出的尾款與「還要收」改成「−$X／多收，應退」；沒多收時回到原本的應收／已收清。金額數字由 data-receipt-value 換。
+  const showReceiptRefund = (scope, summary) => {
+    const overpaid = Number(summary.customer_overpaid) > 0;
+    scope.querySelectorAll('[data-hero-overpaid]').forEach(node => { node.hidden = !overpaid; });
+    if (overpaid) scope.querySelectorAll('[data-hero-receipt] [data-hero-settled]').forEach(node => { node.hidden = true; });
+    scope.querySelectorAll('[data-receipt-balance]').forEach(node => {
+      if (overpaid) node.dataset.state = 'refund'; else delete node.dataset.state;
+      node.querySelectorAll('.is-refund').forEach(item => { item.hidden = !overpaid; });
+      node.querySelectorAll('[data-receipt-value="delivery_due"]').forEach(item => { item.parentElement.hidden = overpaid; });
+      node.querySelectorAll('.is-due > span:not(.is-refund)').forEach(item => { item.hidden = overpaid; });
+    });
+  };
+  if (typeof module !== 'undefined') module.exports = {canonical, decision, snapshot, rowPlan, identity, remoteValues, failureKind, listFields, offlineText, unavailableText, serverFailureText, serverFailure, shownError, swapVehicleCostCard, saveNowState, saveNowAction, waitsForInput, showReceiptRefund};
   if (typeof document === 'undefined') return;
   const root = document.querySelector('[data-order-workspace]');
   if (!root) return;
@@ -385,6 +398,7 @@
         node.querySelector('[data-hero-due]').hidden = settled;
         node.querySelector('[data-hero-settled]').hidden = !settled;
       });
+      showReceiptRefund(root, payload.receipt_summary);  // T-509 多收寫應退
     }
     if (Array.isArray(payload.locked_payments)) lockPayments(payload.locked_payments);
     // 收款狀態（還差什麼才算收清）跟著收款列即時更新（使用者 2026-11-03 p3）。

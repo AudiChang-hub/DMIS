@@ -96,7 +96,16 @@ def receipt_status(order, summary):
         items.append({'text': '舊資料的應收列還沒收清', 'action': '在下方收款列核對實收', 'href': '#finance-receipts'})
     if not summary['settled'] and not items:
         items.append({'text': '這張單目前沒有應收金額，所以不會標成已收清', 'action': '', 'href': ''})
-    return {'settled': summary['settled'], 'items': items}
+    # 多收（T-509，使用者 2026-12-09：該寫退就寫退）：另列一行「應退 −$X」，收清與否（settled）的判斷不變。
+    refund = None
+    overpaid = summary['customer_overpaid']
+    if overpaid > 0:
+        dealer = order.source_type == order.SourceType.DEALER
+        refund = {'text': f'多收，應退{"車行" if dealer else "客人"} −${overpaid:,.0f}', 'action': '', 'href': ''}
+        if not dealer:
+            refund.update(action='退還後到「交車與收尾款」勾「已退客人」',
+                          href=order_step_url(order.pk, 'delivery', 'delivery-balance'))
+    return {'settled': summary['settled'], 'items': items, 'refund': refund}
 
 
 def payment_formset_for(order, data=None, files=None):

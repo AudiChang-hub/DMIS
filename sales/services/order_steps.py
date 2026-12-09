@@ -147,7 +147,9 @@ def build_order_steps(order, *, next_actions=None, requested=None, summary=None)
             # T-399 B-10（使用者 2026-12-03 選 B）：車行單的客戶就是車行，主詞改「車行應付」；收款狀態的「車行未付」不動。
             summary=f"{'車行應付' if order.source_type == 'dealer' else '客戶應收'} {_money(summary['customer_expected'])}"
                     f"・已收 {_money(summary['customer_received'])}"
-                    + (f"・尚欠 {_money(summary['customer_due'])}" if summary["customer_due"] else ""),
+                    + (f"・尚欠 {_money(summary['customer_due'])}" if summary["customer_due"] else "")
+                    # 多收寫「應退 −X」（T-509，使用者 2026-12-09：該寫收就寫收、該寫退就寫退）。
+                    + (f"・應退 −{_money(summary['customer_overpaid'])}" if summary["customer_overpaid"] > 0 else ""),
         ),
         "delivery": dict(
             number=7, title="交車與收尾款",

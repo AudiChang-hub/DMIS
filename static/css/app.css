@@ -2552,6 +2552,11 @@ input[type="file"].form-control { padding: var(--space-3); }
 .balance-equation__progress strong { font-size: var(--text-sm-plus); font-variant-numeric: tabular-nums; }
 .balance-equation__progress b { font-weight: inherit; }
 .balance-equation__progress .is-due strong { color: var(--action-text); }
+/* T-509：多收時尾款印負數（應退），沿用 T-492 應退的琥珀色。 */
+.balance-equation [hidden] { display: none; }
+.balance-equation__result strong.is-refund,
+.balance-equation__progress .is-due strong.is-refund { color: var(--amber-ink); }
+.balance-equation[data-state="refund"] .balance-equation__progress .is-due { border-left-color: var(--amber-border-strong); }
 @media (max-width: 560px) { .balance-equation__progress { grid-template-columns: 1fr; } }
 .money-list .registration-breakdown {
   grid-column: 1 / -1; display: block; margin-top: 2px; padding: var(--space-4) var(--space-4);
@@ -3452,6 +3457,9 @@ input.acquisition-choice { position: absolute; width: 1px; height: 1px; margin: 
 .receipt-status.is-settled .receipt-status__state { color: var(--green-ink); }
 .receipt-status.is-settled .receipt-status__state span { background: var(--green); color: var(--on-status); }
 .receipt-status__hint { margin: var(--space-2) 0 var(--space-1); color: var(--muted); }
+/* T-509：多收應退另列一行，沿用 T-492 應退的琥珀色。 */
+.receipt-status__refund { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); margin: var(--space-2) 0 0; padding: var(--space-1) var(--space-3); border: 1px solid var(--amber-border); border-radius: var(--radius-md); background: var(--amber-soft); color: var(--amber-ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+.receipt-status__refund a { display: inline-flex; align-items: center; min-height: 44px; color: var(--amber-ink); }
 .receipt-status__todo { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 .receipt-status__todo li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); }
 .receipt-status__todo a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; }

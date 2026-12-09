@@ -128,7 +128,7 @@ class DepositOverpaidA04Tests(InstallmentFixtures):
     """分期外應收 3,050（牌險 2,350＋其他費用 700）；訂金 5,000 多收 1,950。"""
     REMINDER = "訂金多收 $1,950：訂金 $5,000 超過分期外應收（客人自付）$3,050。多收的錢不會抵分期撥款，交車前請退還客人或改訂金。"
 
-    # T-509（使用者 2026-12-09 選 B，規則改變才改本測試）：取代 U-06／A-04「訂金多收不算溢收」，
+    # T-509（使用者 2026-12-09 選 B，規則改變才改下面兩個測試）：取代 U-06／A-04「訂金多收不算溢收」，
     # 客人應付＝總價－分期金額、多退少補；收妥的超出訂金算溢收顯示應退，琥珀提醒不再和應退重複出現。
     def test_delivery_ledger_shows_amber_reminder(self):
         order = self.installment(deposit="5000")
@@ -144,8 +144,10 @@ class DepositOverpaidA04Tests(InstallmentFixtures):
     def test_overview_price_section_shows_reminder(self):
         order = self.installment(deposit="5000")
         price = next(section for section in build_order_overview(order)["sections"] if section["key"] == "price")
-        self.assertEqual(price["notice"], self.REMINDER)
-        self.assertIn(self.REMINDER, self.page(order, "order_overview"))
+        self.assertEqual(price["notice"], "")
+        balance = next(row for row in price["rows"] if row["label"] == "尾款")
+        self.assertEqual(balance["value"], "−$1,950（訂金多收，應退）")
+        self.assertNotIn(self.REMINDER, self.page(order, "order_overview"))
 
     def test_deposit_step_keeps_warning_after_received(self):
         from sales.forms import DepositStepForm

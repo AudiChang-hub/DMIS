@@ -203,8 +203,12 @@
 .advance-cards__top a { font-weight: 750; }
 .advance-cards__top .advance-wait { display: inline; margin: 0; }
 .advance-cards__specs { column-gap: 0; font-size: var(--text-sm); }
-.advance-cards__specs span:not(:last-child)::after { content: "/"; margin: 0 var(--space-2); color: var(--line-strong); }
-.advance-cards__engine { color: var(--ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.advance-cards__specs > :not(:last-child)::after { content: "/"; margin: 0 var(--space-2); color: var(--line-strong); }
+/* T-502：號碼沿用全部訂單列表的 <small class="order-vehicle-number">（那份 CSS 只在列表頁載入），這裡給卡片的字；車牌獨立一格。 */
+.advance-cards__specs .order-vehicle-number { color: var(--ink); font-size: inherit; font-weight: 600; font-variant-numeric: tabular-nums; white-space: pre-wrap; overflow-wrap: anywhere; }
+.advance-cards__plate { color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* 號碼／車牌獨立一行（T-502 方案 A）；配到的車剛好沒有該填的號碼、也沒車牌時整行不佔位。 */
+.advance-cards__ids:not(:has(*)) { display: none; }
 .advance-cards__what { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); }
 .advance-cards__what strong { font-size: var(--text-sm-plus); overflow-wrap: anywhere; }
 .advance-cards__what b { font-variant-numeric: tabular-nums; }

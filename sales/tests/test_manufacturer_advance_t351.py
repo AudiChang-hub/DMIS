@@ -13,7 +13,9 @@ from sales.tests.test_manufacturer_advance_t334 import AdvanceTestBase
 
 ENGINE = "TEST351-000123"
 LINE = re.compile(r'<p class="advance-cards__[a-z]+[^"]*">(.*?)</p>', re.S)
-PART = re.compile(r"<(a|span|strong|b)\b[^>]*>(.*?)</\1>", re.S)
+# T-502：號碼沿用全部訂單列表的 <small class="order-vehicle-number">（內含只給螢幕閱讀器的隱藏標籤），擷取要讀得到 <small>、略過隱藏標籤。
+PART = re.compile(r"<(a|span|strong|b|small)\b[^>]*>(.*?)</\1>", re.S)
+HIDDEN = re.compile(r'<span class="visually-hidden">.*?</span>', re.S)
 TAG = re.compile(r"<[^>]+>")
 
 
@@ -43,18 +45,20 @@ class DrawerCardLayoutTests(AdvanceTestBase):
     def lines(self, card):
         """卡片內勾選框之前的文字行，每行是該行裡各項的文字。"""
         body = card.split('<div class="advance-item__checks">')[0]
-        return [[TAG.sub("", text).strip() for _, text in PART.findall(line)] for line in LINE.findall(body)]
+        return [[TAG.sub("", HIDDEN.sub("", text)).strip() for _, text in PART.findall(line)] for line in LINE.findall(body)]
 
     def test_card_hides_order_number_and_shows_three_lines_in_order(self):
         order, item = self.make_item(engine_number=ENGINE)
         card = self.card(item)
         self.assertNotIn(order.number, card)
         rows = self.lines(card)
-        self.assertEqual(len(rows), 3, rows)
+        # T-502（使用者選方案 A）：號碼／車牌改成獨立的第 4 行，第 3 行只剩車種與領牌日。
+        self.assertEqual(len(rows), 4, rows)
         self.assertEqual(rows[0][0], "客人 虛構客人丁")
         self.assertRegex(rows[0][1], r"^等 \d+ 天$")
         self.assertEqual(rows[1], ["虛構加碼回饋", "$3,000"])
-        self.assertEqual(rows[2], ["SUZUKI 虛構車型甲", ENGINE, "領牌 2026/07/14"])
+        self.assertEqual(rows[2], ["SUZUKI 虛構車型甲", "領牌 2026/07/14"])
+        self.assertEqual(rows[3], [ENGINE])
         # 姓名就是到訂單頁的入口（原本在訂單號上）。
         self.assertIn(f'href="{reverse("order_detail", args=[order.pk])}?tab=finance">客人 虛構客人丁</a>', card)
 
@@ -68,7 +72,8 @@ class DrawerCardLayoutTests(AdvanceTestBase):
         order, item = self.make_item(engine_number=ENGINE)
         SalesOrder.objects.filter(pk=order.pk).update(registration_date=None)
         card = self.card(item)
-        self.assertEqual(self.lines(card)[2], ["SUZUKI 虛構車型甲", ENGINE])
+        # T-502：號碼在第 4 行；第 3 行沒有領牌日就只剩車種。
+        self.assertEqual(self.lines(card)[2:], [["SUZUKI 虛構車型甲"], [ENGINE]])
         self.assertNotIn("還沒領牌", card)
 
     def test_rest_of_card_unchanged(self):

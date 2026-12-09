@@ -43,7 +43,9 @@
   --doc-text: 15px;
   --doc-text-privacy: 16px;
   --doc-font-sans: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "WenQuanYi Zen Hei", sans-serif;
-  --doc-font-kai: "DFKai-SB", "BiauKai", "標楷體", "Kaiti TC", "AR PL KaitiM Big5", "AR PL UKai TW", "AR PL UMing TW", serif;
+  /* 文泉驛排在 serif 前：沒有楷書字型的 Linux（CI）整段用同一個字型，不會英數字與空白用 DejaVu Serif、中文用文泉驛交錯，
+     抽出的文字每個空白變兩個。有楷書字型的環境（Windows、正式站的 AR PL）不受影響。 */
+  --doc-font-kai: "DFKai-SB", "BiauKai", "標楷體", "Kaiti TC", "AR PL KaitiM Big5", "AR PL UKai TW", "AR PL UMing TW", "WenQuanYi Zen Hei", serif;
 }
 
 .order-doc {

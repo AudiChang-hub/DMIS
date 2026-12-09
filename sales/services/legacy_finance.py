@@ -101,34 +101,3 @@ def import_financials(profile, raw):
     for field, value in values.items():
         setattr(profile, field, value)
     profile.legacy_finance_reconciliation = reconciliation
-
-
-def repair_plan(snapshot):
-    profile = getattr(snapshot.order, "operations", None)
-    if profile is None:
-        return {"order_id": snapshot.order_id, "status": "missing_profile"}
-    reconciliation, values = reconcile_source(snapshot.raw_financials)
-    before = {field: str(getattr(profile, field)) for field in FINANCIAL_FIELDS}
-    result = {"order_id": snapshot.order_id, "source_row": snapshot.import_row.source_row,
-              "batch_id": str(snapshot.import_row.batch_id), "before": before,
-              "reconciliation": reconciliation, "after": {k: str(v) for k, v in values.items()},
-              "revision": snapshot.order.revision, "profile_updated_at": profile.updated_at.isoformat(),
-              "source": {label: source_value(snapshot.raw_financials, label) for label in (*MAPPING.values(), "單筆淨利")}}
-    if profile.legacy_finance_reconciliation.get("status") in ("matched", "reviewed"):
-        result["status"] = "already_reconciled"
-    elif reconciliation["status"] != "matched":
-        result["status"] = reconciliation["status"]
-    elif (profile.manual_financial_fields or profile.vehicle_cost_manual
-          or profile.payment_disbursement_snapshot or profile.vehicle_cost_rule_id or profile.incentive_rule_id
-          or profile.vehicle_cost_locked_at or profile.incentive_locked_at or profile.dealer_commission_locked_at
-          or snapshot.order.changes.exists() or snapshot.order.revision > 1
-          or snapshot.order.status != snapshot.order.Status.COMPLETED):
-        result["status"] = "preserved_changes"
-    else:
-        # 舊匯入器僅寫入 BASE_MAPPING；其他財務欄位非零即視為已調整。
-        baseline = {field: source_decimal(snapshot.raw_financials.get(label)).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
-                    for field, label in BASE_MAPPING.items()}
-        result["status"] = "ready" if all(
-            getattr(profile, field) == baseline.get(field, Decimal("0")) for field in FINANCIAL_FIELDS
-        ) else "preserved_changes"
-    return result

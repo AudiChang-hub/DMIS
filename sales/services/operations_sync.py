@@ -12,7 +12,6 @@ from sales.services.money import or_default
 
 
 BALANCE_LABEL = "尾款"
-LEGACY_INSTALLMENT_BALANCE_LABEL = "分期外應收"
 
 
 def _money(value):

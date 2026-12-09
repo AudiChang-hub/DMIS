@@ -183,6 +183,8 @@
 .ledger__row.is-due { margin-top: var(--space-1); padding-top: var(--space-3); border-top: 3px double var(--line-strong); border-bottom: 0; }
 .ledger__row.is-due dt { color: var(--ink); font-size: var(--text-base); font-weight: 800; }
 .ledger__row.is-due dd { font-size: var(--text-lg); font-weight: 800; }
+/* T-492：現金單多收時應收是負數，數字與「多收，應退客人」用琥珀色，和多收提醒同色。 */
+.ledger__row.is-refund dd, .ledger__row.is-refund .ledger__hint { color: var(--amber-ink); font-weight: 700; }
 .ledger__note { margin: var(--space-2) 0 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--amber-soft); color: var(--amber-ink); font-size: var(--text-xs); font-weight: 600; }
 /* 分期公司撥款預計的算式（T-431 A-03）：說明用的灰字，不搶應收。 */
 .ledger__aside { margin: var(--space-2) 0 0; color: var(--muted); font-size: var(--text-xs); line-height: 1.5; }
@@ -201,6 +203,10 @@
 .balance-summary[data-state="short"] [data-balance-gap] { color: var(--amber-ink); }
 .balance-summary[data-state="ok"] { border-color: var(--green-border); background: linear-gradient(160deg, color-mix(in srgb, var(--green) 10%, var(--surface)), var(--surface) 70%); }
 .balance-summary[data-state="ok"] [data-balance-gap], .balance-summary[data-state="ok"] .balance-summary__state { color: var(--green-ink); }
+/* T-492：現金單多收應退，右卡用提醒色（琥珀），大字應收、應退金額與說明同色，和左邊應收列一致。 */
+.balance-summary[data-state="refund"] { border-color: var(--amber-border); background: linear-gradient(160deg, var(--amber-soft), var(--surface) 70%); }
+.balance-summary[data-state="refund"] .balance-summary__due, .balance-summary[data-state="refund"] .balance-summary__meta div:last-child dd,
+.balance-summary[data-state="refund"] .balance-summary__state { color: var(--amber-ink); }
 .balance-entry { display: grid; gap: var(--space-4); align-content: start; min-width: 0; }
 .balance-fields { display: grid; grid-template-columns: 1fr 1fr; gap: var(--stack-gap-sm); }
 .balance-entry > .form-hint { margin: 0; }

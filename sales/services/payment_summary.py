@@ -167,12 +167,15 @@ def balance_breakdown(order, summary=None, records=None):
              + ([(discount_name, discount, "-")] if discount else [])
              + ([("其他應收", extras, "+")] if extras else [])
              + [(row["label"], row["amount"], "-") for row in deductions])
+    # 現金單多收（T-492，使用者 2026-12-09 選 A）：訂金或已收款大於總價時，尾款區的應收顯示負數並標「多收，應退客人」。
+    # 只是呈現：due（＝delivery_due，交車判斷）仍是 0，customer_due／customer_overpaid 的意義不變；分期單照舊由 deposit_overpaid 提醒。
+    overpaid = summary["customer_overpaid"] if order.payment_type != "installment" else ZERO
     fallback = []
     if not exact:
         fallback = [{"label": "客戶應收合計", "amount": summary["customer_expected"], "sign": "+"},
                     {"label": "已收款", "amount": summary["customer_received"], "sign": "-"}]
     return {
-        "due": due, "exact": exact, "charges": charges, "charges_total": charges_total, "discount": discount,
+        "due": due, "overpaid": overpaid, "signed_due": due - overpaid, "exact": exact, "charges": charges, "charges_total": charges_total, "discount": discount,
         "discount_label": discount_name,
         "total": total, "extras": extras, "deductions": deductions, "lines": lines if exact else [], "fallback": fallback,
         "received": summary["customer_received"],

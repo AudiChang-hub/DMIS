@@ -201,12 +201,28 @@ def case_rows(user, view, manufacturer="", today=None):
         item.completed_flag = completed_flag(item)
         item.completed_label = flag_label(item, item.completed_flag) if item.completed_flag else ""
         rows.append(item)
+    attach_list_vehicle_numbers(rows)
     if view == "recent":
         # 最近完成：剛完成的在最上面。
         rows.sort(key=lambda item: (-max(item.reimbursed_at, item.handed_over_at).timestamp(), item.order.number, item.pk))
     else:
         rows.sort(key=lambda item: (-item.waiting_days, item.order.number, item.pk))
     return rows
+
+
+def attach_list_vehicle_numbers(rows):
+    """T-502：卡片的引擎／車身號碼沿用全部訂單列表（_order_vehicle_number.html）。
+
+    匯入單沒配車時列表用 with_legacy_vehicle_number 帶出匯入列的號碼；這裡用同一個函式一次查完沒配車的訂單，
+    掛到 item.order.legacy_vehicle_number，查詢數不隨筆數增加。已配車的單直接用 select_related 進來的庫存車。
+    """
+    from sales.services.legacy_vehicle_number import with_legacy_vehicle_number
+
+    pending = {item.order_id for item in rows if not item.order.allocated_vehicle_id}
+    numbers = dict(with_legacy_vehicle_number(SalesOrder.all_objects.filter(pk__in=pending))
+                   .values_list("pk", "legacy_vehicle_number")) if pending else {}
+    for item in rows:
+        item.order.legacy_vehicle_number = numbers.get(item.order_id)
 
 
 def case_counts(user, manufacturer=""):

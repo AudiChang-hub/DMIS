@@ -1,6 +1,6 @@
 {% load empty_state %}{% load sales_format %}{% comment %}營運總表側邊明細（T-356）：原廠代墊／代轉依案件看，一份清單、每筆只出現一次。
 篩選：全部（未結）／還沒撥款／還沒交付／最近完成（30 天內兩步都完成）。未結依等待天數排序，最近完成依完成時間。
-卡片沿用 T-351 三行排版與兩個勾選框；勾完不移走，兩步都完成就在原位標「已完成」（日期、經手人、復原），
+卡片沿用 T-351 三行排版（T-502 加第四行號碼／車牌）與兩個勾選框；勾完不移走，兩步都完成就在原位標「已完成」（日期、經手人、復原），
 下次重新開啟明細才從未結清單移出。「還沒撥款」下可多選「登記原廠撥款」。追蹤頁整頁用 _manufacturer_advance_panel.html。{% endcomment %}
 {% firstof "d" as scope %}
 <div class="advance-panel advance-panel--drawer advance-panel--cases" data-advance-panel data-drawer-full="{{ page_url }}" data-csrf="{{ csrf_token }}" data-advance-scope="drawer" data-advance-view="{{ view }}" data-advance-manufacturer-filter="{{ manufacturer }}" data-list-url="{{ list_url }}" data-payout-url="{% url 'manufacturer_advance_payout' %}" data-payout-void-url="{% url 'manufacturer_advance_payout_void' 0 %}">
@@ -31,10 +31,11 @@
     <li class="advance-row advance-cards__item{% if item.is_overdue %} is-overdue{% endif %}{% if item.settled %} is-settled{% endif %}" data-advance-item="{{ item.pk }}" data-advance-amount="{% if item.is_cash %}{{ item.amount|stringformat:'.0f' }}{% else %}0{% endif %}" data-advance-gift="{% if item.is_cash %}0{% else %}{{ item.gift_quantity }}{% endif %}" data-advance-manufacturer="{{ item.manufacturer }}" data-advance-state="{% if item.reimbursed %}1{% else %}0{% endif %}{% if item.handed_over %}1{% else %}0{% endif %}">
       {% if view == "reimburse" and advance_editable %}<label class="advance-pick"><input type="checkbox" data-advance-pick aria-label="選取 {{ item.recipient_text }}「{{ item.campaign_name }}」"></label>{% endif %}
       <div class="advance-cards__body">
-        {# T-351：卡片不顯示訂單號。由上而下：姓名（連到訂單頁）＋等 N 天 → 活動與金額 → 車種／引擎號碼／領牌日。等待天數取還沒完成的步驟裡等最久的。 #}
+        {# T-351：卡片不顯示訂單號。由上而下：姓名（連到訂單頁）＋等 N 天 → 活動與金額 → 車種／領牌日 → 引擎或車身號碼／車牌（T-502）。等待天數取還沒完成的步驟裡等最久的。 #}
         <p class="advance-cards__top"><a href="{% url 'order_detail' item.order.pk %}?tab=finance">{{ item.recipient_text }}</a>{% if not item.settled %}<span class="advance-wait{% if item.is_overdue %} is-overdue{% endif %}">等 {{ item.waiting_days }} 天</span>{% endif %}</p>
         <p class="advance-cards__what"><strong>{{ item.campaign_name }}</strong><b>{{ item.content_label }}</b></p>
-        {% with vehicle_name=item.order.vehicle_model.name engine=item.order.allocated_vehicle.engine_number registered=item.order.registration_date %}{% if vehicle_name or engine or registered %}<p class="advance-cards__sub advance-cards__specs">{% if vehicle_name %}<span>{% if item.manufacturer %}{{ item.manufacturer }} {% endif %}{{ vehicle_name }}</span>{% endif %}{% if engine %}<span class="advance-cards__engine">{{ engine }}</span>{% endif %}{% if registered %}<span>領牌 {{ registered|date:"Y/m/d" }}</span>{% endif %}</p>{% endif %}{% endwith %}
+        {# T-502（使用者選方案 A）：車種／領牌日一行（T-351 原樣，拿掉引擎號碼），下一行「引擎或車身號碼／車牌」，各自一個元素、沒值不輸出整行。號碼沿用全部訂單列表 _order_vehicle_number.html，車牌同列表「車號」欄 final_plate_number。 #}
+        {% with order=item.order vehicle_name=item.order.vehicle_model.name plate=item.order.final_plate_number registered=item.order.registration_date %}{% if vehicle_name or registered %}<p class="advance-cards__sub advance-cards__specs">{% if vehicle_name %}<span>{% if item.manufacturer %}{{ item.manufacturer }} {% endif %}{{ vehicle_name }}</span>{% endif %}{% if registered %}<span>領牌 {{ registered|date:"Y/m/d" }}</span>{% endif %}</p>{% endif %}{% if order.allocated_vehicle_id or order.legacy_vehicle_number or plate %}<p class="advance-cards__sub advance-cards__specs advance-cards__ids">{% include "sales/_order_vehicle_number.html" %}{% if plate %}<span class="advance-cards__plate">車牌 {{ plate }}</span>{% endif %}</p>{% endif %}{% endwith %}
         <div class="advance-item__checks">
           {% include "sales/_manufacturer_advance_check.html" with flag="reimbursed" checked=item.reimbursed meta=item.reimbursed_label editable=advance_editable %}
           {% include "sales/_manufacturer_advance_check.html" with flag="handed_over" checked=item.handed_over meta=item.handed_over_label editable=advance_editable %}

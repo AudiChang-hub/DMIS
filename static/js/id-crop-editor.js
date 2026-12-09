@@ -302,11 +302,38 @@
     return pixels;
   }
 
+  // T-491：輸出比來源小很多時（例如桌機預覽把約 1300 px 的卡片畫成 393 px），warpPixels 每個像素只取一點會斷筆、出疊紋。
+  // 先用瀏覽器高品質縮圖把來源縮到輸出的 2 倍左右（依比例快取），再做透視取樣；接近原尺寸（0.8 以上）時照舊直接取樣。
+  const LEVEL_OVERSAMPLE = 2;
+  function levelFor(entry, params, width, height) {
+    const {canvas: source} = entry;
+    const corners = params.corners.map(([x, y]) => [x * source.width, y * source.height]);
+    const longest = Math.max(...corners.map(([x, y], index) => {
+      const [nx, ny] = corners[(index + 1) % 4];
+      return Math.hypot(nx - x, ny - y);
+    }));
+    const scale = Math.min(1, Math.max(width, height) / Math.max(longest, 1) * LEVEL_OVERSAMPLE);
+    if (scale > 0.8) return entry;
+    const key = Math.max(0.05, Math.round(scale * 20) / 20);
+    entry.levels = entry.levels || new Map();
+    if (!entry.levels.has(key)) {
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(source.width * key));
+      canvas.height = Math.max(1, Math.round(source.height * key));
+      const context = canvas.getContext("2d", {willReadFrequently: true});
+      context.imageSmoothingEnabled = true;
+      context.imageSmoothingQuality = "high";
+      context.drawImage(source, 0, 0, canvas.width, canvas.height);
+      entry.levels.set(key, {canvas, data: context.getImageData(0, 0, canvas.width, canvas.height)});
+    }
+    return entry.levels.get(key);
+  }
+
   // 依參數把原圖（<img>，需已載入）畫成卡片到 canvas；canvas 大小由呼叫端決定。
   function renderCard(image, params, canvas) {
     const entry = params ? sourceOf(image) : null;
     if (!entry) return false;
-    const {data, canvas: source} = entry;
+    const {data, canvas: source} = levelFor(entry, params, canvas.width, canvas.height);
     const pixels = warpPixels(data.data, source.width, source.height, params, canvas.width, canvas.height);
     if (!pixels) return false;
     adjustPixels(pixels, canvas.width, canvas.height, params.brightness, params.sharpness);
@@ -542,10 +569,15 @@
     canvas.height = Math.round(photoHeight * ratio);
     canvas.getContext("2d").drawImage(source.canvas, 0, 0, canvas.width, canvas.height);
     const preview = dialog.querySelector("[data-crop-preview]");
-    const previewWidth = Math.max(1, Math.round(preview.getBoundingClientRect().width * ratio));
+    const previewWidth = previewCanvasWidth(preview, ratio);
     preview.width = previewWidth;
     preview.height = Math.round(previewWidth / previewRatio());
     draw();
+  }
+
+  // T-491：預覽 canvas 的畫素寬用內容寬（不含 1px 邊框）乘螢幕倍率；用外框寬會多 2px，顯示時被縮一次而變糊。
+  function previewCanvasWidth(preview, ratio) {
+    return Math.max(1, Math.round(preview.clientWidth * ratio));
   }
 
   // 預覽的長寬比：證件固定 85.6:54；文件模式（T-451）跟著四角與上緣變。
@@ -773,7 +805,7 @@
     dialog.querySelector(`[data-crop-handle="${state.params.turn}"]`).focus({preventScroll: true});
   }
 
-  const api = {open, renderCard, parse, describe, fullParams, sourceSize, documentAspect, modeText, homography, warpPixels, adjustPixels, brightnessTable, cardState, recropPlan, needsReview, previewShape,
+  const api = {open, renderCard, previewCanvasWidth, parse, describe, fullParams, sourceSize, documentAspect, modeText, homography, warpPixels, adjustPixels, brightnessTable, cardState, recropPlan, needsReview, previewShape,
                exifOrientation, classifyProbe, orientationMatrix, canvasOrientationMode: () => canvasMode,
                orientationPending: image => orientationWaiters.has(image)};
   if (typeof window !== "undefined") window.dmisIdCrop = api;

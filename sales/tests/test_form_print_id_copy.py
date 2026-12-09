@@ -4,6 +4,7 @@ import re
 import shutil
 import tempfile
 from decimal import Decimal
+from io import BytesIO
 
 import pypdfium2 as pdfium
 import pypdfium2.raw as pdfium_c
@@ -11,6 +12,7 @@ from django.conf import settings
 from django.core.files.base import ContentFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from PIL import Image
 
 from sales.models import OrderEvent, SalesOrder
 from sales.services import form_print, id_card_crop
@@ -40,6 +42,16 @@ def image_boxes(pdf_bytes, page_index=0):
         page = document[page_index]
         boxes = [obj.get_bounds() for obj in page.get_objects(filter=[pdfium_c.FPDF_PAGEOBJ_IMAGE])]
         return sorted((left / MM, bottom / MM, right / MM, top / MM) for left, bottom, right, top in boxes), len(document)
+    finally:
+        document.close()
+
+
+def image_pixels(pdf_bytes, page_index=0):
+    """PDF 頁面上每張圖片的像素尺寸，依繪製順序（正面、反面）。"""
+    document = pdfium.PdfDocument(pdf_bytes)
+    try:
+        page = document[page_index]
+        return [tuple(obj.get_px_size()) for obj in page.get_objects(filter=[pdfium_c.FPDF_PAGEOBJ_IMAGE])]
     finally:
         document.close()
 
@@ -133,6 +145,26 @@ class IdCopyFormTests(TestCase):
         self.assertEqual(back["crop"]["turn"], 2)  # 反面倒著拍，自動轉正
         self.order.refresh_from_db()
         self.assertIsNone(self.order.id_back_crop)
+
+    def test_print_resolution_follows_the_photo_from_300_up_to_600_dpi(self):
+        # T-491：影本卡片依照片上卡片的像素輸出 1012–2024 px（85.6 mm 的 300–600 dpi），不再固定 1012。
+        self.assertEqual(image_pixels(form_print.build_forms_pdf([self.job()])), [(1012, 638), (1012, 638)])  # 卡片約 950 px：維持 1012
+        big = [[x * 2.5, y * 2.5] for x, y in synthetic.TILTED]  # 卡片約 2378 px：上限 2024
+        mid = [[x * 1.6, y * 1.6] for x, y in synthetic.TILTED]  # 卡片約 1522 px：照原像素
+        self.order.id_front = ContentFile(synthetic.jpeg_bytes(synthetic.scene("front", corners=big, size=(4000, 3000))), name="front.jpg")
+        self.order.id_back = ContentFile(synthetic.jpeg_bytes(synthetic.scene("back", corners=mid, size=(2560, 1920))), name="back.jpg")
+        self.order.id_front_crop = id_card_crop.params_from_pixels(big, 0, (4000, 3000), "manual")
+        self.order.id_back_crop = id_card_crop.params_from_pixels(mid, 0, (2560, 1920), "manual")
+        self.order.save(update_fields=["id_front", "id_back", "id_front_crop", "id_back_crop"])
+        pixels = image_pixels(form_print.build_forms_pdf([self.job()]))
+        self.assertEqual(pixels, [(2024, 1277), (1522, 960)])
+        for width, _height in pixels:
+            self.assertGreaterEqual(width / (form_print.ID_CARD_W / 25.4), 300)
+        boxes, _pages = image_boxes(form_print.build_forms_pdf([self.job()]))
+        self.assertAlmostEqual(boxes[0][2] - boxes[0][0], 82.7, delta=0.1)  # 印出來的大小不變
+        # 畫面用的 ?card=1 仍是 1012（CROP_WIDTH 不變）。
+        response = self.client.get(reverse("protected_media", args=["order", self.order.pk, "id_front"]) + "?card=1")
+        self.assertEqual(Image.open(BytesIO(response.content)).size, (1012, 638))
 
     def test_missing_side_prints_placeholder(self):
         self.order.id_back = ""

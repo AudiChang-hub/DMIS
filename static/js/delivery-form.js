@@ -9,31 +9,11 @@ function bindDeliveryForms(scope = document) {
     const amount = form.elements.namedItem("balance-received_amount");
     const button = form.querySelector('.delivery-completion-actions button[type="submit"]');
     if (!fieldset || !amount || !button) return;
-    // 應收會隨收款列自動儲存更新（使用者 2026-11-05 p10），每次判斷都讀最新的 data-delivery-due。
-    const dueNow = () => Number(fieldset.dataset.deliveryDue || 0);
     const hint = fieldset.querySelector("[data-balance-hint]");
     const blockers = form.querySelector("[data-delivery-blockers]");
-    // 對帳單右欄（使用者 2026-10-22 T-76）：實收與尚差跟著輸入即時更新。
-    const summary = fieldset.querySelector("[data-balance-summary]");
     const money = (value) => `$${Math.round(value).toLocaleString("zh-TW")}`;
-    const syncSummary = () => {
-      if (!summary) return;
-      const due = dueNow();
-      const received = Number(amount.value || 0);
-      const filled = amount.value !== "";
-      const gap = due - received;
-      summary.dataset.state = !filled ? "empty" : gap > 0 ? "short" : "ok";
-      summary.querySelector("[data-balance-received]").textContent = filled ? money(received) : "—";
-      summary.querySelector("[data-balance-gap-label]").textContent = gap > 0 || !filled ? "尚差" : gap < 0 ? "多收" : "差額";
-      summary.querySelector("[data-balance-gap]").textContent = money(Math.abs(filled ? gap : due));
-      summary.querySelector("[data-balance-state]").textContent = !filled
-        ? (due > 0 ? "填入實收金額，足額後即可收尾款並完成交車。" : "目前沒有應收尾款，不必填實收金額，可以直接完成交車。")
-        : gap > 0 ? `還差 ${money(gap)}，補足後才能完成交車。` : "已足額，可以收尾款並完成交車。";
-    };
-    // 應收 0（含以下）時實收不必填（使用者 2026-11-13 T-156）：收款列存檔讓應收變 0 時，拿掉必填與「必填」字樣、換成免填提示；
-    // 應收回到大於 0 時恢復。送出時後端以最新應收判斷，應收 0 不填實收也不記 0 元收款。
-    const requiredMark = amount.labels?.[0]?.querySelector("em");
-    const zeroHint = fieldset.querySelector("[data-balance-hint-zero]");
+    const syncSheet = balanceSheetSync(fieldset, amount);
+    fieldset.dataset.balanceBound = "";
     // 實收不足時在按鈕旁直接寫原因（T-401 A-11）：還差多少、應收與目前填的實收；足額後恢復原本的說明。
     const copy = form.querySelector("[data-delivery-copy]");
     const shortBox = form.querySelector("[data-delivery-short]");
@@ -56,12 +36,7 @@ function bindDeliveryForms(scope = document) {
       if (shortDetail) shortDetail.textContent = filled ? `應收 ${money(due)}、實收目前填 ${money(received)}。` : "實收足額後才能收尾款並完成交車。";
     };
     const sync = () => {
-      syncSummary();
-      const due = dueNow();
-      amount.required = due > 0;
-      if (requiredMark) requiredMark.hidden = due <= 0;
-      if (hint) hint.hidden = due <= 0;
-      if (zeroHint) zeroHint.hidden = due > 0;
+      const due = syncSheet();
       const short = due > 0 && !(Number(amount.value || 0) >= due);
       button.dataset.balanceShort = short ? "1" : "";
       const blocked = Boolean(blockers && !blockers.hidden);
@@ -122,6 +97,54 @@ function bindDeliveryForms(scope = document) {
     });
     syncDamageDetails();
   });
+
+  // T-492：還沒領牌時沒有交車表單，上面不會綁到尾款區；自動儲存換新應收與「應收怎麼算」後，右欄的尚差、實收必填與提示
+  // 原本停在載入時的數字（應收 $0、尚差 $910）。沒有交車表單時，尾款區自己跟著應收更新，規則與上面相同。
+  const sheet = document.getElementById("delivery-balance");
+  const sheetAmount = sheet?.querySelector?.('[name="balance-received_amount"]');
+  if (sheet && sheetAmount && !("balanceBound" in sheet.dataset)) {
+    sheet.dataset.balanceBound = "";
+    const sync = balanceSheetSync(sheet, sheetAmount);
+    sheetAmount.addEventListener("input", sync);
+    sheetAmount.addEventListener("change", sync);
+    sheet.addEventListener("delivery:due", sync);
+    sync();
+  }
+}
+
+// 尾款區右欄（使用者 2026-10-22 T-76）：實收與尚差跟著輸入即時更新；應收隨自動儲存更新（2026-11-05 p10），每次都讀最新的 data-delivery-due。
+// 應收 0（含以下）時實收不必填（2026-11-13 T-156）：拿掉必填與「必填」字樣、換成免填提示；應收回到大於 0 時恢復。
+// 送出時後端以最新應收判斷，應收 0 不填實收也不記 0 元收款。回傳目前應收，交車按鈕接著用。
+function balanceSheetSync(fieldset, amount) {
+  const summary = fieldset.querySelector("[data-balance-summary]");
+  const hint = fieldset.querySelector("[data-balance-hint]");
+  const zeroHint = fieldset.querySelector("[data-balance-hint-zero]");
+  const requiredMark = amount.labels?.[0]?.querySelector("em");
+  const money = (value) => `$${Math.round(value).toLocaleString("zh-TW")}`;
+  const dueNow = () => Number(fieldset.dataset.deliveryDue || 0);
+  return () => {
+    const due = dueNow();
+    // T-492：現金單多收（order-workspace.js 依自動儲存回應寫入 data-delivery-overpaid），沒填實收時右欄寫應退客人多少，和左邊應收的負數一致。
+    const overpaid = due > 0 ? 0 : Number(fieldset.dataset.deliveryOverpaid || 0);
+    if (summary) {
+      const received = Number(amount.value || 0);
+      const filled = amount.value !== "";
+      const gap = due - received;
+      const refund = !filled && overpaid > 0;
+      summary.dataset.state = refund ? "refund" : !filled ? "empty" : gap > 0 ? "short" : "ok";
+      summary.querySelector("[data-balance-received]").textContent = filled ? money(received) : "—";
+      summary.querySelector("[data-balance-gap-label]").textContent = refund ? "應退客人" : gap > 0 || !filled ? "尚差" : gap < 0 ? "多收" : "差額";
+      summary.querySelector("[data-balance-gap]").textContent = money(refund ? overpaid : Math.abs(filled ? gap : due));
+      summary.querySelector("[data-balance-state]").textContent = refund ? `多收 ${money(overpaid)}，應退客人；不用再收尾款。` : !filled
+        ? (due > 0 ? "填入實收金額，足額後即可收尾款並完成交車。" : "目前沒有應收尾款，不必填實收金額，可以直接完成交車。")
+        : gap > 0 ? `還差 ${money(gap)}，補足後才能完成交車。` : "已足額，可以收尾款並完成交車。";
+    }
+    amount.required = due > 0;
+    if (requiredMark) requiredMark.hidden = due <= 0;
+    if (hint) hint.hidden = due <= 0;
+    if (zeroHint) zeroHint.hidden = due > 0;
+    return due;
+  };
 }
 
 document.addEventListener("DOMContentLoaded", () => bindDeliveryForms());

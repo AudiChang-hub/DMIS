@@ -295,6 +295,8 @@ def delivery_balance_payload(request, order, summary, collect_balance):
     context = {'order': order, 'balance_breakdown': breakdown}
     return {
         'delivery_due': str(breakdown['due']),
+        # T-492：現金單多收應退的金額（只給尾款區顯示負數與「應退客人」用，delivery_due 的意義不變）。
+        'delivery_overpaid': str(breakdown['overpaid']),
         'delivery_ledger_html': render_to_string('sales/_delivery_balance_ledger.html', context, request=request),
         'delivery_overview_html': render_to_string('sales/_delivery_due_overview.html', context, request=request),
     }

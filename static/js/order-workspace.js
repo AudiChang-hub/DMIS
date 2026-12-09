@@ -397,7 +397,10 @@
       const fieldset = root.querySelector('#delivery-balance');
       if (fieldset && payload.delivery_due != null) {
         fieldset.dataset.deliveryDue = payload.delivery_due;
-        const text = '$' + Number(payload.delivery_due).toLocaleString('zh-TW');
+        // T-492：現金單多收時應收印負數（−$1,710），右欄改寫應退客人；交車判斷照舊只看 delivery_due。
+        const overpaid = Number(payload.delivery_overpaid || 0);
+        fieldset.dataset.deliveryOverpaid = String(overpaid);
+        const text = overpaid > 0 ? '−$' + overpaid.toLocaleString('zh-TW') : '$' + Number(payload.delivery_due).toLocaleString('zh-TW');
         fieldset.querySelectorAll('[data-delivery-due-amount]').forEach(node => { node.textContent = text; });
         fieldset.dispatchEvent(new CustomEvent('delivery:due'));
       }

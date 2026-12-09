@@ -34,6 +34,21 @@ def default_customer_balance(order):
     return order.actual_balance or zero
 
 
+def installment_payable(order):
+    """分期單客人應付＝總價－分期金額（舊車折抵一併扣，即分期外應收），多退少補（T-509，使用者 2026-12-09：
+    「總價扣掉分期的金額就是客人要多退少補的部分」）。取代 U-06／A-04「訂金多收不算溢收」。
+
+    只適用系統建立的分期單（cash_receivable_v2、非 Excel 匯入）；其他回傳 None。分期車行單照 T-154 扣傭金
+    （`dealer_account_due`），扣完不大於 0 時差額由給付頁付給車行、不算溢收，也回傳 None。回傳值不小於 0。"""
+    if (order.payment_type != "installment" or not order.cash_receivable_v2
+            or not order.pk or hasattr(order, "legacy_snapshot")):
+        return None
+    dealer_due = dealer_account_due(order)
+    if dealer_due is not None:
+        return dealer_due if dealer_due > 0 else None
+    return max(installment_customer_part(order), Decimal("0"))
+
+
 def dealer_account_due(order, profile=None):
     """系統建立的車行單向車行收的金額（扣訂金前）＝車行結算的合計，可為負（傭金比要收的費用多，差額付給車行）。
 

@@ -1477,6 +1477,9 @@ def order_list(request):
     page = Paginator(orders, per_page).get_page(request.GET.get("page"))
     from sales.services.order_list_unsettled import mark_unsettled
     mark_unsettled(page.object_list)
+    # T-497：現金單訂金多收，狀態下面列「應收 −$X／多收應退」（同 T-492 口徑，只算這一頁）。
+    from sales.services.order_list_overpaid import mark_overpaid
+    mark_overpaid(page.object_list)
     # T-399 C-11：待配車、待領牌、待交付的單在狀態下面列「已停留 N 天」（同營運總表 stage_age／門檻）。
     from sales.services.order_list_stage import mark_stage_age
     mark_stage_age(page.object_list)

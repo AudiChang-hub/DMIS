@@ -4,6 +4,6 @@
 {% site_navigation %}
 <section class="hero-row compact-hero"><div><p class="eyebrow">帳號</p><h1>我的可用功能</h1><p class="muted">{% site_text 'home.977b1b7e6a34' %}</p></div></section>
 <section class="card">
-<div class="maintenance-grid">{% for link in access_links %}<a class="button secondary" href="{% url link.route %}">{{ link.label }}</a>{% empty %}{% emptystate "none" size="small" icon="lock" title="還沒有開放的業務功能" %}{% site_text 'home.d12ccc7e11dc' %}{% endemptystate %}{% endfor %}</div>
+<div class="maintenance-grid">{% for link in access_links %}<a class="button secondary" href="{% url link.route %}">{{ link.label }}</a>{% empty %}{% emptystate "none" size="small" icon="lock" heading=2 title="還沒有開放的業務功能" %}{% site_text 'home.d12ccc7e11dc' %}{% endemptystate %}{% endfor %}</div>
 <p><a href="{% url 'report_center' %}">查看已授權報表</a></p></section>
 {% endblock %}

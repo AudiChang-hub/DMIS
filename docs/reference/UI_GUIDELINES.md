@@ -213,8 +213,9 @@
 - 沒有資料時一律用共用元件 `{% load empty_state %}{% emptystate "filtered|none" title="…" %}說明{% endemptystate %}`（T-480，參數見 `sales/templatetags/empty_state.py`），不在模板直接寫 `class="empty-state"`（`test_empty_state_t480` 檢查，舊頁白名單逐批移除）。
   - 兩種情境：`filtered` 篩選／搜尋後沒有結果（放大鏡、中性色，附 `clear_url`「清除篩選」或頁內搜尋用 `clear_for`「清除搜尋」）；`none` 真的沒有資料（收件匣或依主題的圖示，`action_url` 附建立入口，沒有權限就不給按鈕）。都處理完了（沒有未付、沒有待審）用 `none` 配 `icon="check"`，沒有權限配 `icon="lock"`。
   - 區塊內、抽屜、圖卡用 `size="small"`；表格內用 `colspan=N`（包成整列，標題自動改 `<p>`）。
+  - 標題層級不能跳級（T-486）：前面只有頁面 h1 時寫 `heading=2`；放在沒有標題元素的區塊裡寫 `heading=0`。`test_empty_state_heading_t486` 會檢查。
   - 內容會被局部更新或 JS 換掉時加 `live=True`（`role="status"`）；外層已是 `aria-live` 就不要再加。給既有 JS 切換用 `hidden=True hook="…"`。
-  - JS 產生的空狀態用 `EmptyState.create({kind, title, text, size, clear, action})`（`static/js/empty-state.js`），複製 base.html 的 `<template data-empty-state-template>`，文字一律 `textContent`。
+  - JS 產生的空狀態用 `EmptyState.create({kind, title, text, size, clear, action, heading})`（`static/js/empty-state.js`），複製 base.html 的 `<template data-empty-state-template>`，文字一律 `textContent`。
   - 文字：標題說現在的狀況（「沒有…」「還沒有…」「目前沒有要…」），不用「尚無」「查無」；說明交代為什麼沒有、資料什麼時候會出現、下一步可以做什麼（「可以…」），有關鍵字就寫出關鍵字。
 - 所有資料表格一律 `inventory-table-wrap` 包 `table.inventory-table`：表頭淡底、13px 粗體，儲存格 14px、
   上下 12px 內距、列間細線、滑過淡底。欄位少、放在區塊內的小表加 `inventory-table--fit`（不強制 1080px 寬）。

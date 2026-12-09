@@ -88,7 +88,7 @@
               <div data-source-region-content></div>
             </details>
           {% empty %}
-            {% if has_active_filters %}{% emptystate "filtered" size="small" title="這一區沒有符合條件的車行" %}其他區域的結果仍顯示在同一頁；可以直接調整上方條件繼續搜尋。{% endemptystate %}{% else %}{% emptystate "none" size="small" title="目前沒有這類車行" %}{% endemptystate %}{% endif %}
+            {% if has_active_filters %}{% emptystate "filtered" size="small" heading=0 title="這一區沒有符合條件的車行" %}其他區域的結果仍顯示在同一頁；可以直接調整上方條件繼續搜尋。{% endemptystate %}{% else %}{% emptystate "none" size="small" heading=0 title="目前沒有這類車行" %}車行會依資料裡有沒有 LINE 群組，自動分到「有 LINE 群組」或「無 LINE 群組」；車行改了資料就會移到對應的區。{% endemptystate %}{% endif %}
           {% endfor %}
         </div>
       </section>
@@ -212,7 +212,7 @@
         const content = lineSection.querySelector(".source-line-group-section__content");
         if (content) {
           // T-480：改用共用空狀態（empty-state.js），內容換掉時用 live 讓讀屏唸出。
-          const empty = window.EmptyState?.create({kind: "none", size: "small", live: true, title: "這一區目前沒有車行", text: "車行已移到另一個使用狀態。"});
+          const empty = window.EmptyState?.create({kind: "none", size: "small", live: true, heading: 0, title: "這一區目前沒有車行", text: "車行已移到另一個使用狀態。"});
           if (empty) content.replaceChildren(empty);
         }
       }

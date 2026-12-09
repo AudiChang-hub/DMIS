@@ -27,7 +27,7 @@
     </table>
   </div>
   {% else %}
-  {% emptystate "none" icon="check" size="small" title="目前沒有缺貨風險車型" %}近 {{ velocity_days }} 天賣得快的車型，在庫都還夠賣 {{ cover_days }} 天以上。{% endemptystate %}
+  {% emptystate "none" icon="check" size="small" heading=2 title="目前沒有缺貨風險車型" %}近 {{ velocity_days }} 天賣得快的車型，在庫都還夠賣 {{ cover_days }} 天以上。{% endemptystate %}
   {% endif %}
 </section>
 {% endblock %}

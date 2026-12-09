@@ -161,7 +161,7 @@
     {% for line in order.accessory_lines %}
       {% if line.is_credit %}<div class="line-item"><span>{{ line.name }}<span class="accessory-kind-badge">配件金</span><small>面額 ${{ line.credit_face|number_with_commas }} · 實際折抵 {{ line.effective_total|signed_money }}{% if line.credit_void %} · 超過配件小計的 ${{ line.credit_void|number_with_commas }} 作廢{% endif %}</small></span><strong>{{ line.effective_total|signed_money }}</strong></div>
       {% else %}<div class="line-item"><span>{{ line.name }} × {{ line.quantity }}<small>{{ line.get_line_type_display }} · 售價 ${{ line.amount|number_with_commas }} ＋ 工資 ${{ line.labor_fee|number_with_commas }}{% if line.line_type == 'gift' %} · 不計入訂單總價{% else %} · 已計入尾款{% endif %}</small></span><strong>${{ line.display_total|number_with_commas }}</strong></div>{% endif %}
-    {% empty %}{% emptystate "none" size="small" title="沒有加購或贈送的配件" %}{% endemptystate %}{% endfor %}
+    {% empty %}{% emptystate "none" size="small" title="沒有加購或贈送的配件" %}下單時沒有登記加購或贈送的配件。要補登，請有訂單修改權限的人在「訂車與配件」新增；已取消的訂單不能再改。{% endemptystate %}{% endfor %}
     {% if order.plate_choice != "none" %}<div class="note-box"><strong>{{ order.get_plate_choice_display }}</strong><p>{{ order.watched_numbers_display|default:order.plate_preference_note }}</p></div>{% endif %}
     {% if order.note %}<div class="note-box"><strong>備註</strong><p>{{ order.note }}</p></div>{% endif %}
   </section>

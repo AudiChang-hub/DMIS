@@ -96,7 +96,7 @@
           </tr>
           {% endwith %}
           {% empty %}
-          {% emptystate "filtered" size="small" title="這個品牌沒有符合條件的機種" colspan=9 %}{% endemptystate %}
+          {% clear_filters_url "status" as clear_url %}{% emptystate "filtered" size="small" title="這個品牌沒有符合條件的機種" clear_url=clear_url colspan=9 %}其他品牌的結果仍列在這一頁；可以調整上方條件，或清除篩選看全部機種。{% endemptystate %}
           {% endfor %}
         </tbody>
       </table>
@@ -108,7 +108,7 @@
     {% endfor %}
   </details>
   {% empty %}
-  {% has_filters "status" as filtered %}{% if filtered %}{% clear_filters_url "status" as clear_url %}{% emptystate "filtered" title="沒有符合條件的機種" clear_url=clear_url %}可以改打機種名稱或型號的一部分，或換個品牌。清除篩選就會看到全部機種。{% endemptystate %}{% elif status_tabs.status == 'inactive' %}{% emptystate "none" title="沒有停用的機種" %}停用後會收在這裡，需要時可以重新啟用。{% endemptystate %}{% else %}{% emptystate "none" title="還沒有機種" %}新增機種後，會依品牌列在這裡。{% endemptystate %}{% endif %}
+  {% has_filters "status" as filtered %}{% if filtered %}{% clear_filters_url "status" as clear_url %}{% emptystate "filtered" heading=2 title="沒有符合條件的機種" clear_url=clear_url %}可以改打機種名稱或型號的一部分，或換個品牌。清除篩選就會看到全部機種。{% endemptystate %}{% elif status_tabs.status == 'inactive' %}{% emptystate "none" heading=2 title="沒有停用的機種" %}停用後會收在這裡，需要時可以重新啟用。{% endemptystate %}{% else %}{% emptystate "none" heading=2 title="還沒有機種" %}新增機種後，會依品牌列在這裡。{% endemptystate %}{% endif %}
   {% endfor %}
 </section>
 {% endblock %}

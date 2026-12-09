@@ -1,6 +1,6 @@
 {
  "note": "由 tools/refactor_guard/url_snapshot.py write 產生；搬移重構前後必須相同。",
- "count": 328,
+ "count": 329,
  "urls": [
   {"name": null, "pattern": "data/channels/categories/", "methods": ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"], "redirect_to": "data_maintenance"},
   {"name": null, "pattern": "inventory/", "methods": ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"], "redirect_to": "inventory_list"},
@@ -157,6 +157,7 @@
   {"name": "manufacturer_advance_create", "pattern": "orders/<int:pk>/manufacturer-advances/", "methods": ["POST"]},
   {"name": "manufacturer_advance_exclude", "pattern": "orders/<int:pk>/manufacturer-advances/campaigns/<int:campaign_pk>/not-applicable/", "methods": ["POST"]},
   {"name": "manufacturer_advance_list", "pattern": "operations/manufacturer-advances/", "methods": ["GET"]},
+  {"name": "manufacturer_advance_note", "pattern": "operations/manufacturer-advances/<int:pk>/note/", "methods": ["POST"]},
   {"name": "manufacturer_advance_payout", "pattern": "operations/manufacturer-advances/payouts/", "methods": ["POST"]},
   {"name": "manufacturer_advance_payout_void", "pattern": "operations/manufacturer-advances/payouts/<int:pk>/void/", "methods": ["POST"]},
   {"name": "manufacturer_advance_toggle", "pattern": "operations/manufacturer-advances/<int:pk>/toggle/", "methods": ["POST"]},

@@ -216,7 +216,9 @@ def payment_fields(order):
     fields += [
         InfoField("已收訂金", [f"${money(amounts['deposit'])}"]),
         InfoField("訂金收款日", [deposit_date]),
-        InfoField("尾款", [f"${money(amounts['balance'])}{plate_note}"], "wide", key="balance"),
+        # 尾款為負＝分期訂金多收、應退（T-509）：負號放在 $ 前，同價款明細 ledger_amount。
+        InfoField("尾款", [f"{'−' if amounts['balance'] < 0 else ''}${money(abs(amounts['balance']))}"
+                          f"{'（應退）' if amounts['balance'] < 0 else ''}{plate_note}"], "wide", key="balance"),
     ]
     return fields
 

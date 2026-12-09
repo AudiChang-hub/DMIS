@@ -198,7 +198,10 @@ def contract_payment_amounts(order):
 
     分期：總價－車價分期金額＝分期外應收，分期外應收－已收訂金＝尾款；現金：總價－已收訂金＝尾款。
     尾款以收支保存的應收為準；照系統算的牌險不印金額，各金額都不含它。
+    分期單訂金超過客人應付時尾款印負數（應退，T-509 使用者 2026-12-09），分期外應收－訂金＝尾款照樣對得上。
     """
+    from sales.services.customer_receivable import signed_customer_balance
+
     zero = Decimal("0")
     hidden_plate = (order.plate_insurance_fee or zero) if order.plate_insurance_auto else zero
     receivable = order.customer_receivable_total - hidden_plate
@@ -211,7 +214,7 @@ def contract_payment_amounts(order):
         "financed": financed,
         "receivable": receivable,
         "deposit": order.deposit_amount or zero,
-        "balance": order.customer_balance_due - hidden_plate,
+        "balance": signed_customer_balance(order) - hidden_plate,
     }
 
 
@@ -840,7 +843,9 @@ def draw_order_copy(c, order, copy_label, first_page, total_pages, printed_at, s
         return p(f"${money(value)}{note}")
 
     deposit_date = p(order.deposit_date.strftime("%Y-%m-%d") if order.deposit_date and order.deposit_amount else "—")
-    balance_cell = p(f"<b>${money(amounts['balance'])}</b>{plate_note}")
+    # 尾款為負＝訂金多收、應退（T-509）：負號用全形「－」（同價款明細 ledger_amount，T-313）。
+    balance_cell = p(f"<b>{'－' if amounts['balance'] < 0 else ''}${money(abs(amounts['balance']))}</b>"
+                     f"{'（應退）' if amounts['balance'] < 0 else ''}{plate_note}")
     if is_installment:
         payment_data = [
             [p("<b>總價</b>"), amount_cell(amounts["total"]),

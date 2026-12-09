@@ -262,8 +262,9 @@ def confirm_amount_values(form, formset, fee_formset):
     deposit = form.cleaned_data.get("deposit_amount") or zero
     financed = instance.installment_split_amount if instance.payment_type == SalesOrder.PaymentType.INSTALLMENT else zero
     receivable = total - financed
-    # 尾款與訂購單同一口徑：含牌險的應收扣訂金後停在 0，再扣掉不顯示的牌險。
-    balance = max(receivable + hidden_plate - deposit, zero) - hidden_plate
+    # 尾款與訂購單同一口徑：含牌險的應收扣訂金，再扣掉不顯示的牌險。分期單訂金超過客人應付（不小於 0）時
+    # 印負數＝應退（T-509，使用者 2026-12-09）；現金單訂金不能超過總價，不會是負數。
+    balance = max(receivable + hidden_plate, zero) - deposit - hidden_plate
     return {"discount": discount, "total": total, "financed": financed, "receivable": receivable,
             "deposit": deposit, "balance": balance, "hidden_plate": hidden_plate}
 

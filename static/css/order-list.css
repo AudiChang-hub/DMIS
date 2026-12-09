@@ -292,11 +292,10 @@
 .order-stage-age.is-stuck { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--amber); font-weight: 800; }
 .order-stage-age.is-stuck::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .order-row-status .order-outstanding, .order-row-status .order-stage-age { margin-top: 0; }
-/* T-497：現金單訂金多收，應收顯示負數；用 T-492 交車頁多收同一組琥珀提醒色，加框和其他琥珀小標區隔。
-   兩行排（金額一行、「多收應退」一行），手機卡片的狀態欄不會變寬、不擠到左邊的訂單編號。 */
-.order-overpaid { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: baseline; column-gap: var(--space-1); width: fit-content; margin-top: var(--space-1); padding: 1px var(--space-2); color: var(--amber-ink); background: var(--amber-soft); border: 1px solid var(--amber-border); border-radius: var(--radius-sm); font-size: var(--text-xs); font-weight: 700; line-height: 1.45; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* T-497：現金單訂金多收，用 T-492 交車頁多收同一組琥珀提醒色，加框和其他琥珀小標區隔。
+   T-505（使用者 2026-12-09）：改成一行「應退 −$X」，比原本兩行窄，手機卡片的狀態欄不會變寬。 */
+.order-overpaid { display: block; width: fit-content; margin-top: var(--space-1); padding: 1px var(--space-2); color: var(--amber-ink); background: var(--amber-soft); border: 1px solid var(--amber-border); border-radius: var(--radius-sm); font-size: var(--text-xs); font-weight: 700; line-height: 1.45; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .order-overpaid b { font-size: var(--text-sm); font-weight: 850; }
-.order-overpaid span { grid-column: 1 / -1; font-weight: 650; }
 .order-row-status .order-overpaid { margin-top: 0; }
 /* T-402 B-09：列上已顯示的欄位符合搜尋時，就地標出符合的字，下面寫「符合：欄位」。 */
 :is(.order-sort-table, .order-row--detailed) mark { padding: 0 1px; color: inherit; background: var(--amber-soft); border-radius: var(--radius-xs); }

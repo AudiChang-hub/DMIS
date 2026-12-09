@@ -1,7 +1,8 @@
 """T-497（使用者 2026-12-09 選 A）：全部訂單列表看得出訂金多收、應退客人多少。
 
 多收的判斷同 T-492 交車頁尾款區：非分期單、`payment_summary` 的 `customer_overpaid`（只有系統建立的新口徑單會算）。
-狀態格既有的金額提醒位置（`_order_list_money_stage.html`，電腦表格與手機卡片共用）顯示「應收 −$X／多收應退」，
+狀態格既有的金額提醒位置（`_order_list_money_stage.html`，電腦表格與手機卡片共用）顯示一行「應退 −$X」
+（T-505 使用者 2026-12-09 改寫法，原本兩行「應收 −$X／多收應退」），
 用 T-492 同一組琥珀提醒色。分期單照舊、一般單不變；只對這一頁一次預取，每頁固定多幾個查詢，不逐筆查。
 金額照使用者那張單（合成資料）：總價 84,290、訂金 86,000 已收妥 → 多收 1,710。
 """
@@ -17,7 +18,7 @@ from sales.services.payment_summary import payment_summary
 from sales.tests import test_delivery_overpaid_t492 as t492
 from sales.tests import test_order_steps as steps
 
-MARK = '<small class="order-overpaid" title="多收 $1,710，應退客人">應收 <b>−$1,710</b><span>多收應退</span></small>'
+MARK = '<small class="order-overpaid" title="多收 $1,710，應退客人">應退 <b>−$1,710</b></small>'
 
 
 def split_views(html):
@@ -55,6 +56,16 @@ class OrderListOverpaidTests(TestCase):
         self.assertRegex(table, r'status-pill status-[a-z_]+">[^<]+</span>' + MARK.replace("$", r"\$"))
         # 多收時應收已收清，不會同時出現「款項未結清」。
         self.assertNotIn("款項未結清", table)
+
+    def test_overpaid_mark_single_line_without_old_wording(self):
+        # T-505（使用者 2026-12-09：「這個格式幫我寫成應退-$1,710」）：改成一行「應退 −$X」，舊字樣不再出現。
+        self.named(self.cash_order(), "多收客")
+        html = self.order_list()
+        table, cards = split_views(html)
+        self.assertEqual(table.count(MARK), 1)
+        self.assertEqual(cards.count(MARK), 1)
+        self.assertNotIn("多收應退", html)
+        self.assertNotIn("應收 <b>−", html)
 
     def test_normal_cash_orders_unchanged(self):
         self.named(self.cash_order(deposit=Decimal("80000")), "尚欠客")  # 應收 4,290

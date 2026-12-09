@@ -230,7 +230,9 @@
 /* ── A4 列印與存檔 PDF ────────────────────────────────────────────
    兩聯各用一個具名頁面：每一聯從新的一頁開始，頁尾印聯別與頁次（瀏覽器支援頁邊框時）。 */
 @media print {
-  @page { size: A4; margin: 11mm 12mm 14mm; }
+  /* 頁尾（頁邊框）不繼承文件的字型，沒指定時用瀏覽器預設字型：Linux 上英數字是 DejaVu、中文退到文泉驛，
+     「訂單編號：」與號碼換字型，抽出與複製的文字會多一個空白。這裡用同 --doc-font-sans 的字型（頁面樣式讀不到該變數）。 */
+  @page { size: A4; margin: 11mm 12mm 14mm; font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "WenQuanYi Zen Hei", sans-serif; }
   @page contract-store { @bottom-right { content: "店家留存聯　頁次：" counter(page) " / " counter(pages); color: #5e6b64; font-size: 7pt; } }
   @page contract-customer { @bottom-right { content: "客戶留存聯　頁次：" counter(page) " / " counter(pages); color: #5e6b64; font-size: 7pt; } }
   @page privacy { margin: 20mm 20mm 12mm; }

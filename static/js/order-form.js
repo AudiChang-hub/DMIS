@@ -146,6 +146,11 @@
   // 草稿存檔遇到系統更新中（502／503／504 沒有查修編號）或斷線時，比照訂單頁 T-461 每 15 秒自動補存（T-472）。
   let draftRetryTimer = null;
   const failureCopy = () => window.dmisFailure;
+  // T-490：request-failure.js 在 base.html 是 defer，本檔是同步腳本、一執行就查適用售價；回應比 defer 腳本先到時
+  // window.dmisFailure 還不存在。DOMContentLoaded 在所有 defer 腳本執行完才觸發，進頁就發的請求讀回應前先等它。
+  const failureCopyReady = window.dmisFailure || document.readyState !== "loading"
+    ? Promise.resolve()
+    : new Promise(resolve => document.addEventListener("DOMContentLoaded", resolve, {once: true}));
   // T-397 A-16：還沒有草稿時，等使用者真的動手（打字、選取、按按鈕）才開始自動存；
   // 載入時程式帶入車價等值也會觸發 input／change（isTrusted 為 false），不該因此留下空草稿。
   let draftUserEdited = Boolean(draftId.value);
@@ -480,15 +485,16 @@
     vehiclePriceGuidanceTitle.textContent = "正在確認適用售價…";
     vehiclePriceGuidanceDetail.textContent = "系統會依訂單日與付款方式選擇最新有效版本。";
     vehiclePriceRequestController = new AbortController();
+    const {signal} = vehiclePriceRequestController;
     try {
       const params = new URLSearchParams({
         vehicle_model: vehicleModel.value,
         payment_type: paymentType.value,
       });
       if (editingOrderId) params.set("order_id", editingOrderId);
-      const response = await fetch(`${vehiclePriceEndpoint}?${params}`, {
-        signal: vehiclePriceRequestController.signal,
-      });
+      const response = await fetch(`${vehiclePriceEndpoint}?${params}`, {signal});
+      await failureCopyReady;
+      if (signal.aborted) return;
       const data = await failureCopy().readJson(response);
       if (!response.ok) throw new Error(data.error || failureCopy().fromResponse(response, {what: "讀不到售價版本"}) || "無法讀取售價版本");
       if (!data.version || data.recommended_price === null) {
@@ -513,6 +519,7 @@
       updateVehiclePriceAdjustmentState();
     } catch (error) {
       if (error.name === "AbortError") return;
+      await failureCopyReady;
       vehiclePriceGuidanceTitle.textContent = "暫時無法讀取售價版本";
       const reason = failureCopy().fromError(error, {what: "讀不到售價版本"}) || error.message;
       vehiclePriceGuidanceDetail.textContent = /[。]$/.test(reason)

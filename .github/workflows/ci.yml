@@ -221,7 +221,8 @@ jobs:
     name: Django PostgreSQL 檢查
     needs: basics
     if: needs.basics.outputs.app == 'true'
-    runs-on: ubuntu-latest
+    # Playwright 不支援在 ubuntu 26.04（ubuntu-latest）安裝 chromium-headless-shell；與瀏覽器檢查 job 相同固定 24.04。
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     services:
       postgres:

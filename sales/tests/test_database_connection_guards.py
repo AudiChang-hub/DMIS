@@ -265,7 +265,8 @@ class PostgresConnectionGuardTests(TestCase):
         self.assertEqual(out["jobs"], [None, None])
         self.assertFalse(out["connection_left_open"])
         # 交易中閒置超過逾時，PostgreSQL 關掉連線，job 失敗；下一個 job 照常。
-        self.assertEqual(out["idle_job"], "OperationalError")
+        # 伺服器以 FATAL 25P03 關連線：客戶端先讀到訊息是 InternalError，socket 先被關則是 OperationalError，依時序而定。
+        self.assertIn(out["idle_job"], {"OperationalError", "InternalError"})
         self.assertIsNone(out["next_job"])
 
     def test_web_pool_connections_get_both_options(self):

@@ -24,6 +24,7 @@
         {% include "sales/_manufacturer_advance_check.html" with flag="handed_over" checked=item.handed_over meta=item.handed_over_label editable=advance_editable %}
       </div>
       {% if advance_editable %}{% if item.campaign_id %}<button type="button" class="button ghost small advance-item__void" data-advance-void data-url="{% url 'manufacturer_advance_exclude' order.pk item.campaign_id %}" aria-label="「{{ item.campaign_name }}」這張單不適用"{% if item.reimbursed or item.handed_over %} hidden{% endif %}>不適用</button>{% else %}<button type="button" class="button ghost small advance-item__void" data-advance-void data-url="{% url 'manufacturer_advance_void' item.pk %}" aria-label="刪除「{{ item.campaign_name }}」"{% if item.reimbursed or item.handed_over %} hidden{% endif %}>刪除</button>{% endif %}{% endif %}
+      {% include "sales/_manufacturer_advance_note.html" with scope="o" %}
       <p class="advance-status advance-item__status" data-advance-row-status role="status" aria-live="polite" hidden></p>
     </li>
     {% endfor %}

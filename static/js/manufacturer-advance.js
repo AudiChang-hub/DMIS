@@ -3,7 +3,8 @@
    - 同一頁有好幾處顯示同一筆（例如側邊明細與卡片）時，依伺服器回傳的狀態一起更新；側邊明細關掉後卡片重新取數字。
    - 追蹤頁「原廠已撥」：多選幾列 → 登記原廠撥款 → 填撥款日、實撥金額，顯示勾選合計／實撥／差額（差額只顯示）→ 一次標成已撥。
    - 營運總表卡片（T-356 依案件看；T-358 進度只顯示）：點「看明細」從右側滑出明細（手機從底部）；
-     篩選與「套用」在面板內換內容，不換頁。勾完不移走，兩步都完成就在原位標「已完成」，可以復原。 */
+     篩選與「套用」在面板內換內容，不換頁。勾完不移走，兩步都完成就在原位標「已完成」，可以復原。
+   - 備註（T-504）：訂單頁那一列與側邊卡片直接打字，停手 0.8 秒或離開欄位才存；別處剛改過就換成最新內容。 */
 (() => {
   "use strict";
 
@@ -77,7 +78,73 @@
     return within.some((box) => box?.contains?.(active)) || around.some((node) => node && active.contains?.(node));
   }
 
-  const api = {selectionSummary, defaultPayoutAmount, payoutFigures, tabDeltas, viewDeltas, isOverdue, focusIsLost, money, signedMoney, parseAmount};
+  /** T-504 備註：換行統一、去頭尾空白（與伺服器 normalize_note 同一條）。 */
+  function normalizeNote(text) {
+    return String(text ?? "").replace(/\r\n?/g, "\n").trim();
+  }
+
+  /** T-504 備註自動儲存：打字停 delay 毫秒或 flush()（離開欄位）才送一次，不是每打一個字就存；
+      和上次存好的內容一樣就不送。送出時帶上次存好的內容（expected），伺服器發現別處剛改過回 conflict，
+      就把畫面換成最新內容（replace）並當成已存好的值。send(note, expected) 回傳 {ok, note, conflict}。 */
+  function createNoteSaver({read, send, replace = () => {}, saved = "", delay = 800,
+                            schedule = (fn, ms) => setTimeout(fn, ms), cancel = (id) => clearTimeout(id)}) {
+    let confirmed = normalizeNote(saved);
+    let timer = null;
+    let running = null;
+    let again = false;
+
+    async function flush() {
+      if (timer !== null) {
+        cancel(timer);
+        timer = null;
+      }
+      if (running) {
+        again = true;
+        return running;
+      }
+      const note = normalizeNote(read());
+      if (note === confirmed) return null;
+      running = (async () => {
+        const result = (await send(note, confirmed)) || {};
+        if (result.conflict && typeof result.note === "string") {
+          confirmed = normalizeNote(result.note);
+          replace(result.note);
+        } else if (result.ok) {
+          confirmed = normalizeNote(typeof result.note === "string" ? result.note : note);
+        }
+        return result;
+      })();
+      try {
+        return await running;
+      } finally {
+        running = null;
+        if (again) {
+          again = false;
+          flush();
+        }
+      }
+    }
+
+    return {
+      input() {
+        if (timer !== null) cancel(timer);
+        timer = schedule(() => {
+          timer = null;
+          flush();
+        }, delay);
+      },
+      flush,
+      reset(note) {
+        confirmed = normalizeNote(note);
+      },
+      get confirmed() {
+        return confirmed;
+      },
+    };
+  }
+
+  const api = {selectionSummary, defaultPayoutAmount, payoutFigures, tabDeltas, viewDeltas, isOverdue, focusIsLost, money, signedMoney, parseAmount,
+    normalizeNote, createNoteSaver};
   if (typeof module !== "undefined" && module.exports) {
     module.exports = api;
     return;
@@ -172,6 +239,7 @@
         if (meta) meta.textContent = state[`${flag}_label`] || "";
       });
       row.classList.toggle("is-settled", Boolean(state.settled));
+      if (typeof state.note === "string") row.querySelectorAll("[data-advance-note-input]").forEach((input) => showNote(input, state.note));
       const voidButton = row.querySelector("[data-advance-void]");
       if (voidButton) voidButton.hidden = Boolean(state.reimbursed || state.handed_over);
       const panel = row.closest("[data-advance-panel]");
@@ -271,6 +339,114 @@
     const box = reopen.closest("[data-advance-item]")?.querySelector(`[data-advance-toggle="${reopen.dataset.advanceReopen}"]`);
     if (!box || box.disabled) return;
     toggle(box, {value: false, undo: true});
+  });
+
+  // ── 備註（T-504）：訂單頁那一列與側邊卡片直接打字，停手或離開欄位才存 ──────────
+
+  const NOTE_DELAY = 800;
+  const noteSavers = new WeakMap();
+  const dirtyNotes = new Set();
+  const fieldSizing = typeof CSS !== "undefined" && CSS.supports?.("field-sizing", "content");
+
+  function fitNote(input) {
+    if (fieldSizing) return;
+    input.style.height = "auto";
+    input.style.height = `${input.scrollHeight + 2}px`;
+  }
+
+  function noteState(input, text, {saved = false} = {}) {
+    const target = input.closest("[data-advance-memo]")?.querySelector("[data-advance-note-state]");
+    if (!target) return;
+    window.clearTimeout(Number(target.dataset.timer) || 0);
+    target.textContent = text;
+    target.classList.toggle("is-saved", saved);
+    if (saved) target.dataset.timer = String(window.setTimeout(() => { target.textContent = ""; }, 2000));
+  }
+
+  /** 伺服器確認的內容套到輸入框。正在這一格打字時不動畫面上的字（不吃掉剛打的空白或後續內容），
+      只更新「上次存好的內容」，之後停手或離開欄位會照常比對、需要才再存。 */
+  function showNote(input, note) {
+    const saver = noteSavers.get(input);
+    if (document.activeElement === input) {
+      saver?.reset(note);
+      input.defaultValue = note;
+      return;
+    }
+    input.value = note;
+    input.defaultValue = note;
+    saver?.reset(note);
+    input.closest("[data-advance-memo]")?.classList.toggle("is-empty", !normalizeNote(note));
+    fitNote(input);
+  }
+
+  function saverFor(input) {
+    let saver = noteSavers.get(input);
+    if (saver) return saver;
+    saver = createNoteSaver({
+      read: () => input.value,
+      saved: input.defaultValue,
+      delay: NOTE_DELAY,
+      schedule: (fn, ms) => window.setTimeout(fn, ms),
+      cancel: (id) => window.clearTimeout(id),
+      replace: (note) => {
+        input.value = note;
+        input.defaultValue = note;
+        input.closest("[data-advance-memo]")?.classList.toggle("is-empty", !normalizeNote(note));
+        fitNote(input);
+      },
+      send: async (note, expected) => {
+        noteState(input, "儲存中…");
+        const status = rowStatus(input);
+        const {ok, status: code, payload} = await post(input.dataset.url, {note, expected}, input);
+        const state = payload.items?.[0];
+        if (ok) {
+          // 送出後又打了字就留在待存清單，計時器或離開欄位會再存一次。
+          if (normalizeNote(input.value) === normalizeNote(state?.note ?? note)) dirtyNotes.delete(input);
+          (payload.items || []).forEach(applyState);
+          if (status && !status.hidden && status.classList.contains("is-error")) status.hidden = true;
+          noteState(input, payload.changed ? "已儲存" : "", {saved: payload.changed});
+          return {ok: true, note: state?.note ?? note};
+        }
+        noteState(input, "");
+        if (code === 409 && typeof state?.note === "string") {
+          dirtyNotes.delete(input);
+          showStatus(status, payload.message, {tone: "error"});
+          return {ok: false, conflict: true, note: state.note};
+        }
+        showStatus(status, payload.message, {tone: "error"});
+        return {ok: false};
+      },
+    });
+    noteSavers.set(input, saver);
+    return saver;
+  }
+
+  function flushNotes() {
+    dirtyNotes.forEach((input) => noteSavers.get(input)?.flush());
+  }
+
+  document.addEventListener("input", (event) => {
+    const input = event.target.closest?.("[data-advance-note-input]");
+    if (!input) return;
+    dirtyNotes.add(input);
+    input.closest("[data-advance-memo]")?.classList.toggle("is-empty", !input.value.trim());
+    fitNote(input);
+    saverFor(input).input();
+  });
+
+  document.addEventListener("focusout", (event) => {
+    const input = event.target.closest?.("[data-advance-note-input]");
+    if (input && (dirtyNotes.has(input) || noteSavers.has(input))) saverFor(input).flush();
+  });
+
+  document.addEventListener("focusin", (event) => {
+    const input = event.target.closest?.("[data-advance-note-input]");
+    if (input) fitNote(input);
+  });
+
+  // 換頁、關分頁或切到別的 App 時頁面會先變成 hidden：還沒存的備註立刻送出。
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flushNotes();
   });
 
   // ── 訂單頁：新增、刪除 ─────────────────────────────────────────────
@@ -573,6 +749,7 @@
       deniedText: "沒有查看原廠代墊／代轉的權限。",
       openerSelector: "[data-advance-open]",
       onClose: (drawerState) => {
+        flushNotes();  // T-504：關明細時還沒存的備註立刻送出
         if (drawerState.dirty && drawerState.card) refreshCard(drawerState.card);
         // T-365：點外面（桌機）關閉時共用元件不移焦點；焦點若因此沒有落點（按到空白處、還在關掉的明細裡），回到「看明細」。
         // Esc、×、遮罩由共用元件交回觸發元素，這裡就不會動。

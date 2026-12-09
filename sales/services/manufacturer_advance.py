@@ -324,6 +324,7 @@ def item_state(item):
         # T-356 側邊明細：兩步都完成時，「已完成」顯示後完成那一步的日期與經手人，「復原」取消那一步。
         "completed_flag": completed_flag(item),
         "completed_label": flag_label(item, completed_flag(item)) if completed_flag(item) else "",
+        "note": item.note,
     }
 
 
@@ -438,6 +439,55 @@ def set_flag(pk, flag, value, user, *, expected=None, undo=False):
     _void_payout_if_empty(previous_payout, user, now)
     verb = "勾" if value else ("復原" if undo else "取消")
     _event(item.order, f"原廠代墊／代轉「{item.campaign_name}」{verb}「{FLAGS[flag]}」", user)
+    return item, True
+
+
+NOTE_MAX = 200
+NOTE_EVENT_CHARS = 40
+
+
+def clean_note(text):
+    """備註（T-504）：換行統一、去頭尾空白；最多 200 字。"""
+    note = normalize_note(text)
+    if len(note) > NOTE_MAX:
+        raise ValidationError(f"備註最多 {NOTE_MAX} 字。")
+    return note
+
+
+def normalize_note(text):
+    return str(text or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+
+
+def _event_quote(text):
+    flat = " ".join(text.split())
+    return flat if len(flat) <= NOTE_EVENT_CHARS else flat[:NOTE_EVENT_CHARS] + "…"
+
+
+def note_event(item, before, after):
+    """處理紀錄的文字：新增／修改／清除備註，內容過長截斷。"""
+    head = f"原廠代墊／代轉「{item.campaign_name}」"
+    if not before:
+        return f"{head}新增備註「{_event_quote(after)}」"
+    if not after:
+        return f"{head}清除備註（原為「{_event_quote(before)}」）"
+    return f"{head}備註「{_event_quote(before)}」改成「{_event_quote(after)}」"
+
+
+@transaction.atomic
+def set_note(pk, text, user, *, expected=None):
+    """改一筆的備註（T-504）。expected 是畫面上次存好的內容，跟資料庫不同（別處剛改過）就不寫，回傳最新內容。"""
+    note = clean_note(text)
+    item = _locked(pk)
+    if item.voided_at:
+        raise Conflict("這筆已經刪除，請重新整理。", [item])
+    if expected is not None and normalize_note(expected) != item.note:
+        raise Conflict("這筆的備註剛被別人改過，已換成最新內容。", [item])
+    if note == item.note:
+        return item, False
+    before = item.note
+    item.note = note
+    item.save(update_fields=["note", "updated_at"])
+    _event(item.order, note_event(item, before, note), user)
     return item, True
 
 

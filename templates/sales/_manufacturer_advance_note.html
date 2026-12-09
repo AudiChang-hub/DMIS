@@ -1,0 +1,7 @@
+{% comment %}原廠代墊／代轉一筆的備註（T-504）：訂單頁那一列與營運總表側邊卡片共用，存在同一筆 ManufacturerAdvance.note。
+可以修改的人（advance_editable，比照兩個勾選框）直接在框裡打字，停手一下或離開欄位才自動儲存（static/js/manufacturer-advance.js），
+每次存好記一筆處理紀錄；不能改的人只看文字，沒有備註就整塊不輸出。{% endcomment %}{% if advance_editable %}<div class="advance-memo{% if not item.note %} is-empty{% endif %}" data-advance-memo>
+  <label class="advance-memo__label" for="advance-note-{{ scope }}-{{ item.pk }}">備註</label>
+  <textarea class="advance-memo__input" id="advance-note-{{ scope }}-{{ item.pk }}" rows="1" maxlength="200" placeholder="＋ 新增備註" data-advance-note-input data-url="{% url 'manufacturer_advance_note' item.pk %}" aria-describedby="advance-note-state-{{ scope }}-{{ item.pk }}">{{ item.note }}</textarea>
+  <small class="advance-memo__state" id="advance-note-state-{{ scope }}-{{ item.pk }}" data-advance-note-state role="status" aria-live="polite"></small>
+</div>{% elif item.note %}<p class="advance-memo is-readonly"><span class="advance-memo__label">備註</span><span class="advance-memo__text">{{ item.note }}</span></p>{% endif %}

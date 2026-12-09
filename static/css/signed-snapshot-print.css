@@ -1,0 +1,19 @@
+/* T-506：已簽文件的快照列印頁（templates/sales/documents/signed_print.html）。
+   工具列與按鈕沿用 order-document.css；這裡只放載入狀態與裝文件的 iframe。文件是「紙」，深色主題也維持淺色桌面。 */
+.signed-print { display: grid; gap: var(--doc-space-3); padding: var(--doc-space-4) 0 var(--doc-space-6); }
+.signed-print__status {
+  box-sizing: border-box; margin: 0 var(--doc-pad); padding: var(--doc-space-2) var(--doc-space-3);
+  color: var(--doc-muted); font-size: .9375em; background: var(--doc-paper);
+  border: 1px solid var(--doc-line); border-radius: var(--doc-radius-control);
+}
+.signed-print__status.is-ready { color: var(--doc-green); border-color: var(--doc-line-strong); }
+.signed-print__status.is-error { color: var(--doc-red); border-color: var(--doc-red); font-weight: 700; }
+.signed-print__group { margin: var(--doc-space-3) var(--doc-pad) 0; font-size: 1em; line-height: 1.4; }
+.signed-print__frames { display: grid; gap: var(--doc-space-3); }
+/* 高度由 JS 依文件內容撐開，框本身不捲動。 */
+.signed-print__frame { display: block; width: 100%; min-height: 60vh; border: 0; background: var(--doc-desk); }
+a.order-doc-button { display: inline-flex; align-items: center; box-sizing: border-box; text-decoration: none; }
+@media print {
+  .signed-print__status, .signed-print__group { display: none; }
+  .signed-print { padding: 0; }
+}

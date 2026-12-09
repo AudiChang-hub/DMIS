@@ -441,6 +441,12 @@ urlpatterns = [
         views.order_documents_print,
         name="order_documents_print",
     ),
+    # T-506：簽署當下凍結的 HTML 快照（只讀，原樣回傳）。
+    path(
+        "orders/<int:pk>/signed-snapshots/<int:render_id>/",
+        views.order_signed_snapshot,
+        name="order_signed_snapshot",
+    ),
     path(
         "orders/<int:pk>/documents/tax-consent-preview/",
         views.order_tax_consent_preview,

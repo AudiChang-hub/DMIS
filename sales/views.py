@@ -60,6 +60,7 @@ from .services.document_signing import (
     render_first_copy_previews,
     sign_documents,
 )
+from .services.signed_pdf import order_pdf_states as signed_pdf_states
 from .forms import (
     AccessoryCategoryForm,
     AccessoryProductForm,
@@ -2862,6 +2863,8 @@ def order_detail(request, pk, *, commission_form=None, workspace_context_only=Fa
             "registration_document_rows": registration_document_rows,
             "order_file_groups": collect_order_file_groups(order, request),
             "document_slot_groups": slot_groups,
+            # T-506：已電子簽署、存檔 PDF 還在背景產生（或失敗）時的狀態與快照。
+            "signed_pdf_states": signed_pdf_states(order),
             "other_attachments": other_attachments,
             "order_attachment_limit": OrderAttachment.MAX_PER_ORDER,
             "other_insurance_documents": order.registration_documents.filter(

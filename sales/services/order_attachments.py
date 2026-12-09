@@ -235,13 +235,19 @@ class DocumentSlot:
     view_url: str | None = None
     view_name: str = ""
     delete_url: str | None = None
+    note: str = ""  # T-506：已電子簽署而存檔 PDF 產生中或失敗時，名稱下方的小字
 
     def accepts(self, filename):
         return Path(filename).suffix.lower() in self.extensions
 
 
 def _signing_slot(order, policy, key, label, field_name, route):
+    from sales.services.signed_pdf import PDF_STATE_TEXT, pdf_state
+
     stored = getattr(order, field_name)
+    # T-506：存檔 PDF 在背景產生中或失敗時，狀態加註，「查看」改連到簽署快照（只讀）。
+    pdf = pdf_state(order, key) if key in ("contract", "privacy") else None
+    note = PDF_STATE_TEXT[pdf["state"]] if pdf else ""
     if getattr(order, f"{field_name}_is_electronic"):
         status, done = "已電子簽署", True
     elif getattr(order, f"has_{field_name}"):
@@ -251,6 +257,8 @@ def _signing_slot(order, policy, key, label, field_name, route):
     view_url = None
     if stored and stored.name:
         view_url = _allowed(policy, "protected_media", ["order", order.pk, field_name])
+    elif pdf and pdf["render"] is not None:
+        view_url = _allowed(policy, "order_signed_snapshot", [order.pk, pdf["render"].pk])
     delete_url = (stored and stored.name
                   and _allowed(policy, "order_file_delete", [order.pk, field_name])) or None
     return DocumentSlot(
@@ -259,7 +267,7 @@ def _signing_slot(order, policy, key, label, field_name, route):
         route=route, field_name=field_name, document_type="", accept=DOCUMENT_ACCEPT,
         extensions=frozenset(DOCUMENT_EXTENSIONS), open=True,
         view_url=view_url, view_name=Path(stored.name).name if stored else "",
-        delete_url=delete_url,
+        delete_url=delete_url, note=note,
     )
 
 

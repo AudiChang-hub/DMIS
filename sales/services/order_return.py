@@ -170,7 +170,7 @@ def return_impacts(order, *, ledger, profile, vehicle):
                        "以已領牌車重新定價，之後只能配給「領牌車」交易。")
     else:
         impacts.append("這張單的車不在庫存裡（或對不到唯一一台），只記錄退車，不新建庫存車。")
-    if order.signed_contract or order.has_privacy_consent:
+    if order.has_signed_contract or order.has_privacy_consent:  # T-506：電子簽署而存檔 PDF 產生中也算已簽
         impacts.append("已簽署的訂購單與個資同意書保留原檔，內容指紋記在退車紀錄，不要求重簽。")
     if order.closed_at:
         impacts.append("撤回原本的「確認結案」，原結案人員與時間留在紀錄。")
@@ -313,8 +313,10 @@ def return_after_delivery(*, user, order_id, reason, expected_updated_at, refund
         "closed_at": order.closed_at.isoformat() if order.closed_at else "",
         "closed_by": order.closed_by,
         "status": order.status,
-        "signed_contract": f"{order.get_signed_contract_method_display() or '未簽署'} {order.signed_contract_fingerprint}".strip()
-        if order.signed_contract else "未上傳",
+        # T-506：電子簽署後存檔 PDF 在背景產生，產生前沒有檔但已經簽好。
+        "signed_contract": (f"{order.get_signed_contract_method_display() or '未簽署'}"
+                            f"{'' if order.signed_contract else '（存檔 PDF 產生中）'} {order.signed_contract_fingerprint}").strip()
+        if order.has_signed_contract else "未上傳",
     }
     allocation_ids = list(order.dealer_volume_bonus_allocations.values_list("pk", flat=True))
     now = timezone.now()

@@ -139,9 +139,9 @@ def balance_breakdown(order, summary=None, records=None):
     charges = [row for row in charges if row["amount"] or row.get("note")]
     charges_total = sum((row["amount"] for row in charges), ZERO)
     discount = order.approved_discount_amount or ZERO
-    # 折扣列顯示使用者填的名稱（例「配件金」「最終成交抹零」），沒填寫「已核准優惠」；訂購單、簽署頁同一規則（T-467）。
+    # 折扣列：有優惠備註（內部）就顯示備註（T-494，只限店內交車步驟），否則同訂購單、簽署頁的折扣名稱，沒填寫「已核准優惠」（T-467）。
     from sales.services.contract_ledger import discount_label
-    discount_name = discount_label(order.discount_reason)
+    discount_name = (order.discount_internal_note or "").strip() or discount_label(order.discount_reason)
     total = charges_total - discount
     valuation = order.old_vehicle_valuation or ZERO
     lender = total - valuation - base

@@ -363,22 +363,45 @@ class ContentParityTests(Base):
             self.assertIn(re.sub(r"\s+", "", term), compact)
 
 
+def embedded_font_names(content):
+    names = set()
+    for page in PdfReader(BytesIO(content)).pages:
+        for font in page["/Resources"]["/Font"].values():
+            names.add(str(font.get_object()["/BaseFont"]).lstrip("/").split("+")[-1])
+    return names
+
+
 class DocumentFontTests(Base):
-    def test_pdfs_embed_only_document_fonts_when_required(self):
+    def require_document_fonts(self):
         if not all(document_pdf_fonts.DOC_FONT_SOURCES.values()):
             if os.environ.get("DMIS_REQUIRE_DOC_FONTS") == "1":
                 self.fail("DMIS_REQUIRE_DOC_FONTS=1，但 reportlab 找不到文件字型（DMISDocSans／DMISDocKai TTF）")
             self.skipTest("這台沒有文件字型 TTF；CI 以 DMIS_REQUIRE_DOC_FONTS=1 必跑")
+
+    def test_pdfs_embed_only_document_fonts_when_required(self):
+        self.require_document_fonts()
         order = self.make_order()
         self.sign_page(order)
         order.refresh_from_db()
         for field, expected in (("signed_contract", {"DMISDocSans-Regular", "DMISDocSans-Bold"}),
                                 ("privacy_consent", {"DMISDocKai-Regular", "DMISDocSans-Regular"})):
-            reader = PdfReader(BytesIO(pdf_bytes(getattr(order, field))))
-            names = set()
-            for page in reader.pages:
-                for font in page["/Resources"]["/Font"].values():
-                    names.add(str(font.get_object()["/BaseFont"]).lstrip("/").split("+")[-1])
-            self.assertTrue(names <= expected | {"Helvetica"}, (field, names))
+            names = embedded_font_names(pdf_bytes(getattr(order, field)))
+            self.assertTrue(names <= expected, (field, names))  # 連 reportlab 預設的 Helvetica 都沒有
             self.assertTrue(names & expected, (field, names))
         self.assertEqual(document_pdf_fonts.minus_sign(), "−")
+
+    def test_rare_characters_fall_back_to_system_font(self):
+        # 「硘」不在文件字型裡：逐字退回系統字型，印得出來、抽得出來，不是方塊（同網頁字型清單的缺字退回）。
+        self.require_document_fonts()
+        if not document_pdf_fonts.FALLBACK_NAMES:
+            self.skipTest("這台沒有可退回的系統字型")
+        order = self.make_order()
+        SalesOrder.objects.filter(pk=order.pk).update(owner_name="林曌堃", owner_address="測試市示範區硘磘里鯤鯓路 7 號")
+        response = self.sign_page(SalesOrder.objects.get(pk=order.pk), signer_name="林曌堃")
+        self.assertEqual(response.status_code, 302)
+        order.refresh_from_db()
+        contract = pdf_bytes(order.signed_contract)
+        self.assertTrue(embedded_font_names(contract) - {"DMISDocSans-Regular", "DMISDocSans-Bold"}, "缺字應退回其他字型")
+        flat = "".join(text_of(contract).split())
+        self.assertIn("林曌堃", flat)
+        self.assertIn("硘磘里鯤鯓路7號", flat)

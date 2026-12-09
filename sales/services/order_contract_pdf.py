@@ -20,7 +20,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 from reportlab.platypus import Paragraph, Table, TableStyle
 
-from sales.services.document_pdf_fonts import SANS, SANS_BOLD, printable
+from sales.services.document_pdf_fonts import SANS, SANS_BOLD, draw_string, markup, printable
 from sales.services.money import fmt
 from sales.services.pdf_signature import draw_signature_image, draw_signature_note
 
@@ -111,9 +111,10 @@ def p(text, style=body_style):
 
 
 def text_cell(value, style=wrap_style):
-    """order_document 給的純文字（一行或多行）→ 表格儲存格；網頁用的「−」換成字型畫得出來的負號。"""
+    """order_document 給的純文字（一行或多行）→ 表格儲存格；網頁用的「−」換成字型畫得出來的負號，
+    文件字型缺的罕用字逐字退回系統字型。"""
     lines = value if isinstance(value, (list, tuple)) else [value]
-    return p("<br/>".join(escape(printable(line, style.fontName)) for line in lines), style)
+    return p("<br/>".join(markup(printable(line, style.fontName), style.fontName) for line in lines), style)
 
 
 def label_cell(text, width):
@@ -234,7 +235,7 @@ def draw_company_header(c, data, y):
         while True:
             style = ParagraphStyle(f"company-{key}", fontName=SANS_BOLD if key == "name" else SANS,
                                    fontSize=size, leading=size * 1.2, textColor=color, wordWrap="CJK")
-            paragraph = Paragraph(escape(text), style)
+            paragraph = Paragraph(markup(text, style.fontName), style)
             _, actual_height = paragraph.wrap(width, PAGE_H)
             if actual_height <= height or size <= 5:
                 break
@@ -262,11 +263,10 @@ class CopyLayout:
         self.y = self.page_top = 0
 
     def footer(self):
-        self.c.setFont(SANS, 7)
         self.c.setFillColor(MUTED)
-        self.c.drawString(MARGIN_X, FOOTER_Y, self.page_footer)
-        self.c.drawRightString(PAGE_W - MARGIN_X, FOOTER_Y,
-                               f"{self.copy_label}　{page_label(self.page, self.total_pages)}")
+        draw_string(self.c, MARGIN_X, FOOTER_Y, self.page_footer, SANS, 7)
+        draw_string(self.c, PAGE_W - MARGIN_X, FOOTER_Y, f"{self.copy_label}　{page_label(self.page, self.total_pages)}",
+                    SANS, 7, align="right")
 
     def new_page(self):
         self.footer()
@@ -400,8 +400,7 @@ def finish_copy(c, layout, first_page, context):
     c.drawString(MARGIN_X + 88 * mm, signature_y + 5 * mm, "客戶簽名：")
     c.line(MARGIN_X + 108 * mm, line_y, PAGE_W - MARGIN_X, line_y)
     if signature:
-        c.setFont(SANS, 8)
-        c.drawString(MARGIN_X + 23 * mm, signature_y + 5.3 * mm, signature.staff_name)
+        draw_string(c, MARGIN_X + 23 * mm, signature_y + 5.3 * mm, signature.staff_name, SANS, 8)
         draw_signature_image(
             c, signature, MARGIN_X + 109 * mm, signature_y + 5 * mm,
             PAGE_W - MARGIN_X - (MARGIN_X + 110 * mm), 12 * mm,
@@ -424,6 +423,7 @@ LEDGER_AMOUNT_W = 42 * mm
 def ledger_table(items):
     """價款明細的兩欄表：左邊項目（旁邊小字說明）、右邊金額靠右；items 是 contract_context 的 ledger_head／tail。"""
     data, commands = [], [
+        ("FONTNAME", (0, 0), (-1, -1), SANS),  # 沒指定時表格預設 Helvetica，PDF 會多帶一個非文件字型
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("LEFTPADDING", (0, 0), (-1, -1), 4), ("RIGHTPADDING", (0, 0), (-1, -1), 4),
         ("TOPPADDING", (0, 0), (-1, -1), 2.4), ("BOTTOMPADDING", (0, 0), (-1, -1), 2.4),
@@ -434,7 +434,8 @@ def ledger_table(items):
         label_para = ParagraphStyle(f"ledger-{row.kind}", fontName=font, fontSize=size, leading=size + 3,
                                     textColor=color, wordWrap="CJK")
         hint = row.hint if row.kind != "due" or not row.hint else f"（{row.hint}）"
-        label = escape(row.label) + (f'<font name="{SANS}" size="7" color="#5E6B64">　{escape(hint)}</font>' if hint else "")
+        label = markup(row.label, font) + (
+            f'<font name="{SANS}" size="7" color="#5E6B64">　{markup(hint, SANS)}</font>' if hint else "")
         gift = row.text == "贈送"
         amount_font = SANS_BOLD if gift or row.kind != "item" else SANS
         amount_para = ParagraphStyle(f"ledger-{row.kind}-amount", parent=label_para, alignment=TA_RIGHT,
@@ -609,7 +610,8 @@ def build_order_contract_pdf(order, signature=None, version=VERSION_LEDGER):
         canvas.Canvas(BytesIO(), pagesize=A4), order, "店家留存聯", 1, None, context
     )
     total_pages = pages_per_copy * 2
-    c = canvas.Canvas(output, pagesize=A4)
+    # 起始字型設成文件字型：reportlab 預設每頁帶 Helvetica，PDF 才會只含文件字型（CI 的 DMIS_REQUIRE_DOC_FONTS 檢查）。
+    c = canvas.Canvas(output, pagesize=A4, initialFontName=SANS)
     c.setTitle(f"{order.number} 車輛訂購單")
     c.setAuthor(company["legal_name"])
     draw_order_copy(c, order, "店家留存聯", 1, total_pages, context)

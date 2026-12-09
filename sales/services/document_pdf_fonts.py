@@ -5,9 +5,11 @@
 - 正式映像 /usr/local/share/fonts/dmis-doc（Dockerfile.django）；CI ~/.local/share/fonts/dmis-doc（ci.yml）；
 - 其他環境可設環境變數 DMIS_DOC_FONT_DIR 指到 build.py 的輸出資料夾。
 找不到時退回系統字型（微軟正黑體／文泉驛、標楷體／AR PL），PDF 照樣產生，只是字形和網頁不同。
+文件字型缺的罕用字（姓名、地址常見），逐字改用系統字型畫（`markup`、`draw_string`），同網頁字型清單的缺字退回。
 """
 import os
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
@@ -57,8 +59,58 @@ def _register():
 DOC_FONT_SOURCES = _register()
 
 
+def _register_fallbacks():
+    """文件字型缺字時逐字退回的系統字型；本身已經是系統字型時不需要。"""
+    names = {}
+    for name, is_doc in DOC_FONT_SOURCES.items():
+        path = next((item for item in FALLBACKS[name] if item.exists()), None) if is_doc else None
+        if path:
+            names[name] = f"{name}-Fallback"
+            pdfmetrics.registerFont(TTFont(names[name], str(path), subfontIndex=0))
+    return names
+
+
+FALLBACK_NAMES = _register_fallbacks()
+
+
+def _has(font, char):
+    return ord(char) in pdfmetrics.getFont(font).face.charToGlyph
+
+
+def runs(text, font):
+    """把文字切成 (片段, 字型)：文件字型沒有的字改用退回字型（退回字型也沒有時照用原字型）。"""
+    fallback = FALLBACK_NAMES.get(font)
+    result = []
+    for char in str(text):
+        use = font
+        if fallback and not char.isspace() and not _has(font, char) and _has(fallback, char):
+            use = fallback
+        if result and result[-1][1] == use:
+            result[-1][0] += char
+        else:
+            result.append([char, use])
+    return [(segment, name) for segment, name in result]
+
+
+def markup(text, font):
+    """Paragraph 用：跳脫後的文字，缺字的片段包成 <font name="退回字型">。"""
+    return "".join(escape(segment) if name == font else f'<font name="{name}">{escape(segment)}</font>'
+                   for segment, name in runs(text, font))
+
+
+def draw_string(c, x, y, text, font, size, align="left"):
+    """canvas 用：逐段換字型畫字串；align 是 left／right。"""
+    parts = runs(text, font)
+    width = sum(pdfmetrics.stringWidth(segment, name, size) for segment, name in parts)
+    x = x - width if align == "right" else x
+    for segment, name in parts:
+        c.setFont(name, size)
+        c.drawString(x, y, segment)
+        x += pdfmetrics.stringWidth(segment, name, size)
+
+
 def minus_sign(font=SANS):
-    return MINUS if ord(MINUS) in pdfmetrics.getFont(font).face.charToGlyph else FULLWIDTH_MINUS
+    return MINUS if _has(font, MINUS) else FULLWIDTH_MINUS
 
 
 def printable(text, font=SANS):

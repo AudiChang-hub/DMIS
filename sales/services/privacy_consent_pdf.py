@@ -5,7 +5,6 @@ T-514：簽署頁給客人看網頁版（order_document），按下簽名時用�
 標題下加分隔線、段距同網頁收緊，結尾（敬啟、簽名、日期）固定靠頁底。
 """
 from io import BytesIO
-from xml.sax.saxutils import escape
 
 from reportlab.lib.colors import HexColor, black
 from reportlab.lib.enums import TA_JUSTIFY
@@ -14,7 +13,7 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.pdfgen import canvas
 from reportlab.platypus import Paragraph
-from sales.services.document_pdf_fonts import KAI, SANS
+from sales.services.document_pdf_fonts import KAI, SANS, markup
 from sales.services.pdf_signature import draw_signature_image, draw_signature_note
 
 PAGE_W, PAGE_H = A4
@@ -75,7 +74,8 @@ def build_privacy_consent_pdf(order, signature=None):
 
     context = privacy_context(order)
     output = BytesIO()
-    c = canvas.Canvas(output, pagesize=A4)
+    # 起始字型設成文件字型：reportlab 預設每頁帶 Helvetica，PDF 才會只含文件字型（CI 的 DMIS_REQUIRE_DOC_FONTS 檢查）。
+    c = canvas.Canvas(output, pagesize=A4, initialFontName=SANS)
     c.setTitle(f"{order.number} 個人資料使用同意書")
     company = context["company"]
     c.setAuthor(company["legal_name"])
@@ -84,13 +84,13 @@ def build_privacy_consent_pdf(order, signature=None):
 
     y = _draw_paragraph(
         c,
-        f"親愛的車主 {escape(order.owner_name)} 您好：",
+        f"親愛的車主 {markup(order.owner_name, KAI)} 您好：",
         greeting_style,
         y,
         4 * mm,
     )
     plate_number = (
-        escape(context["plate_number"])
+        markup(context["plate_number"], KAI)
         if context["plate_number"]
         else "________________"
     )
@@ -105,7 +105,7 @@ def build_privacy_consent_pdf(order, signature=None):
     )
 
     for clause in context["clauses"]:
-        y = _draw_paragraph(c, escape(clause), body_style, y, 2.5 * mm)
+        y = _draw_paragraph(c, markup(clause, KAI), body_style, y, 2.5 * mm)
 
     # 結尾（敬啟、公司、簽名、日期）固定靠頁底，同網頁版；條文很長時才往下接在條文後面。
     y = min(y - 7 * mm, 92 * mm)
@@ -114,7 +114,7 @@ def build_privacy_consent_pdf(order, signature=None):
     c.drawString(MARGIN_X, y, "台鈴工業股份有限公司")
     c.drawString(MARGIN_X + 80 * mm, y, "敬啟")
     y -= 8 * mm
-    _draw_paragraph(c, escape(company["legal_name"]), body_style, y + 4 * mm, 0)
+    _draw_paragraph(c, markup(company["legal_name"], KAI), body_style, y + 4 * mm, 0)
 
     signature_y = 53 * mm
     signature_x = PAGE_W - MARGIN_X - 90 * mm

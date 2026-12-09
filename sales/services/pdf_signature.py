@@ -31,13 +31,15 @@ def draw_signature_image(c, signature, x, baseline, max_width, max_height):
 
 
 def draw_signature_note(c, signature, font, x, y):
+    from sales.services.document_pdf_fonts import draw_string
+
     c.saveState()
     c.setFillColor(MUTED)
-    c.setFont(font, 6.5)
-    c.drawString(
-        x,
-        y,
+    # 簽署人姓名可能有文件字型缺的罕用字，逐字退回系統字型（T-514）。
+    draw_string(
+        c, x, y,
         f"電子簽署 {signature.signed_at:%Y-%m-%d %H:%M}・簽署人 {signature.signer_name}"
         f"・內容指紋 {signature.fingerprint[:12].upper()}",
+        font, 6.5,
     )
     c.restoreState()

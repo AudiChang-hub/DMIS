@@ -40,6 +40,61 @@ class MinifyCssTests(SimpleTestCase):
         source = ".a .b > .c { box-shadow: 0 0 0 1px var(--line), 0 2px 4px rgba(0, 0, 0, .1); }\n"
         self.assertEqual(minify_css(source), source)
 
+    def test_media_query_blocks(self):
+        source = "@media (max-width: 640px) {\n  /* 手機 */\n  .a {\n    color: red;\n  }\n}\n"
+        self.assertEqual(minify_css(source), "@media (max-width: 640px) {\n.a {\ncolor: red;\n}\n}\n")
+        # 註解一側是 { 時可拿；兩側緊貼記號（and/**/(）就保留
+        self.assertEqual(minify_css("@media screen and (min-width:1px)/**/{.a{x:y}}\n"),
+                         "@media screen and (min-width:1px){.a{x:y}}\n")
+        self.assertEqual(minify_css("@media screen and/**/(min-width:1px){.a{x:y}}\n"),
+                         "@media screen and/**/(min-width:1px){.a{x:y}}\n")
+
+    def test_calc_keeps_operator_whitespace(self):
+        source = ".a {\n  width: calc(100% - 2 * var(--gap));\n  height: calc(1px\n      + 2px);\n  top: calc(1px/**/- 2px);\n}\n"
+        self.assertEqual(minify_css(source),
+                         ".a {\nwidth: calc(100% - 2 * var(--gap));\nheight: calc(1px\n+ 2px);\ntop: calc(1px/**/- 2px);\n}\n")
+
+    def test_important(self):
+        source = ".a { color: red !important; margin: 0 ! important; }\n"
+        self.assertEqual(minify_css(source), source)
+        self.assertEqual(minify_css(".a {\n  color: red /* 強制 */ !important;\n  top: 0\n    !important;\n}\n"),
+                         ".a {\ncolor: red  !important;\ntop: 0\n!important;\n}\n")
+
+    def test_custom_properties_keep_inline_whitespace(self):
+        source = ".a {\n  --shadow: 0 1px 2px rgba(0,0,0,.1),\n      0 2px 4px red;\n  --sp:  a   b ;\n  --empty: ;\n}\n"
+        self.assertEqual(minify_css(source),
+                         ".a {\n--shadow: 0 1px 2px rgba(0,0,0,.1),\n0 2px 4px red;\n--sp:  a   b ;\n--empty: ;\n}\n")
+
+    def test_content_strings_with_escaped_quotes_and_line_continuation(self):
+        source = (
+            '.a::before { content: "say \\"hi\\" /* 不是註解 */"; }\n'
+            ".b::after { content: 'it\\'s  /**/ ok'; }\n"
+            '.c::after { content: "line one \\\n      line two"; }\n'
+        )
+        self.assertEqual(minify_css(source), source)
+
+    def test_escaped_comma_before_comment_is_not_a_separator(self):
+        # \, 是選擇器的一部分，不是分隔符號；拿掉註解會讓 .a\,b 變成另一個選擇器
+        self.assertEqual(minify_css(".a\\,/**/b { color: red; }\n"), ".a\\,/**/b { color: red; }\n")
+        self.assertEqual(minify_css(".a\\;/**/b { color: red; }\n"), ".a\\;/**/b { color: red; }\n")
+        self.assertEqual(minify_css(".a\\{/**/b { color: red; }\n"), ".a\\{/**/b { color: red; }\n")
+
+    def test_escaped_space_before_newline_is_kept(self):
+        self.assertEqual(minify_css(".a\\ \n  .b { color: red; }\n"), ".a\\ \n.b { color: red; }\n")
+        self.assertEqual(minify_css(".a\\ \n{ color: red; }\n"), ".a\\ \n{ color: red; }\n")
+        # 跳脫的空白後面接註解再換行：註解可拿（後面是空白），跳脫的空白本身不能被當成行尾空白去掉
+        self.assertEqual(minify_css(".a\\ /* c */\n.b { color: red; }\n"), ".a\\ \n.b { color: red; }\n")
+        # hex 跳脫吃掉後面一格空白；剩下的換行是子孫選擇器，不可一起縮掉
+        self.assertEqual(minify_css(".\\31 \n\n  .b { color: red; }\n"), ".\\31 \n.b { color: red; }\n")
+        self.assertEqual(minify_css(".\\31\n\n  .b { color: red; }\n"), ".\\31\n\n.b { color: red; }\n")
+
+    def test_only_css_whitespace_is_collapsed(self):
+        #  、　 不是 CSS 空白（是識別字字元），不可縮掉或當成行尾空白去掉
+        self.assertEqual(minify_css(".a {\n  color: red;\n}\n"), ".a {\n  color: red;\n}\n")
+        self.assertEqual(minify_css(".x \n  .y{}\n"), ".x \n.y{}\n")
+        self.assertEqual(minify_css(".x\n　\n.y{}\n"), ".x\n　\n.y{}\n")
+        self.assertEqual(minify_css(".a {\tcolor:\fred; }\n"), ".a {\tcolor:\fred; }\n")
+
     def test_is_idempotent_and_shrinks_project_css(self):
         for path in sorted(CSS_DIR.glob("*.css")):
             with self.subTest(path.name):

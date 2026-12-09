@@ -190,6 +190,17 @@ if os.environ.get("POSTGRES_HOST"):
             "PORT": os.environ.get("POSTGRES_PORT", "5432"),
         }
     }
+    # T-484：交易中兩個查詢之間閒置超過這個秒數，PostgreSQL 就關掉連線，忘了結束的交易不會一直佔住連線和鎖。
+    # 設了 options 後 libpq 會忽略環境變數 PGOPTIONS，所以要併進來（部署跑 migration 靠它設 lock_timeout）。
+    _idle_in_transaction = os.environ.get("DJANGO_DB_IDLE_IN_TRANSACTION_TIMEOUT", "").strip()
+    if _idle_in_transaction:
+        if not (_idle_in_transaction.isascii() and _idle_in_transaction.isdigit()):
+            raise ImproperlyConfigured("DJANGO_DB_IDLE_IN_TRANSACTION_TIMEOUT 必須是 0 以上的整數秒數（0＝不設定）。")
+        if int(_idle_in_transaction):
+            _pg_options = os.environ.get("PGOPTIONS", "").strip()
+            DATABASES["default"]["OPTIONS"] = {
+                "options": f"{_pg_options} -c idle_in_transaction_session_timeout={int(_idle_in_transaction)}s".strip()
+            }
     # T-477：daphne（ASGI）每個請求換執行緒，CONN_MAX_AGE 無法重用連線還會累積，改用 Django 內建連線池。
     # 只在設定 DJANGO_DB_POOL_MAX_SIZE 的程序啟用（正式站只有 web-blue／web-green）；CONN_MAX_AGE 必須維持 0。
     if os.environ.get("DJANGO_DB_POOL_MAX_SIZE"):
@@ -203,9 +214,8 @@ if os.environ.get("POSTGRES_HOST"):
             raise ImproperlyConfigured("DJANGO_DB_POOL_* 必須是數字。") from error
         if not 0 <= _pool["min_size"] <= _pool["max_size"] or _pool["max_size"] < 1 or _pool["timeout"] <= 0:
             raise ImproperlyConfigured("連線池設定不合理：需 0 ≤ 最小 ≤ 最大、最大 ≥ 1、等待秒數 > 0。")
-        DATABASES["default"].update(
-            {"CONN_MAX_AGE": 0, "CONN_HEALTH_CHECKS": True, "OPTIONS": {"pool": _pool}}
-        )
+        DATABASES["default"].update({"CONN_MAX_AGE": 0, "CONN_HEALTH_CHECKS": True})
+        DATABASES["default"].setdefault("OPTIONS", {})["pool"] = _pool
 else:
     DATABASES = {
         "default": {

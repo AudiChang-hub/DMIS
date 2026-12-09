@@ -48,7 +48,7 @@ services:
       args:
         DJANGO_UID: "${DJANGO_UID:-1000}"
         DJANGO_GID: "${DJANGO_GID:-1000}"
-    command: python manage.py rqworker ocr --worker-class sales.rq_worker.DjangoSimpleWorker
+    command: python manage.py rqworker ocr --worker-class sales.rq_worker.DjangoSimpleWorker --with-scheduler
     env_file:
       - path: .env.django
         required: false
@@ -81,7 +81,7 @@ services:
       args:
         DJANGO_UID: "${DJANGO_UID:-1000}"
         DJANGO_GID: "${DJANGO_GID:-1000}"
-    command: python manage.py rqworker search notifications archive --worker-class sales.rq_worker.DjangoSimpleWorker
+    command: python manage.py rqworker search notifications archive --worker-class sales.rq_worker.DjangoSimpleWorker --with-scheduler
     # 訂單檔案同步到 NAS 需要讀取系統檔案區（唯讀）。
     volumes:
       - "${DJANGO_MEDIA_PATH:-django_media}:/app/media:ro"
@@ -112,7 +112,7 @@ services:
       args:
         DJANGO_UID: "${DJANGO_UID:-1000}"
         DJANGO_GID: "${DJANGO_GID:-1000}"
-    command: python manage.py rqworker imports --worker-class sales.rq_worker.DjangoSimpleWorker
+    command: python manage.py rqworker imports --worker-class sales.rq_worker.DjangoSimpleWorker --with-scheduler
     env_file:
       - path: .env.django
         required: false

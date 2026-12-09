@@ -1484,6 +1484,9 @@ def order_list(request):
     # T-399 C-11：待配車、待領牌、待交付的單在狀態下面列「已停留 N 天」（同營運總表 stage_age／門檻）。
     from sales.services.order_list_stage import mark_stage_age
     mark_stage_age(page.object_list)
+    # T-501：狀態格灰字是最後一個動作的人和時間（處理經過／變更紀錄最新一筆，沒有就是接單），只查這一頁。
+    from sales.services.order_list_last_action import mark_last_action
+    mark_last_action(page.object_list)
     # T-399 C-02：套用「待收款」時，狀態下面列每張還差多少（和篩選同一套 money_summary，只算這一頁）。
     if request.GET.get("risk") == "outstanding":
         from sales.services.order_list_outstanding import mark_outstanding

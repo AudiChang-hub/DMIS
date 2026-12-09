@@ -1,3 +1,13 @@
+# T-508：文件字型（訂購單、個資同意書）。從官方來源下載並比對 SHA-256，產生和網頁 woff2 同一份的 TTF；
+# fontTools 只在這個建置階段用，執行期映像不多裝套件。產生的字型雜湊和 manifest 不同就建置失敗。
+FROM python:3.12-slim AS document-fonts
+WORKDIR /build
+COPY tools/document_fonts/ ./tools/document_fonts/
+COPY static/fonts/document/OFL-*.txt ./static/fonts/document/
+RUN pip install --no-cache-dir -r tools/document_fonts/requirements.txt \
+    && python tools/document_fonts/build.py ttf --out /fonts --cache /tmp/document-fonts \
+    && rm -rf /tmp/document-fonts /root/.cache
+
 FROM python:3.12-slim
 
 ARG DJANGO_UID=1000
@@ -11,7 +21,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libjpeg62-turbo fonts-wqy-zenhei fonts-arphic-uming fonts-arphic-bkai00mp \
+    && apt-get install -y --no-install-recommends libjpeg62-turbo fontconfig fonts-wqy-zenhei fonts-arphic-uming fonts-arphic-bkai00mp \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid "${DJANGO_GID}" dmis \
     && useradd --uid "${DJANGO_UID}" --gid dmis --no-create-home --home-dir /app --shell /usr/sbin/nologin dmis
@@ -22,6 +32,13 @@ COPY requirements-django.txt .
 RUN pip install --no-cache-dir -r requirements-django.txt \
     && python -m playwright install --with-deps --only-shell chromium \
     && rm -rf /var/lib/apt/lists/* /root/.cache
+
+# T-508：伺服器轉 PDF 的 headless Chromium 用系統字型；裝上和網頁同一份的文件字型（含 OFL 授權檔）。
+# 文泉驛、AR PL 保留：缺字退回與 reportlab 的退稅同意書還要用。
+COPY --from=document-fonts /fonts/ /usr/local/share/fonts/dmis-doc/
+RUN fc-cache -f /usr/local/share/fonts/dmis-doc \
+    && fc-list : family | grep -qx "DMIS Doc Sans" \
+    && fc-list : family | grep -qx "DMIS Doc Kai"
 
 # 第二層防線：即使 build context 日後擴大，也只複製 Django runtime 必要檔案。
 COPY --chown=dmis:dmis manage.py ./manage.py

@@ -271,6 +271,24 @@ jobs:
       - name: Install Chromium headless shell for document PDFs
         run: python -m playwright install --with-deps --only-shell chromium
 
+      # T-508：訂購單、個資同意書的文件字型，和網頁、正式映像同一份（官方來源、比對 SHA-256）；fontTools 裝在獨立 venv。
+      - name: Cache document fonts
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/fonts/dmis-doc
+          key: document-fonts-${{ hashFiles('tools/document_fonts/**') }}
+
+      - name: Install document fonts
+        run: |
+          if [ ! -f ~/.local/share/fonts/dmis-doc/DMISDocKai-Regular.ttf ]; then
+            python -m venv "$RUNNER_TEMP/document-fonts"
+            "$RUNNER_TEMP/document-fonts/bin/pip" install --disable-pip-version-check -r tools/document_fonts/requirements.txt
+            "$RUNNER_TEMP/document-fonts/bin/python" tools/document_fonts/build.py ttf --out ~/.local/share/fonts/dmis-doc
+          fi
+          fc-cache -f ~/.local/share/fonts/dmis-doc
+          fc-list : family | grep -qx "DMIS Doc Sans"
+          fc-list : family | grep -qx "DMIS Doc Kai"
+
       - name: Run Django production deployment checks
         env:
           DJANGO_DEBUG: "0"
@@ -287,6 +305,9 @@ jobs:
         # 全套在 PostgreSQL 跑：鎖定、交易、可空 FK 的 select_for_update 等差異 SQLite 測不出，
         # 也不用再維護手寫清單。平行執行，每個 worker 各自一份測試 DB；migration 測試另由 django-migrations job 依變更範圍執行。
         # --durations 30：結尾列出最慢的 30 個測試，追查 CI 變慢用；只多印輸出，不影響成敗。
+        # DMIS_REQUIRE_DOC_FONTS：文件字型的 PDF 測試（test_document_fonts_t508）在這裡必跑，沒裝字型就失敗。
+        env:
+          DMIS_REQUIRE_DOC_FONTS: "1"
         run: python manage.py test sales --noinput --parallel auto --exclude-tag migration --durations 30
 
   browser-ui:

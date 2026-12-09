@@ -7,6 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>{{ title }}</title>
+<link rel="stylesheet" href="{% static 'css/order-document-fonts.css' %}">
 <link rel="stylesheet" href="{% static 'css/order-document.css' %}">
 <link rel="stylesheet" href="{% static 'css/signed-snapshot-print.css' %}">
 </head>
@@ -25,7 +26,7 @@
   {% if legacy_pdf_url %}<p class="order-doc-toolbar__notice" role="note" data-legacy-pdf-notice>有文件是系統更新前簽的，只有存檔 PDF，請另外按「列印存檔 PDF」列印。</p>{% endif %}
   {% if missing %}<p class="order-doc-toolbar__notice" role="alert">找不到 {{ missing|join:"、" }} 的簽署內容，請到訂單頁確認簽署狀態。</p>{% endif %}
 </header>
-<main class="signed-print" data-signed-print>
+<main class="signed-print" data-signed-print data-fonts-href="{% static 'css/order-document-fonts.css' %}">
   <p class="signed-print__status" role="status" aria-live="polite" data-signed-print-status>正在載入簽署文件…</p>
   <div class="signed-print__frames" data-signed-print-frames></div>
 </main>

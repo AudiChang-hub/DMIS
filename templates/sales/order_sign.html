@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% load static %}
 {% block title %}客戶簽署 · {{ order.number }}{% endblock %}
-{% block head %}<link rel="stylesheet" href="{% static 'css/signing.css' %}"><link rel="stylesheet" href="{% static 'css/order-document.css' %}">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/signing.css' %}"><link rel="stylesheet" href="{% static 'css/order-document-fonts.css' %}"><link rel="stylesheet" href="{% static 'css/order-document.css' %}">{% endblock %}
 {% block content %}
 <div class="signing-page">
 {% url 'order_detail' order.pk as order_detail_url %}

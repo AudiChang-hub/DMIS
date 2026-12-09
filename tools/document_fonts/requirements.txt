@@ -1,0 +1,4 @@
+# T-508：tools/document_fonts/build.py 用（Docker 建置階段、CI 安裝文件字型、重新產生網頁字型）；執行期不需要。
+# 版本固定：產生的字型雜湊記在 manifest.json，換版本可能讓雜湊不同而建置失敗。
+fonttools==4.62.1
+brotli==1.2.1

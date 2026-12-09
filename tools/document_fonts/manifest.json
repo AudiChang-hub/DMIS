@@ -1,0 +1,52 @@
+{
+  "_comment": "T-508：訂購單、個資同意書的文件字型。來源只用官方發布檔，下載後比對 SHA-256；授權都是 SIL OFL 1.1（可商用、可隨系統散布，修改版改名）。產生方式見 build.py。",
+  "sources": {
+    "noto-sans-tc": {
+      "name": "Noto Sans TC（思源黑體 TC）可變字型 2.004",
+      "url": "https://raw.githubusercontent.com/google/fonts/b950a7257470b900078f2bf3223823a8602de7e1/ofl/notosanstc/NotoSansTC%5Bwght%5D.ttf",
+      "project": "https://github.com/google/fonts/tree/main/ofl/notosanstc",
+      "license": "SIL Open Font License 1.1",
+      "license_url": "https://raw.githubusercontent.com/google/fonts/b950a7257470b900078f2bf3223823a8602de7e1/ofl/notosanstc/OFL.txt",
+      "license_file": "static/fonts/document/OFL-NotoSansTC.txt",
+      "sha256": "864727d210d54f2537bbe23b3a839436c3992af72de9322af5270897246bd44f"
+    },
+    "lxgw-wenkai-tc": {
+      "name": "LXGW WenKai TC（霞鶩文楷 TC）Regular v1.530",
+      "url": "https://github.com/lxgw/LxgwWenkaiTC/releases/download/v1.530/LXGWWenKaiTC-Regular.ttf",
+      "project": "https://github.com/lxgw/LxgwWenkaiTC/releases/tag/v1.530",
+      "license": "SIL Open Font License 1.1",
+      "license_url": "https://raw.githubusercontent.com/lxgw/LxgwWenkaiTC/v1.530/OFL.txt",
+      "license_file": "static/fonts/document/OFL-LXGWWenKaiTC.txt",
+      "sha256": "6662480a3f95b4a90c80b189c679617a48adce3a505118a6af63ce5a482b83fa"
+    }
+  },
+  "fonts": [
+    {
+      "file": "DMISDocSans-Regular.ttf",
+      "source": "noto-sans-tc",
+      "wght": 400,
+      "family": "DMIS Doc Sans",
+      "style": "Regular",
+      "web": "dmis-doc-sans-400",
+      "sha256": "f6e5ebf83d07959468e892904053c8a5f1fa87e729b938a3f871ba54e22f62f8"
+    },
+    {
+      "file": "DMISDocSans-Bold.ttf",
+      "source": "noto-sans-tc",
+      "wght": 700,
+      "family": "DMIS Doc Sans",
+      "style": "Bold",
+      "web": "dmis-doc-sans-700",
+      "sha256": "3fe91b193e84ed1e673ef7245d113e358c45803a66fa78835ec19e12c13e47c7"
+    },
+    {
+      "file": "DMISDocKai-Regular.ttf",
+      "source": "lxgw-wenkai-tc",
+      "wght": null,
+      "family": "DMIS Doc Kai",
+      "style": "Regular",
+      "web": "dmis-doc-kai-400",
+      "sha256": "ab6b1d89c5a9a001bf7d73193a8add8514ebd5567789338b9132c1673cdab047"
+    }
+  ]
+}

@@ -1,9 +1,13 @@
 // 平板手寫簽名：指標事件繪製，送出前轉成 PNG 放入隱藏欄位。
 // T-506：畫布至少 3 倍（最多 4 倍）像素，A4 上的簽名至少約 376 dpi；筆畫粗細以 CSS px 計，畫面與印出的粗細不變。
-// 桌機上簽名框可能寬到 1300 多 CSS px：長邊不超過伺服器上限 4000 px（document_signing.MAX_SIGNATURE_SIDE），否則會被拒收。
-const SIGNATURE_MAX_SIDE = 4000;
+// 上限和伺服器 decode_signature 一致（長邊 12000、面積 16M 像素）：桌機寬簽名框（1300 多 CSS px）也維持 3 倍，
+// 寬 4000 CSS px 以內都不會降到 3 倍以下。
+const SIGNATURE_MAX_SIDE = 12000;
+const SIGNATURE_MAX_PIXELS = 16000000;
 const signatureCanvasRatio = (devicePixelRatio, cssWidth = 0, cssHeight = 0) => Math.min(
-  Math.max(devicePixelRatio || 1, 3), 4, SIGNATURE_MAX_SIDE / Math.max(cssWidth, cssHeight, 1));
+  Math.max(devicePixelRatio || 1, 3), 4,
+  SIGNATURE_MAX_SIDE / Math.max(cssWidth, cssHeight, 1),
+  Math.sqrt(SIGNATURE_MAX_PIXELS / Math.max(cssWidth * cssHeight, 1)));
 if (typeof module !== "undefined" && module.exports) module.exports = { signatureCanvasRatio };
 
 (() => {

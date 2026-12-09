@@ -31,7 +31,10 @@ PRINT_PARTS = {
     "privacy": ("privacy", 0, "個資同意書"),
 }
 MAX_SIGNATURE_BYTES = 1_500_000
-MAX_SIGNATURE_SIDE = 4000
+# T-506：簽名框高 240 CSS px、寬隨畫面（桌機 1338 px 以上），畫布至少 3 倍時長邊會超過 4000；
+# 改用面積上限防解壓炸彈（16M 像素＝原 4000×4000），長邊放寬到 12000。
+MAX_SIGNATURE_SIDE = 12000
+MAX_SIGNATURE_PIXELS = 16_000_000
 MIN_INK_PIXELS = 120
 MIN_INK_WIDTH = 30
 # T-506：簽名畫布倍率（前端 signature_scale）；「簽名太短」的門檻依倍率換算，檢查標準和 1 倍時一樣。
@@ -141,7 +144,8 @@ def decode_signature(data_url, scale=1):
     try:
         raw = base64.b64decode(encoded, validate=True)
         image = Image.open(BytesIO(raw))
-        if image.format != "PNG" or max(image.size) > MAX_SIGNATURE_SIDE:
+        if (image.format != "PNG" or max(image.size) > MAX_SIGNATURE_SIDE
+                or image.width * image.height > MAX_SIGNATURE_PIXELS):
             raise ValidationError("簽名格式不正確，請清除後重新簽名。")
         image = image.convert("RGBA")
     except (binascii.Error, UnidentifiedImageError, OSError) as exc:

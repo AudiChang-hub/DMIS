@@ -495,6 +495,25 @@ class SignatureClarityTests(TestCase):
         # 不換算門檻的話，3 倍畫布上的同一筆短簽名會被放過。
         self.assertTrue(decode_signature(stroke_png(3, **short), 1))
 
+    def test_small_signature_at_three_times_is_at_least_376_dpi(self):
+        # 個資同意書簽名最高印 0.55 吋（訂購單 0.48 吋）；小簽名墨跡高約 63 CSS px。
+        height = Image.open(BytesIO(decode_signature(stroke_png(3, height=63), 3))).size[1]
+        self.assertGreaterEqual(height / 0.55, 376)
+
+    def test_wide_desktop_pad_at_three_times_is_accepted(self):
+        # 桌機簽名框 1338×240 CSS px，3 倍＝4014×720，超過舊的 4000 px 長邊上限，不能被拒收。
+        image = Image.new("RGBA", (4014, 720), (0, 0, 0, 0))
+        ImageDraw.Draw(image).line([(300, 500), (1500, 200), (2800, 520)], fill=(20, 20, 20, 255), width=8)
+        output = BytesIO()
+        image.save(output, format="PNG")
+        self.assertTrue(decode_signature("data:image/png;base64," + base64.b64encode(output.getvalue()).decode(), 3))
+
+    def test_canvas_over_pixel_limit_is_rejected(self):
+        output = BytesIO()
+        Image.new("RGBA", (12000, 1400), (0, 0, 0, 0)).save(output, format="PNG")
+        with self.assertRaisesMessage(ValidationError, "簽名格式不正確"):
+            decode_signature("data:image/png;base64," + base64.b64encode(output.getvalue()).decode(), 3)
+
     def test_scale_is_clamped_to_one_to_four(self):
         self.assertEqual(signature_scale(None), 1)
         self.assertEqual(signature_scale("abc"), 1)

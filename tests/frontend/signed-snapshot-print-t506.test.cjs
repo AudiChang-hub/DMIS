@@ -56,10 +56,13 @@ test('簽名畫布倍率至少 3、最多 4', () => {
   assert.equal(pad.signatureCanvasRatio(5), 4);
 });
 
-test('桌機寬簽名框（1338 CSS px）畫布長邊不超過伺服器上限 4000 px', () => {
-  const ratio = pad.signatureCanvasRatio(1, 1338, 240);
-  assert.ok(Math.round(1338 * ratio) <= 4000, `canvas ${Math.round(1338 * ratio)} px`);
-  assert.ok(ratio > 2.9);
-  // 平板（760 CSS px）照樣 3 倍。
-  assert.equal(pad.signatureCanvasRatio(2, 760, 240), 3);
+test('桌機寬簽名框（1338 CSS px）也至少 3 倍，畫布在伺服器上限內', () => {
+  for (const [dpr, width] of [[1, 1338], [1, 1900], [2, 2560], [1, 4000], [2, 760]]) {
+    const ratio = pad.signatureCanvasRatio(dpr, width, 240);
+    assert.ok(ratio >= 3, `${width} px → ${ratio}`);
+    assert.ok(Math.round(width * ratio) <= 12000 && width * ratio * 240 * ratio <= 16000000);
+  }
+  // 4 倍螢幕、寬框：受上限約束，但不低於 3 倍。
+  const ratio = pad.signatureCanvasRatio(4, 3500, 240);
+  assert.ok(ratio >= 3 && Math.round(3500 * ratio) <= 12000);
 });

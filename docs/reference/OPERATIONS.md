@@ -137,7 +137,17 @@ chmod +x scripts/deploy_django.sh scripts/deploy_web_bluegreen.sh scripts/backup
 ### 資料庫連線數
 
 - **連線池（T-477）**：web-blue／web-green 用 Django 內建 PostgreSQL 連線池，設定在 `docker-compose.django.prod.yml` 的 `x-web-color`：最少 2 條、最多 10 條，借不到連線時最多等 10 秒，借出前先做健康檢查。
-  - worker、管理指令容器（`web`）、排程指令都不開連線池，仍是每次用完就關。
+  - worker、管理指令容器（`web`）、排程指令都不開連線池，`CONN_MAX_AGE` 是 0。
+  - 管理指令與排程指令是一次性程序，跑完就關連線。
+- **worker 連線（T-484）**：RQ worker 用 `sales.rq_worker.DjangoSimpleWorker`，每個 job 前後各呼叫一次 `close_old_connections()`，所以每個 job 都用新連線，閒置時不佔連線。
+  - 原本的 `rq.worker.SimpleWorker` 在同一個程序裡跑 job，Django 只在 request 前後關連線，第一個 job 開的連線會一直留著。資料庫重啟後，之後每個 job 都會失敗，直到 worker 重啟。
+  - 只開 `CONN_HEALTH_CHECKS` 沒有用：沒有呼叫 `close_old_connections()` 就不會重做健康檢查。
+- **交易閒置逾時（T-484）**：web、三個 worker 都設 `DJANGO_DB_IDLE_IN_TRANSACTION_TIMEOUT: "60"`（`docker-compose.django.yml`）。交易中兩個查詢之間閒置超過 60 秒，PostgreSQL 就關掉那條連線，避免忘了結束的交易一直佔住連線和鎖。
+  - 只計算交易中的閒置空檔，不限制交易總長度，也不中斷正在執行的查詢；持續下查詢的長匯入、匯出不受影響。
+  - 這個值用連線參數 `options` 帶給 PostgreSQL。設了 `options` 後 libpq 會忽略 `PGOPTIONS`，所以 settings 會把 `PGOPTIONS` 併在前面；部署跑 migration 時的 `lock_timeout` 靠它生效。
+  - 被關掉時，該請求或 job 會失敗，PostgreSQL log 會出現 `terminating connection due to idle-in-transaction timeout`。先找出交易裡做了什麼耗時的事（呼叫外部服務、產生大檔），把它移到交易外面。
+  - pg_dump 連線時會自己把這個值設成 0，備份不受影響。不在 Django 裡的連線（手動 psql）不套用。
+  - 設成 `"0"` 或拿掉這個變數就不設定。
   - daphne 是 ASGI，每個請求換一條執行緒，所以不能用 `CONN_MAX_AGE`：連線不會被重用，還會越積越多。用連線池時 `CONN_MAX_AGE` 必須維持 0。
 - **上限算法**：應用連線 ≤ 2 色 × 10（部署重疊、排空約 30 秒內）＋ 3 個 worker（各 1 條）＋ 管理指令與排程（約 3）＋ 部署時 migration 檢查與套用（2）＋ 備份與手動 psql（2），合計約 30 條。PostgreSQL `max_connections` 是 100，扣掉保留的 3 條，應用可用 97 條。平常只有接流量那色在跑，閒置時約常駐 2 條。
   - 調大 `DJANGO_DB_POOL_MAX_SIZE` 前先照上式重算。

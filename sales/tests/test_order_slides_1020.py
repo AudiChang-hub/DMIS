@@ -53,7 +53,7 @@ class ContractSlides1020Tests(TestCase):
         self.assertNotIn("76,396", text)
         self.assertIn("牌險費 另計", text)
         self.assertIn("總價 $75,000", text)
-        self.assertIn("尾款 （牌險另計） $75,000", text)
+        self.assertIn("尾款 （應收、牌險另計） $75,000", text)
         self.assertNotIn("預估尾款", text)
 
     def test_registered_system_plate_fee_hides_rate_details(self):

@@ -55,8 +55,18 @@ class PlateNumbersTests(TestCase):
         self.assertEqual(order.watched_numbers_display, "8899、9988")
         source = open("templates/sales/contract_print.html", encoding="utf-8").read()
         self.assertIn("order.watched_numbers_display", source)
-        pdf_source = open("sales/services/order_contract_pdf.py", encoding="utf-8").read()
-        self.assertIn("order.watched_numbers_display or order.plate_preference_note", pdf_source)
+        # T-514（PM 同意）：訂購單 PDF 改讀 order_document 的欄位，不再自己組；直接驗印出來的「選號需求」。
+        from sales.tests.order_document_page import print_pages
+
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("contract_print", args=[order.pk]))
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        pages = print_pages(self.client, response)
+        self.assertEqual(len(pages), 2)
+        for text in pages:
+            flat = "".join(text.split())
+            self.assertIn("選號需求", flat)
+            self.assertIn("8899、9988", flat)
 
 
 class DeliveryBalanceTrimTests(TestCase):

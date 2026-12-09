@@ -24,6 +24,7 @@ from sales.models import AccessoryLine, OrderEvent, OtherFeeLine, SalesOrder
 from sales.services.contract_ledger import (
     DISCOUNT_LABEL, contract_ledger, delivery_checklist, discount_label,
 )
+from sales.services.document_pdf_fonts import minus_sign
 from sales.services.document_signing import current_fingerprint
 from sales.services.order_contract_pdf import (
     VERSION_LEDGER, VERSION_TABLE, build_order_contract_pdf, contract_payment_amounts, contract_version,
@@ -37,7 +38,9 @@ from sales.tests.test_money_clarity_t399 import ledger_rows  # noqa: F401  畫�
 from sales.tests.test_order_wizard import MEDIA
 
 ZERO = Decimal("0")
-FULLWIDTH_MINUS = "－"  # PDF 的負號（U+FF0D，兩套 PDF 字型都有字形，T-313）
+FULLWIDTH_MINUS = "－"  # 系統字型（MSJH／文泉驛）的負號（U+FF0D，T-313）
+# 訂購單 PDF 的負號（T-514）：有文件字型時印網頁同款「−」（U+2212），退回系統字型時印全形「－」。
+PDF_MINUS = minus_sign()
 
 
 def pdf_lines(pdf):
@@ -135,7 +138,7 @@ class ContractLedgerRowsTests(LedgerFixtures):
             ("minus", DISCOUNT_LABEL, "", Decimal("-1000")),
             ("total", "總價", "", Decimal("85300")),
             ("minus", "已收訂金", order.deposit_date.strftime("%Y-%m-%d") if order.deposit_date else "", Decimal("-4600")),
-            ("due", "尾款", "", Decimal("80700")),
+            ("due", "尾款", "應收", Decimal("80700")),
         ])
         # 贈送不計入配件總額，配件總額＝訂單配件合計。
         self.assertEqual(order.accessory_total, Decimal("3000"))
@@ -164,7 +167,7 @@ class ContractLedgerRowsTests(LedgerFixtures):
         rows = self.assert_matches_contract_amounts(order)
         plate = next(row for row in rows if row.label == "牌險費")
         self.assertEqual((plate.text, plate.amount), ("另計", None))
-        self.assertEqual(rows[-1].hint, "牌險另計")
+        self.assertEqual(rows[-1].hint, "應收、牌險另計")
         self.assertNotIn(Decimal("1396"), [abs(row.amount) for row in rows if row.amount is not None])
         self.assertEqual(contract_payment_amounts(order)["hidden_plate"], Decimal("1396"))
 
@@ -218,11 +221,12 @@ class ContractPdfLedgerTests(LedgerFixtures):
         for legacy in ("車價與費用明細", "收款資料", "訂金收款日", "類別"):
             self.assertNotIn(legacy, text)
         for line in ("車價 通勤 125／白 $79,800", "配件 3 項，其中 1 項贈送 $3,000", "後照鏡 ×2 $1,800", "手機架 贈送",
-                     "牌險費 $2,000", "選號費 $1,500", "費用合計 $86,300", f"最終成交抹零 {FULLWIDTH_MINUS}$1,000",
-                     "總價 $85,300", "尾款 $80,700"):
+                     "牌險費 $2,000", "選號費 $1,500", "費用合計 $86,300", f"最終成交抹零 {PDF_MINUS}$1,000",
+                     "總價 $85,300", "尾款 （應收） $80,700"):
             self.assertIn(line, lines)
-        self.assertIn(f"{FULLWIDTH_MINUS}$4,600", text)
-        self.assertNotIn("−", text)  # U+2212 在 PDF 字型沒有字形
+        self.assertIn(f"{PDF_MINUS}$4,600", text)
+        # 只印這個字型畫得出來的那一種負號（文件字型「−」；退回系統字型時「−」沒有字形，印「－」）。
+        self.assertNotIn(FULLWIDTH_MINUS if PDF_MINUS == "−" else "−", text)
         # 舊版照舊：明細表＋收款資料，折扣原因印在項目欄。
         legacy = "\n".join(pdf_lines(build_order_contract_pdf(order, version=VERSION_TABLE))[0])
         for part in ("車價與費用明細", "收款資料", "訂金收款日", "最終成交抹零"):
@@ -230,7 +234,7 @@ class ContractPdfLedgerTests(LedgerFixtures):
         self.assertNotIn("價款明細", legacy)
         # 新版的汰舊／補助排在價款明細之前，價款明細之後緊接確認事項。
         self.assertLess(lines.index("汰舊／補助資料"), lines.index("價款明細"))
-        self.assertLess(lines.index("尾款 $80,700"), lines.index("確認事項"))
+        self.assertLess(lines.index("尾款 （應收） $80,700"), lines.index("確認事項"))
 
     def test_total_to_balance_stays_with_terms_and_signature(self):
         order = self.cash_order()
@@ -242,8 +246,8 @@ class ContractPdfLedgerTests(LedgerFixtures):
         self.assertEqual(len(pages) % 2, 0)
         for page in pages:
             text = "\n".join(page)
-            if "總價 $" in text or "尾款 $" in text:
-                for part in ("總價 $", "尾款 $", "確認事項", "客戶簽名"):
+            if "總價 $" in text or "尾款 （應收） $" in text:
+                for part in ("總價 $", "尾款 （應收） $", "確認事項", "客戶簽名"):
                     self.assertIn(part, text)
         # 每聯都看得到總價與尾款各一次（兩聯）。
         self.assertEqual(sum("\n".join(page).count("總價 $") for page in pages), 2)
@@ -270,7 +274,7 @@ class ContractPdfLedgerTests(LedgerFixtures):
         self.addCleanup(document.close)
         page = document[0]
         textpage = page.get_textpage()
-        found = textpage.search(f"{FULLWIDTH_MINUS}$1,000").get_next()
+        found = textpage.search(f"{PDF_MINUS}$1,000").get_next()
         self.assertIsNotNone(found)
         index, _count = found
         left, bottom, right, top = textpage.get_charbox(index, loose=True)
@@ -306,7 +310,7 @@ class SigningAndPrintTests(LedgerFixtures):
         self.assertIn(("charge", "牌險費", "另計"), rows)
         self.assertIn(("item", "手機架", "贈送"), rows)
         self.assertIn(("total", "總價", f"${amounts['total']:,.0f}"), rows)
-        self.assertEqual(rows[-1], ("due", "尾款（牌險另計）", f"${amounts['balance']:,.0f}"))
+        self.assertEqual(rows[-1], ("due", "尾款（應收、牌險另計）", f"${amounts['balance']:,.0f}"))
         self.assertNotIn("1,396", document_ledger_blocks(html))
         self.assertEqual(response.context["contract_version"], VERSION_LEDGER)
         self.assertIn('<input type="hidden" name="contract_version" value="ledger">', html)
@@ -493,7 +497,7 @@ class IntakeLedgerTests(TestCase):
         self.assertIn(("minus", "已核准優惠", "−$1,000"), rows)
         self.assertIn(("total", "總價", f"${amounts['total']:,.0f}"), rows)
         self.assertIn(("minus", "已收訂金2026-12-08", "−$5,000"), rows)
-        self.assertEqual(rows[-1], ("due", "尾款（牌險另計）", f"${amounts['balance']:,.0f}"))
+        self.assertEqual(rows[-1], ("due", "尾款（應收、牌險另計）", f"${amounts['balance']:,.0f}"))
         submitted, _html = self.submitted_rows(order)
         self.assertEqual(submitted, rows)
         self.assertEqual(len(contract_ledger(order)), len(rows))

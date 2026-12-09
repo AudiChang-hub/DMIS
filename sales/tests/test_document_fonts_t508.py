@@ -5,6 +5,9 @@
 - 文件樣式的字型清單第一順位是這兩套，罕用字缺字時照原清單退回。
 - 存檔 HTML（＝T-506 的簽署快照）不引用外部資源，只記家族名；快照列印頁在列印框裡另外連結字型 CSS。
 - Linux 轉 PDF（CI 設 DMIS_REQUIRE_DOC_FONTS=1，必須裝好字型）：嵌入的是文件字型，抽出的文字不多空白。
+
+T-514（PM 同意改測試）：簽署存檔與列印改成 reportlab PDF（同一份 TTF，見 document_pdf_fonts）；網頁版只剩簽署頁，
+以及 2.62.x 舊單（只有快照、PDF 還沒產生）的快照列印頁，舊單資料用 order_document_page.legacy_signed_snapshot 建。
 """
 import hashlib
 import json
@@ -14,7 +17,6 @@ import shutil
 import subprocess
 from io import BytesIO
 from pathlib import Path
-from unittest import mock
 
 from django.conf import settings
 from django.test import SimpleTestCase, TestCase
@@ -25,6 +27,7 @@ from sales.models import SalesOrder, SignedDocumentRender
 from sales.services.order_document import PRIVACY_CLAUSES, render_archive_html
 from sales.tests import test_document_signing as signing
 from sales.tests import test_order_flow as flow
+from sales.tests.order_document_page import legacy_signed_snapshot
 
 ROOT = Path(settings.BASE_DIR)
 DOCUMENT_CSS = ROOT / "static" / "css" / "order-document.css"
@@ -141,10 +144,14 @@ class DocumentFontPagesTests(TestCase):
     sign = signing.DocumentSigningTests.sign
 
     def test_print_and_sign_pages_link_font_faces(self):
+        # T-514：未簽的列印改成 PDF；還有網頁文件的列印頁只剩 2.62.x 舊單的快照列印頁。
         order = self.make_order()
+        legacy = self.make_order()
+        legacy_signed_snapshot(legacy, "contract")
         self.client.force_login(self.user)
         for name, response in (
-            ("列印頁", self.client.get(reverse("order_documents_print", args=[order.pk]))),
+            ("列印頁", self.client.get(reverse("order_documents_print", args=[legacy.pk]),
+                                    {"part": ["contract_customer", "privacy"]})),
             ("簽署頁", self.client.get(reverse("order_sign", args=[order.pk]))),
         ):
             with self.subTest(page=name):
@@ -161,8 +168,10 @@ class DocumentFontPagesTests(TestCase):
         self.assertIn(KAI, archive)
         self.assertNotRegex(archive, r"@font-face\s*\{")
         self.assertNotRegex(archive, r"url\((?!\"?data:)")
-        with mock.patch("sales.services.signed_pdf.schedule"):
-            self.assertEqual(self.sign(order).status_code, 302)
+        # T-514：新簽的單不再凍結快照；2.62.x 舊單的快照（背景 job 還沒跑）直接建。
+        for document in ("contract", "privacy"):
+            legacy_signed_snapshot(order, document)
+        self.assertEqual(SignedDocumentRender.objects.filter(order=order).count(), 2)
         for render in SignedDocumentRender.objects.filter(order=order):
             with self.subTest(document=render.document), render.snapshot.open("rb") as handle:
                 snapshot = handle.read().decode()

@@ -6,6 +6,10 @@
 - 列印規則（§3.2／§3.3，判斷集中在 signed_pdf.print_source）。
 - 簽名畫布倍率與「簽名太短」門檻換算（§5.3）。
 鎖與交易的測試在 SignedPdfConcurrencyTests（TransactionTestCase，只在 PostgreSQL 跑：CI 的 PostgreSQL job）。
+
+T-514（使用者 2026-12-09 選 A，PM 同意改測試）：新簽的單在簽名當下就用 reportlab 產生 PDF，不再凍結快照、不排背景。
+背景轉檔、快照網址、快照列印只剩 2.62.x 已簽、PDF 還沒產生的舊單在用；這裡改用 order_document_page.legacy_signed_snapshot
+（signed_pdf.freeze_snapshot）直接建這種舊單，原本的斷言照留。簽署本身的新行為見 test_signed_pdf_reportlab_t514。
 """
 import base64
 import hashlib
@@ -37,6 +41,7 @@ from sales.services.document_signing import decode_signature, document_state, si
 from sales.services.html_pdf import HtmlPdfError
 from sales.tests import test_document_signing as signing
 from sales.tests import test_order_flow as flow
+from sales.tests.order_document_page import legacy_signed_snapshot
 
 Status = SignedDocumentRender.Status
 
@@ -88,26 +93,21 @@ class SignedPdfBase:
         self.setUp_flow()
         self.admin = get_user_model().objects.create_superuser("admin", password="test-pass-123")
 
-    def sign_frozen(self, order, documents=("contract", "privacy")):
-        """簽署但不排程（模擬已提交、背景 job 還沒跑）。"""
+    def sign_frozen(self, order, documents=("contract", "privacy"), signature=None):
+        """2.62.x 的電子簽署：凍結快照、PDF 欄位留空、背景 job 還沒跑（T-514 起只剩舊單是這樣，直接建資料）。"""
         self.client.force_login(self.user)
-        with mock.patch("sales.services.signed_pdf.schedule") as schedule:
-            response = self.sign(order, documents=documents)
-        self.assertEqual(response.status_code, 302, getattr(response, "content", b"")[:400])
-        return [SignedDocumentRender.objects.get(pk=pk) for pk in schedule.call_args.args[0]]
+        return [legacy_signed_snapshot(order, document, signature=signature) for document in documents]
 
 
 class SigningFreezesSnapshotTests(SignedPdfBase, TestCase):
-    def test_background_signing_freezes_snapshot_and_never_calls_chromium(self):
+    def test_legacy_snapshot_is_self_contained_and_counts_as_signed(self):
+        # T-514：簽署不再凍結快照（見 test_signed_pdf_reportlab_t514）；2.62.x 留下的快照照樣自給自足、算已簽，且不呼叫 Chromium。
         order = self.make_order()
         renderer = FakeRenderer()
         with mock.patch("sales.services.html_pdf.html_to_pdf", renderer), \
                 mock.patch("sales.services.html_pdf._render", side_effect=AssertionError("不應呼叫 Chromium")):
-            started = time.monotonic()
             renders = self.sign_frozen(order)
-            elapsed = time.monotonic() - started
         self.assertEqual(renderer.calls, [])
-        self.assertLess(elapsed, 5)
         self.assertEqual([item.document for item in renders], ["contract", "privacy"])
         order.refresh_from_db()
         for render in renders:
@@ -130,10 +130,6 @@ class SigningFreezesSnapshotTests(SignedPdfBase, TestCase):
                 self.assertIn(render.fingerprint[:12].upper(), html)
                 self.assertNotRegex(html, r"<script\b")
                 self.assertEqual(document_state(order, render.document), "electronic")
-                event = order.events.get(event_type=f"{render.document}_esigned")
-                self.assertIn(f"簽署快照 SHA-256：{render.snapshot_sha256}", event.description)
-                self.assertIn("存檔 PDF：背景產生中", event.description)
-                self.assertIn("版面：網頁版", event.description)
         self.assertEqual(renders[0].contract_version, "ledger")
         self.assertEqual(renders[0].pdf_title, f"{order.number} 車輛訂購單")
         # 「電子簽署但沒檔」也算已簽：步驟、待辦、完成頁都看得到已簽。
@@ -142,13 +138,13 @@ class SigningFreezesSnapshotTests(SignedPdfBase, TestCase):
         self.assertTrue(order.signed_contract_is_electronic)
         self.assertEqual(order.signed_document_status, "2／2 已簽署")
 
-    def test_without_redis_the_same_request_renders_right_after_commit(self):
+    def test_without_redis_schedule_renders_in_the_same_process(self):
+        # T-514：簽署不再排程；舊單由補排（--sweep／--retry）走 signed_pdf.schedule／_dispatch，沒有 Redis 時同一個程序接著轉。
         order = self.make_order()
         renderer = FakeRenderer()
-        self.client.force_login(self.user)
+        renders = self.sign_frozen(order)
         with mock.patch("sales.services.html_pdf.html_to_pdf", renderer):
-            response = self.sign(order)
-        self.assertRedirects(response, reverse("order_sign_done", args=[order.pk]))
+            signed_pdf.schedule([render.pk for render in renders])
         self.assertEqual(len(renderer.calls), 2)
         self.assertEqual({call["timeout"] for call in renderer.calls}, {signed_pdf.RENDER_TIMEOUT})
         self.assertEqual(renderer.calls[0]["title"], f"{order.number} 車輛訂購單")
@@ -175,11 +171,10 @@ class SigningFreezesSnapshotTests(SignedPdfBase, TestCase):
     def test_with_redis_enqueues_documents_queue_after_commit_with_retry(self):
         order = self.make_order()
         queue = mock.Mock()
-        self.client.force_login(self.user)
+        renders = self.sign_frozen(order)
         with mock.patch("django_rq.get_queue", return_value=queue) as get_queue, \
                 self.captureOnCommitCallbacks(execute=True):
-            response = self.sign(order)
-        self.assertEqual(response.status_code, 302)
+            signed_pdf.schedule([render.pk for render in renders])
         get_queue.assert_called_with("documents")
         renders = list(SignedDocumentRender.objects.filter(order=order).order_by("pk"))
         from sales.jobs import run_signed_pdf_job
@@ -192,20 +187,6 @@ class SigningFreezesSnapshotTests(SignedPdfBase, TestCase):
             self.assertEqual(call.kwargs["retry"].max, 3)
             self.assertEqual(call.kwargs["retry"].intervals, [30, 120, 600])
         self.assertTrue(all(render.status == Status.PENDING for render in renders))
-
-    @override_settings(DMIS_SIGNED_PDF_BACKGROUND=False)
-    def test_switch_off_restores_synchronous_pdf_and_creates_no_snapshot(self):
-        order = self.make_order()
-        renderer = FakeRenderer()
-        self.client.force_login(self.user)
-        with mock.patch("sales.services.html_pdf.html_to_pdf", renderer):
-            self.sign(order)
-        self.assertEqual(len(renderer.calls), 2)
-        self.assertTrue(all(call["in_atomic"] for call in renderer.calls))
-        self.assertFalse(SignedDocumentRender.objects.exists())
-        order.refresh_from_db()
-        self.assertTrue(order.signed_contract)
-        self.assertIn("檔案 SHA-256：", order.events.get(event_type="contract_esigned").description)
 
     def test_signing_page_sends_canvas_scale(self):
         order = self.make_order()
@@ -408,13 +389,15 @@ class PrintRuleTests(SignedPdfBase, TestCase):
         order.refresh_from_db()
         self.assertEqual(signed_pdf.print_source(order, "contract"), signed_pdf.BLANK)
 
-    def test_all_unsigned_prints_web_page(self):
+    def test_all_unsigned_prints_blank_pdf(self):
+        # T-514：勾選的都沒簽 → reportlab 空白 PDF（原本是網頁列印頁），不走快照列印頁。
         order = self.make_order()
         self.client.force_login(self.user)
         response = self.print_parts(order, ["contract_store", "privacy"])
-        self.assertTrue(response["Content-Type"].startswith("text/html"))
-        self.assertContains(response, 'data-order-doc="privacy"')
-        self.assertNotContains(response, "signed-print-sources")
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        pages = [page.extract_text() for page in PdfReader(BytesIO(b"".join(response.streaming_content))).pages]
+        self.assertEqual(len(pages), 2)
+        self.assertIn("個 人 資 料 使 用 同 意 書", pages[1])
 
     def test_signed_with_pdf_ready_uses_existing_pdf_merge(self):
         order = self.make_order()
@@ -539,12 +522,12 @@ class SignedPdfImageTests(SignedPdfBase, TestCase):
     """真的用 Chromium 轉一次：PDF 內只有簽名圖，像素等於存下的簽名 PNG（不壓縮、不縮圖）。"""
 
     def test_pdf_only_embeds_signature_png_at_full_size(self):
+        # 2.62.x 舊單的背景轉檔（真的跑 Chromium）：PDF 內只有簽名圖，像素等於快照裡的簽名 PNG。
         order = self.make_order()
-        self.client.force_login(self.user)
-        response = self.sign(order, documents=("contract",), signature=stroke_png(3), signature_scale="3")
-        self.assertEqual(response.status_code, 302)
+        render = self.sign_frozen(order, documents=("contract",), signature=stroke_png(3))[0]
+        self.assertEqual(signed_pdf.render_signed_document(render.pk, retry=False), "done")
         order.refresh_from_db()
-        render = SignedDocumentRender.objects.get(order=order)
+        render.refresh_from_db()
         self.assertEqual(render.status, Status.DONE, render.last_error)
         with render.snapshot.open("rb") as handle:
             signature = re.search(r'src="data:image/png;base64,([^"]+)"', handle.read().decode())
@@ -590,18 +573,23 @@ class SignedPdfConcurrencyTests(SignedPdfBase, TransactionTestCase):
 
         renderer = FakeRenderer(during=try_lock_order)
         self.client.force_login(self.user)
+        # T-514 的簽署：當場產生 reportlab PDF，不呼叫 Chromium、不排背景，仍在 1 秒內完成。
+        signed_now = self.make_order()
         # 先開一次簽署頁（同一組模板），量的是按下簽署後的時間，不含第一次載入模板。
-        self.assertEqual(self.client.get(reverse("order_sign", args=[order.pk])).status_code, 200)
-        with mock.patch("sales.services.html_pdf._render", side_effect=AssertionError("簽署不應呼叫 Chromium")):
-            with mock.patch("sales.services.signed_pdf.schedule") as schedule:
-                started = time.monotonic()
-                response = self.sign(order)
-                elapsed = time.monotonic() - started
+        self.assertEqual(self.client.get(reverse("order_sign", args=[signed_now.pk])).status_code, 200)
+        with mock.patch("sales.services.html_pdf._render", side_effect=AssertionError("簽署不應呼叫 Chromium")), \
+                mock.patch("sales.services.signed_pdf.schedule", side_effect=AssertionError("簽署不應排背景")):
+            started = time.monotonic()
+            response = self.sign(signed_now)
+            elapsed = time.monotonic() - started
         self.assertEqual(response.status_code, 302)
         self.assertLess(elapsed, 1)
+        self.assertFalse(SignedDocumentRender.objects.filter(order=signed_now).exists())
+        # 2.62.x 舊單的背景轉檔：不在交易內、不鎖訂單。
+        renders = self.sign_frozen(order)
         with mock.patch("sales.services.html_pdf.html_to_pdf", renderer):
-            for render_id in schedule.call_args.args[0]:
-                self.assertEqual(signed_pdf.render_signed_document(render_id), "done")
+            for render in renders:
+                self.assertEqual(signed_pdf.render_signed_document(render.pk), "done")
         self.assertEqual([call["in_atomic"] for call in renderer.calls], [False, False])
         self.assertEqual(locked_elsewhere, [True, True])
         order.refresh_from_db()

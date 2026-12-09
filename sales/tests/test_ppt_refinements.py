@@ -278,7 +278,7 @@ class PptRefinementTests(TestCase):
         self.assertNotIn('分期還款總額', text)
         self.assertIn('車價分期（由分期公司付）', flat)
         self.assertIn('分期外應收 $208', flat)
-        self.assertIn('尾款 $208', flat)
+        self.assertIn('尾款 （應收） $208', flat)
         self.assertNotIn('$90,008', text)
         response = self.client.get(reverse('order_detail', args=[self.order.pk]))
         balance = response.content.decode().split('aria-label="尾款"', 1)[1].split("</section>", 1)[0]

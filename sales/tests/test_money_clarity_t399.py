@@ -253,7 +253,7 @@ class IntakeBalanceA06Tests(TestCase):
         self.assertIn(("charge", "牌險費", "另計"), rows)
         self.assertIn(("total", "總價", f"${money(amounts['total'])}"), rows)
         self.assertIn(("minus", "已收訂金2026-12-03", "−$5,000"), rows)
-        self.assertEqual(rows[-1], ("due", "尾款（牌險另計）", f"${money(amounts['balance'])}"))
+        self.assertEqual(rows[-1], ("due", "尾款（應收、牌險另計）", f"${money(amounts['balance'])}"))
         # 牌險試算金額不出現在確認頁的金額段。
         self.assertNotIn(money(order.plate_insurance_fee), "".join(value for _kind, _label, value in rows))
         submitted_rows, html = self.submitted_rows(order)
@@ -271,7 +271,7 @@ class IntakeBalanceA06Tests(TestCase):
         self.assertIn(("charge", "牌險費", "$1,200"), rows)
         self.assertIn(("total", "總價", f"${money(amounts['total'])}"), rows)
         self.assertIn(("minus", "已收訂金2026-12-03", "−$5,000"), rows)
-        self.assertEqual(rows[-1], ("due", "尾款", f"${money(amounts['balance'])}"))
+        self.assertEqual(rows[-1], ("due", "尾款（應收）", f"${money(amounts['balance'])}"))
         self.assertEqual(self.submitted_rows(order)[0], rows)
 
     def test_installment_rows_follow_contract(self):

@@ -5,6 +5,10 @@
 - 存檔 PDF 存回原附件欄位，事件紀錄照舊記指紋、SHA-256、訂購單版本，另記「版面：網頁版」。
 - 設定 DMIS_DOCUMENT_PDF_ENGINE=reportlab 整套切回原本的 PDF（過渡期退路）。
 - 欣鈴退稅同意書不在範圍，維持 PDF。
+
+T-514（使用者 2026-12-09 選 A，PM 同意改測試）：簽署頁照舊嵌入網頁版；存檔改成簽名當下用 reportlab 產生，
+列印一律印 PDF（未簽印 reportlab 空白文件、退稅同意書接在同一份），DMIS_DOCUMENT_PDF_ENGINE 不再有作用。
+這裡的列印、存檔、失敗處理測試照新行為改寫，斷言的內容不變。
 """
 import re
 import unicodedata
@@ -23,6 +27,7 @@ from sales.services.order_document import contract_detail_rows, info_fields, ren
 from sales.services.used_vehicle import resolve_used_vehicle
 from sales.tests import test_order_flow as flow
 from sales.tests import test_document_signing as signing
+from sales.tests.order_document_page import document_texts
 
 
 def pdf_pages(content):
@@ -111,44 +116,44 @@ class WebDocumentTests(TestCase):
                 self.assertIn(shared, table)
 
     # ── 列印 ──────────────────────────────────────
-    def test_blank_contract_print_is_a_web_page_with_two_copies(self):
+    def test_blank_contract_print_is_a_pdf_with_two_copies(self):
         order = self.make_order()
         self.client.force_login(self.user)
         response = self.client.get(reverse("contract_print", args=[order.pk]))
         self.assertEqual(response.status_code, 200)
-        self.assertTrue(response["Content-Type"].startswith("text/html"))
+        self.assertEqual(response["Content-Type"], "application/pdf")
         self.assertEqual(response["Cache-Control"], "private, no-store, max-age=0")
-        html = response.content.decode()
-        self.assertEqual(html.count('data-order-doc="contract"'), 2)
-        self.assertIn("order-doc--store", html)
-        self.assertIn("order-doc--customer", html)
-        self.assertIn("data-order-doc-print", html)
-        text = visible_text(html)
-        self.assertIn("店家留存聯", text)
-        self.assertIn("客戶留存聯", text)
-        self.assertIn("價款明細", text)
-        table = visible_text(self.client.get(reverse("contract_print", args=[order.pk]), {"contract_version": "table"}).content.decode())
-        self.assertIn("車價與費用明細", table)
+        pages = pdf_pages(b"".join(response.streaming_content))
+        self.assertEqual(len(pages), 2)
+        self.assertIn("店家留存聯", pages[0])
+        self.assertIn("客戶留存聯", pages[1])
+        for text in pages:
+            self.assertIn("價款明細", text)
+            self.assertNotIn("電子簽署", text)
+        table = self.client.get(reverse("contract_print", args=[order.pk]), {"contract_version": "table"})
+        self.assertIn("車價與費用明細", "".join(pdf_pages(b"".join(table.streaming_content))))
 
-    def test_blank_privacy_print_is_a_web_page(self):
+    def test_blank_privacy_print_is_a_pdf(self):
         order = self.make_order()
         self.client.force_login(self.user)
         response = self.client.get(reverse("privacy_consent_print", args=[order.pk]))
-        self.assertTrue(response["Content-Type"].startswith("text/html"))
-        text = visible_text(response.content.decode())
-        self.assertIn("親愛的車主 王小明 您好", text)
-        self.assertIn(f"訂單編號：{order.number}", text)
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        pages = pdf_pages(b"".join(response.streaming_content))
+        self.assertEqual(len(pages), 1)
+        self.assertIn("親愛的車主 王小明 您好", pages[0])
+        self.assertIn(f"訂單編號：{order.number}", pages[0])
 
-    def test_print_picker_uses_web_page_until_any_selected_document_is_signed(self):
+    def test_print_picker_always_prints_one_pdf(self):
         order = self.make_order()
         self.client.force_login(self.user)
         url = reverse("order_documents_print", args=[order.pk])
         blank = self.client.post(url, {"part": ["contract_store", "privacy"], "contract_version": "table"})
-        self.assertTrue(blank["Content-Type"].startswith("text/html"))
-        html = blank.content.decode()
-        self.assertEqual(html.count('data-order-doc="contract"'), 1)
-        self.assertEqual(html.count('data-order-doc="privacy"'), 1)
-        self.assertIn("車價與費用明細", visible_text(html))
+        self.assertEqual(blank["Content-Type"], "application/pdf")
+        pages = pdf_pages(b"".join(blank.streaming_content))
+        self.assertEqual(len(pages), 2)
+        self.assertIn("店家留存聯", pages[0])
+        self.assertIn("車價與費用明細", pages[0])
+        self.assertIn("個 人 資 料 使 用 同 意 書", pages[1])
 
         self.sign(order, documents=("contract",))
         signed = self.client.get(url, {"part": ["contract_customer", "privacy"]})
@@ -158,11 +163,14 @@ class WebDocumentTests(TestCase):
         self.assertIn("客戶留存聯", pages[0])
         self.assertIn("電子簽署", pages[0])
         self.assertNotIn("電子簽署", pages[1])
-        # 只勾還沒簽的個資同意書：仍是網頁列印。
+        # 只勾還沒簽的個資同意書：印空白 PDF。
         privacy_only = self.client.get(url, {"part": ["privacy"]})
-        self.assertTrue(privacy_only["Content-Type"].startswith("text/html"))
+        self.assertEqual(privacy_only["Content-Type"], "application/pdf")
+        pages = pdf_pages(b"".join(privacy_only.streaming_content))
+        self.assertEqual(len(pages), 1)
+        self.assertNotIn("電子簽署", pages[0])
 
-    def test_tax_consent_stays_pdf_and_prints_separately(self):
+    def test_tax_consent_is_appended_to_the_same_pdf(self):
         self.model.brand = "SUZUKI"
         self.model.save()
         order = self.make_order()
@@ -170,24 +178,24 @@ class WebDocumentTests(TestCase):
         self.client.force_login(self.user)
         url = reverse("order_documents_print", args=[order.pk])
         page = self.client.post(url, {"part": ["contract_store", "privacy", "tax_consent"]})
-        self.assertTrue(page["Content-Type"].startswith("text/html"))
-        html = page.content.decode()
-        self.assertIn("列印欣鈴退稅同意書（PDF）", html)
-        self.assertIn('name="part" value="tax_consent"', html)
-        self.assertIn('method="post"', html)
-        self.assertIn("data-tax-consent-notice", html)
+        self.assertEqual(page["Content-Type"], "application/pdf")
+        pages = pdf_pages(b"".join(page.streaming_content))
+        self.assertEqual(len(pages), 3)
+        self.assertIn("店家留存聯", pages[0])
+        self.assertIn("個 人 資 料 使 用 同 意 書", pages[1])
+        self.assertIn("申請退稅同意書", pages[2])
         only_tax = self.client.get(url, {"part": ["tax_consent"]})
         self.assertEqual(only_tax["Content-Type"], "application/pdf")
-        # 「列印全部客戶簽署文件」連結（GET、不帶 part）：網頁三份之外，工具列有明顯提醒與按鈕，不會漏印退稅同意書。
-        print_all = self.client.get(url).content.decode()
-        self.assertEqual(print_all.count('data-order-doc="contract"'), 2)
-        self.assertIn('data-order-doc="privacy"', print_all)
-        self.assertIn("這張單還要印「欣鈴退稅同意書」", print_all)
-        self.assertIn('method="get"', print_all)
-        self.assertIn("order-doc-button--attention", print_all)
-        # 不需要退稅同意書的單沒有提醒。
+        self.assertEqual(len(pdf_pages(b"".join(only_tax.streaming_content))), 1)
+        # 「列印全部客戶簽署文件」連結（GET、不帶 part）：兩聯、個資同意書、退稅同意書一次印完，不會漏印。
+        print_all = pdf_pages(b"".join(self.client.get(url).streaming_content))
+        self.assertEqual(len(print_all), 4)
+        self.assertIn("申請退稅同意書", print_all[3])
+        # 不需要退稅同意書的單不附。
         SalesOrder.objects.filter(pk=order.pk).update(is_trade_in_subsidy=False)
-        self.assertNotIn("data-tax-consent-notice", self.client.get(url).content.decode())
+        without = pdf_pages(b"".join(self.client.get(url).streaming_content))
+        self.assertEqual(len(without), 3)
+        self.assertNotIn("申請退稅同意書", "".join(without))
 
     # ── 存檔 ──────────────────────────────────────
     def test_archive_html_has_no_external_resources(self):
@@ -200,14 +208,17 @@ class WebDocumentTests(TestCase):
         self.assertIn("<style>", html)
         self.assertEqual(html.count('data-order-doc="contract"'), 2)
 
-    def test_signing_archives_web_layout_pdf_and_records_layout(self):
+    def test_signing_archives_reportlab_pdf_and_records_confirmation_layout(self):
+        import hashlib
+
         order = self.used_order()
         self.client.force_login(self.user)
         response = self.sign(order)
         self.assertRedirects(response, reverse("order_sign_done", args=[order.pk]))
         order.refresh_from_db()
         with order.signed_contract.open("rb") as handle:
-            contract = pdf_pages(handle.read())
+            contract_bytes = handle.read()
+        contract = pdf_pages(contract_bytes)
         self.assertEqual(len(contract), 2)
         for index, label in enumerate(("店家留存聯", "客戶留存聯")):
             with self.subTest(copy=label):
@@ -224,19 +235,19 @@ class WebDocumentTests(TestCase):
                 # 康熙部首（例「⾞」）都換回一般漢字，抽出與複製的文字才搜尋得到。
                 self.assertFalse([char for char in text if 0x2E80 <= ord(char) <= 0x2FDF])
         with order.privacy_consent.open("rb") as handle:
-            privacy = pdf_pages(handle.read())
+            privacy_bytes = handle.read()
+        privacy = pdf_pages(privacy_bytes)
         self.assertEqual(len(privacy), 1)
         self.assertIn("個 人 資 料 使 用 同 意 書", privacy[0])
         self.assertIn("簽署人 王小明", privacy[0])
-        # T-506：簽署當下還沒有 PDF，_esigned 記簽署快照 SHA-256；PDF 的 SHA-256 記在背景產生後的 _esign_pdf_ready。
-        for event in order.events.filter(event_type__endswith="_esigned"):
-            with self.subTest(event=event.event_type):
-                self.assertIn("版面：網頁版", event.description)
-                self.assertIn("簽署快照 SHA-256：", event.description)
-        for event in order.events.filter(event_type__endswith="_esign_pdf_ready"):
-            with self.subTest(event=event.event_type):
-                self.assertIn("檔案 SHA-256：", event.description)
-        self.assertEqual(order.events.filter(event_type__endswith="_esign_pdf_ready").count(), 2)
+        # T-514：簽名當下就有 PDF，_esigned 直接記檔案 SHA-256 與「確認畫面：網頁版；存檔：PDF」；不再有快照與 _esign_pdf_ready。
+        for event_type, content in (("contract_esigned", contract_bytes), ("privacy_esigned", privacy_bytes)):
+            with self.subTest(event=event_type):
+                description = order.events.get(event_type=event_type).description
+                self.assertIn("確認畫面：網頁版；存檔：PDF", description)
+                self.assertIn(f"檔案 SHA-256：{hashlib.sha256(content).hexdigest()}", description)
+                self.assertNotIn("簽署快照 SHA-256：", description)
+        self.assertEqual(order.events.filter(event_type__endswith="_esign_pdf_ready").count(), 0)
         self.assertIn("訂購單版本：新版（價款明細）", order.events.get(event_type="contract_esigned").description)
 
     def test_many_accessories_keep_closing_block_with_signature(self):
@@ -267,22 +278,22 @@ class WebDocumentTests(TestCase):
                     self.assertIn(phrase, copy[-1])
                     self.assertTrue(all(phrase not in text for text in copy[:-1]), phrase)
 
-    @override_settings(DMIS_SIGNED_PDF_BACKGROUND=False)  # T-506：T-489 的同步轉檔規則改在退路開關下驗證
     def test_conversion_failure_saves_nothing_and_asks_to_sign_again(self):
+        # T-514：存檔 PDF 改由 reportlab 在交易內產生；第一份就失敗時整筆不存，請客人重簽。
         order = self.make_order()
         self.client.force_login(self.user)
-        with mock.patch("sales.services.html_pdf._render", side_effect=RuntimeError("boom")):
+        with mock.patch("sales.services.order_contract_pdf.build_order_contract_pdf", side_effect=RuntimeError("boom")):
             response = self.sign(order)
         self.assertEqual(response.status_code, 400)
-        self.assertContains(response, "這次簽名沒有存檔", status_code=400)
+        self.assertContains(response, "簽名沒有存檔，請重簽", status_code=400)
         order.refresh_from_db()
         self.assertFalse(order.signed_contract)
         self.assertFalse(order.privacy_consent)
         self.assertFalse(order.events.filter(event_type__endswith="_esigned").exists())
 
-    @override_settings(DMIS_SIGNED_PDF_BACKGROUND=False)  # T-506：同上
-    def test_timeout_fails_whole_signing_within_budget_and_saves_nothing(self):
-        """簽署在交易內轉檔（T-484 閒置交易 60 秒切斷）：每份最多 15 秒、等鎖也算在內；逾時整筆不存、請重簽。"""
+    def test_timeout_stays_within_budget_and_signing_no_longer_waits_for_chromium(self):
+        """Chromium 轉檔（只剩 2.62.x 舊單的背景轉檔在用）每份最多 15 秒、等鎖也算在內，逾時回報錯誤；
+        T-514 起簽署不呼叫 Chromium，Chromium 再慢也不影響簽署。"""
         with override_settings(DMIS_HTML_PDF_TIMEOUT=30):
             self.assertEqual(html_pdf.timeout_seconds(), 15)
         self.assertLess(html_pdf.MAX_TIMEOUT * 2, 40)
@@ -294,25 +305,22 @@ class WebDocumentTests(TestCase):
             return b""
 
         try:
-            with override_settings(DMIS_HTML_PDF_TIMEOUT=0.3),                     mock.patch("sales.services.html_pdf._render", side_effect=slow_render):
+            with override_settings(DMIS_HTML_PDF_TIMEOUT=0.3), \
+                    mock.patch("sales.services.html_pdf._render", side_effect=slow_render):
                 started = time.monotonic()
-                response = self.sign(order)
+                with self.assertRaisesMessage(html_pdf.HtmlPdfError, "文件產生逾時"):
+                    html_pdf.html_to_pdf("<p>x</p>")
                 elapsed = time.monotonic() - started
+                response = self.sign(order)
         finally:
             # 背景轉檔執行緒睡完才放鎖；等它結束，不影響後面的測試。
             self.assertTrue(html_pdf._lock.acquire(timeout=5))
             html_pdf._lock.release()
-        self.assertEqual(response.status_code, 400)
-        self.assertContains(response, "文件產生逾時", status_code=400)
-        self.assertContains(response, "這次簽名沒有存檔", status_code=400)
-        # 第一份逾時就停，不會再轉第二份：整個請求在一份的預算內結束。
         self.assertLess(elapsed, 1.5)
+        self.assertEqual(response.status_code, 302)
         order.refresh_from_db()
-        self.assertFalse(order.signed_contract)
-        self.assertFalse(order.privacy_consent)
-        self.assertIsNone(order.signed_contract_uploaded_at)
-        self.assertEqual(order.signed_contract_fingerprint, "")
-        self.assertFalse(order.events.filter(event_type__endswith="_esigned").exists())
+        self.assertTrue(order.signed_contract)
+        self.assertTrue(order.privacy_consent)
 
     def test_only_one_conversion_at_a_time(self):
         with override_settings(DMIS_HTML_PDF_TIMEOUT=0.2):
@@ -323,19 +331,19 @@ class WebDocumentTests(TestCase):
             finally:
                 html_pdf._lock.release()
 
-    # ── 過渡期退路：reportlab ───────────────────────────
+    # ── 原本的過渡期退路：T-514 起 DMIS_DOCUMENT_PDF_ENGINE 不再切換任何東西 ─────────────
     @override_settings(DMIS_DOCUMENT_PDF_ENGINE="reportlab")
-    def test_reportlab_switch_restores_pdf_previews_and_prints(self):
+    def test_reportlab_switch_no_longer_changes_sign_page_or_records(self):
         order = self.make_order()
         self.client.force_login(self.user)
         sign_page = self.client.get(reverse("order_sign", args=[order.pk]))
-        self.assertContains(sign_page, "data:image/png;base64,", count=2)
-        self.assertNotContains(sign_page, 'data-order-doc="contract"')
+        self.assertNotContains(sign_page, "data:image/png;base64,")
+        self.assertContains(sign_page, 'data-order-doc="contract"', count=1)
         self.assertEqual(self.client.get(reverse("contract_print", args=[order.pk]))["Content-Type"], "application/pdf")
         self.assertEqual(self.client.get(reverse("privacy_consent_print", args=[order.pk]))["Content-Type"], "application/pdf")
         self.sign(order)
         event = order.events.get(event_type="contract_esigned")
-        self.assertNotIn("版面：", event.description)
+        self.assertIn("確認畫面：網頁版；存檔：PDF", event.description)
 
 
 class ContractDetailRowsTests(TestCase):
@@ -355,8 +363,9 @@ class ContractDetailRowsTests(TestCase):
             with self.subTest(expected=expected):
                 rows = contract_detail_rows(order)
                 self.assertEqual((rows[0].category, rows[0].item), ("車價", expected))
-                web = visible_text(self.client.get(
-                    reverse("contract_print", args=[order.pk]), {"contract_version": "table"}).content.decode())
+                # T-514：網頁版只剩簽署頁（舊版明細表），列印改成 reportlab PDF。
+                web = document_texts(self.client.get(
+                    reverse("order_sign", args=[order.pk]), {"contract_version": "table"}).content.decode())[0]
                 reportlab = "".join(pdf_pages(build_order_contract_pdf(order, version="table")))
                 for text in (web, reportlab):
                     flat = unicodedata.normalize("NFKC", "".join(text.split()))

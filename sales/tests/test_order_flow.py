@@ -60,7 +60,7 @@ from sales.forms import RegistrationStageForm
 from sales.services.secret_fields import decrypt_secret
 from sales.services.vehicle_model_family import correct_vehicle_model_year
 from sales.tests.campaign_helpers import legacy_incentive_rule
-from sales.tests.order_document_page import document_kinds, print_pages, signed_document
+from sales.tests.order_document_page import print_pages, signed_document
 from sales.tests.order_form_page import order_form_text
 
 
@@ -4510,14 +4510,14 @@ class OrderFlowTests(TestCase):
         self.client.force_login(self.user)
 
         response = self.client.get(reverse("contract_print", args=[order.pk]))
-        # T-489（經 PM 同意）：未簽署的列印改成網頁（兩聯各一份文件），內容從列印網頁取；
-        # PDF 的格式、inline 與兩頁檢查移到簽署後列印的存檔（最後面）。
-        pages = print_pages(self.client, response)
-
+        # T-514（經 PM 同意）：未簽署的列印改回 reportlab 空白 PDF（inline、兩聯各一頁）；簽署後列印的存檔檢查在最後面。
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response["Content-Type"], "text/html; charset=utf-8")
-        self.assertEqual(document_kinds(response.content.decode()), ["store", "customer"])
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        self.assertIn("inline;", response["Content-Disposition"])
+        pages = print_pages(self.client, response)
         self.assertEqual(len(pages), 2)
+        self.assertIn("店家留存聯", pages[0])
+        self.assertIn("客戶留存聯", pages[1])
         extracted = "\n".join(pages)
         self.assertIn(order.number, extracted)
         self.assertIn(order.owner_name, extracted)
@@ -4534,7 +4534,9 @@ class OrderFlowTests(TestCase):
             extracted,
         )
         self.assertIn("總價", extracted)
-        self.assertNotIn("應收", extracted)
+        # T-514：尾款正數加註「（應收）」（使用者 2026-12-09）；除此之外仍不印「應收」字樣。
+        self.assertIn("（應收）", extracted)
+        self.assertNotIn("應收", extracted.replace("（應收）", ""))
         self.assertNotIn("分期總額", extracted)
         self.assertNotIn("收款說明", extracted)
         self.assertNotIn("領牌＋強制險，依單據收款", extracted)
@@ -4643,12 +4645,11 @@ class OrderFlowTests(TestCase):
         self.client.force_login(self.user)
 
         response = self.client.get(reverse("order_documents_print", args=[order.pk]))
-        # T-489（經 PM 同意）：未簽署的合併列印改成網頁：店家聯、客戶聯、個資同意書三份依序、各自分頁。
-        pages = print_pages(self.client, response)
-
+        # T-514（經 PM 同意）：未簽署的合併列印改回一份 PDF：店家聯、客戶聯、個資同意書三頁依序。
         self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        pages = print_pages(self.client, response)
         self.assertEqual(len(pages), 3)
-        self.assertEqual(document_kinds(response.content.decode()), ["store", "customer", "privacy"])
         self.assertIn("店家留存聯", pages[0])
         self.assertIn("客戶留存聯", pages[1])
         self.assertIn("個 人 資 料 使 用 同 意 書", pages[2])

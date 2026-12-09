@@ -198,7 +198,7 @@
   },
   "catalog_detail.9fa9d403b69d": {
     "page": "共通畫面說明",
-    "default": "目前沒有可選車色，請洽馭盛。",
+    "default": "這款車的車色還沒上架，所以暫時不能選；想先知道有哪些顏色，可以洽馭盛。",
     "template": "templates/sales/catalog_detail.html"
   },
   "catalog_detail.8eb0ce5b14af": {
@@ -238,7 +238,7 @@
   },
   "catalog_edit.1a17c7a726a0": {
     "page": "編輯車款展示",
-    "default": "目前沒有啟用車色，請先至機種資料啟用需要展示的顏色。",
+    "default": "展示頁只列啟用中的車色。先到這個機種的資料啟用要展示的顏色，再回來補圖片與介紹。",
     "template": "templates/sales/catalog_edit.html"
   },
   "catalog_edit.4a0c35de26ac": {

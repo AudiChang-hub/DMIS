@@ -51,7 +51,7 @@
         </tbody>
       </table>
     </div>
-    {% emptystate "filtered" size="small" title="沒有符合條件的車行" hook="gift-no-result" hidden=True live=True clear_for="[data-gift-search]" clear_label="清除搜尋" %}可以改打車行名稱、地址或電話的一部分。{% endemptystate %}
+    {% emptystate "filtered" size="small" heading=2 title="沒有符合條件的車行" hook="gift-no-result" hidden=True live=True clear_for="[data-gift-search]" clear_label="清除搜尋" %}可以改打車行名稱、地址或電話的一部分。{% endemptystate %}
     <div class="holiday-gift-save-actions">
       <div><strong>將儲存完整名單</strong><span>未勾選的車行會從年節送禮名單移除。</span></div>
       <a class="button ghost" href="{% url 'sales_source_list' %}">取消</a>

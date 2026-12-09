@@ -1,12 +1,21 @@
 // 共用空狀態（T-480）：JS 產生的空狀態一律用 EmptyState.create()，複製 base.html 的 <template data-empty-state-template>，
 // 和伺服器端 {% emptystate %} 同一份結構與樣式；文字一律用 textContent 填，不拼 HTML。
 (() => {
-  function create({kind = "none", title, text = "", size = "", live = false, clear = null, action = null, doc = document} = {}) {
+  // heading：標題層級 2～4，0 表示用 <p>（放在沒有標題元素的區塊裡）；不給時沿用樣板的 h3（T-486）。
+  function create({kind = "none", title, text = "", size = "", live = false, clear = null, action = null, heading = null, doc = document} = {}) {
     const source = doc.querySelector(`template[data-empty-state-template="${kind}"]`);
     if (!source) return null;
     const box = source.content.firstElementChild.cloneNode(true);
     if (size) box.classList.add(size);
-    box.querySelector("[data-empty-title]").textContent = title;
+    let titleNode = box.querySelector("[data-empty-title]");
+    if (heading !== null && [0, 2, 3, 4].includes(heading)) {
+      const swapped = doc.createElement(heading ? `h${heading}` : "p");
+      swapped.className = titleNode.className;
+      swapped.dataset.emptyTitle = "";
+      titleNode.replaceWith(swapped);
+      titleNode = swapped;
+    }
+    titleNode.textContent = title;
     const body = box.querySelector("[data-empty-text]");
     if (text) body.textContent = text; else body.remove();
     const actions = doc.createElement("div");

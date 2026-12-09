@@ -14,7 +14,7 @@
   <div class="catalog-color-grid">
   {% for color in colors %}<a class="catalog-color-card" href="{% url 'catalog_detail' model.pk %}?color={{ color.pk }}"{% if selected_color_id == color.pk %} aria-current="true"{% endif %}>
     <span class="catalog-color-visual">{% if color.catalog_image %}<img src="{% url 'catalog_color_image' model.pk color.pk %}" alt="{{ model.name }} · {{ color.label }}" loading="lazy">{% else %}<span class="catalog-color-placeholder">{{ color.label }}<small>此車色圖片待補</small></span>{% endif %}</span><strong>{{ color.label }}</strong>
-  </a>{% empty %}{% site_text 'catalog_detail.9fa9d403b69d' as colors_title %}{% emptystate "none" size="small" heading=0 title=colors_title %}{% endemptystate %}{% endfor %}
+  </a>{% empty %}{% emptystate "none" size="small" heading=0 title="這款車目前沒有可選的車色" %}{% site_text 'catalog_detail.9fa9d403b69d' %}{% endemptystate %}{% endfor %}
   </div>
 </details>
 <section class="card"><p class="catalog-description">{{ model.catalog_entry.description }}</p><h2>車款規格</h2>

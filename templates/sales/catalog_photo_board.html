@@ -89,7 +89,7 @@
     {% endwith %}{% endfor %}
   </section>
   {% empty %}
-  {% if keyword %}{% clear_filters_url as clear_url %}{% emptystate "filtered" title="沒有符合條件的機種或車色" clear_url=clear_url %}找不到符合「{{ keyword }}」的啟用機種或車色。{% endemptystate %}{% else %}{% emptystate "none" icon="car" title="目前沒有啟用中的機種車色" %}在「機種與售價」啟用機種與車色後，會列在這裡補照片。{% endemptystate %}{% endif %}
+  {% if keyword %}{% clear_filters_url as clear_url %}{% emptystate "filtered" heading=2 title="沒有符合條件的機種或車色" clear_url=clear_url %}找不到符合「{{ keyword }}」的啟用機種或車色。{% endemptystate %}{% else %}{% emptystate "none" icon="car" heading=2 title="目前沒有啟用中的機種車色" %}在「機種與售價」啟用機種與車色後，會列在這裡補照片。{% endemptystate %}{% endif %}
   {% endfor %}
 </div>
 {% endblock %}

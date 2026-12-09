@@ -5459,7 +5459,9 @@ _PAYMENT_LEDGER_MAINTENANCE = contextvars.ContextVar("payment_ledger_maintenance
 
 @contextlib.contextmanager
 def payment_ledger_maintenance():
-    """僅供歷史匯入等受控批次使用；一般畫面與服務不得繞過收款防改。"""
+    """僅供歷史匯入等受控批次使用；一般畫面與服務不得繞過收款防改。
+
+    例外：撤回尾款區登記的「退還溢收」（payment_ledger.withdraw_overpayment_refund，T-495），刪前留快照。"""
     token = _PAYMENT_LEDGER_MAINTENANCE.set(True)
     try:
         yield

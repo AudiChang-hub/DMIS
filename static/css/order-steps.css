@@ -216,6 +216,16 @@
   .balance-entry { order: -1; }
 }
 .delivery-balance .form-hint.is-warning { color: var(--amber-ink); font-weight: 700; }
+/* T-495：尾款區「已退客人」。開關沿用訂金「已收妥」（.deposit-receipt）；打開才展開退款欄位，登記後顯示綠色已退與撤回。 */
+.ledger__row.is-refunded dd { color: var(--green-ink); font-weight: 700; }
+.overpaid-refund { display: grid; gap: var(--stack-gap-sm); min-width: 0; }
+.overpaid-refund__form:not(:has(.deposit-receipt__input:checked)) .overpaid-refund__fields { display: none; }
+.overpaid-refund__form:has(.deposit-receipt__input:checked) .deposit-receipt { background: color-mix(in srgb, var(--green) 9%, var(--surface)); border-color: var(--green-border); }
+.overpaid-refund__status { cursor: default; }
+.overpaid-refund__status:hover { border-color: var(--green-border); }
+.overpaid-refund__mark { position: relative; flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%; background: var(--green); }
+.overpaid-refund__mark::after { content: ""; position: absolute; left: 10px; top: 6px; width: 7px; height: 13px; border: solid var(--surface); border-width: 0 3px 3px 0; transform: rotate(45deg); }
+.overpaid-refund__withdraw { justify-self: start; }
 
 @media (max-width: 860px) {
   .order-step-bar { margin-block: var(--stack-gap-sm) var(--space-3); }

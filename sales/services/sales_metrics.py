@@ -114,6 +114,13 @@ def summarize_sales(orders):
     return summary
 
 
+def payout_queue_q():
+    """PaymentRecord 在統一撥款對帳佇列裡的範圍（和 views._reconciliation_queryset 的撥款條件相同）：分期單或平台單上的
+    撥款列（分期公司／平台撥款系統列，或人工列成「分期公司撥款」的列）。改這裡要一起看對帳佇列（T-500）。"""
+    return (Q(receipt_kind=PaymentRecord.ReceiptKind.LENDER) | Q(system_key__in=PaymentRecord.PAYOUT_KEYS)) & (
+        Q(order__payment_type=SalesOrder.PaymentType.INSTALLMENT) | Q(order__source_type=SalesOrder.SourceType.PLATFORM))
+
+
 def filter_payment_risk(orders, risk):
     if risk in MONEY_RISKS:
         orders = orders.filter(legacy_snapshot__isnull=True)   # 匯入單＝已收款已對帳（is_legacy_history）
@@ -142,7 +149,9 @@ def filter_payment_risk(orders, risk):
         ids = [order.pk for order in candidates if is_unsettled_after_delivery(order, payment_summary(order))]
         return orders.filter(pk__in=ids)
     if risk == 'unconfirmed':
-        ids = PaymentRecord.objects.filter(received_amount__gt=0, confirmed=False).values('order_id')
+        # 撥款列（統一撥款對帳佇列裡的列）只算「撥款待入帳」，不算客人付的「已收款待確認」（T-500）。
+        ids = PaymentRecord.objects.filter(received_amount__gt=0, confirmed=False).exclude(
+            payout_queue_q()).values('order_id')
         return orders.exclude(status__in=CANCELLED_STATUSES).filter(pk__in=ids)
     if risk == 'stale_allocation':
         from .order_next_actions import stale_allocation_since

@@ -19,6 +19,12 @@ def is_used_vehicle_model(model):
     return bool(model) and (model.brand or "").strip() == USED_VEHICLE_BRAND
 
 
+def detail_vehicle_text(model):
+    """舊版明細表「車價」列的項目：中古車只印開單時打的車型，不印佔位廠牌「中古車／」（使用者 2026-12-09 選 A，
+    交易類型已寫「中古車交易」）；新車照舊「廠牌／車型」。網頁版與 reportlab 備援共用。"""
+    return model.name if is_used_vehicle_model(model) else str(model)
+
+
 def used_vehicle_text(order):
     """表單預帶的中古車車型與車色文字：中古車專用車型直接用名稱，其他車型用「廠牌 車型」。"""
     if not order or not order.vehicle_model_id:

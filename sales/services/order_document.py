@@ -22,7 +22,7 @@ from django.utils import timezone
 from sales.services.money import fmt
 from sales.services.print_company import validate_header
 from sales.services.site_copy import print_copy
-from sales.services.used_vehicle import is_used_vehicle_model
+from sales.services.used_vehicle import detail_vehicle_text, is_used_vehicle_model
 
 WEB_DOCUMENTS = ("contract", "privacy")
 ENGINE_HTML = "html"
@@ -158,13 +158,14 @@ class DetailRow:
 
 def contract_detail_rows(order):
     """舊版「車價與費用明細」逐列內容：類別｜項目｜數量｜單價｜小計，條件與金額同 reportlab 版 `draw_order_copy`
-    （reportlab 版也不印「說明」欄）。reportlab 版是過渡期退路、下一版移除，所以不去改它，這裡照它的規則另寫一份。"""
+    （reportlab 版也不印「說明」欄）。reportlab 版是過渡期退路、下一版移除，所以不去改它，這裡照它的規則另寫一份；
+    兩邊共用的改動（中古車車價列的項目 `detail_vehicle_text`，使用者 2026-12-09）同時改。"""
     from sales.services.order_contract_pdf import contract_payment_amounts, printed_detail_total
 
     def row(category, item, value, quantity="1", subtotal=None):
         return DetailRow(category, item, value, value if subtotal is None else subtotal, str(quantity))
 
-    rows = [row("車價", _text(order.vehicle_model), money(order.vehicle_price))]
+    rows = [row("車價", _text(detail_vehicle_text(order.vehicle_model)), money(order.vehicle_price))]
     plate = money(order.plate_insurance_fee) if order.plate_insurance_fee else BLANK
     if order.plate_insurance_auto:
         plate = "另計"  # 照系統算的牌險不印金額（使用者 2026-10-20）

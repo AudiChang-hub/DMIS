@@ -336,6 +336,25 @@ class ContractDetailRowsTests(TestCase):
 
     setUp = flow.OrderFlowTests.setUp
     make_order = flow.OrderFlowTests.make_order
+    used_order = WebDocumentTests.used_order
+
+    def test_used_car_price_row_prints_typed_model_only(self):
+        """使用者 2026-12-09 選 A：舊版明細表「車價」列，中古車不印佔位廠牌「中古車／」只印車型；新車照舊。
+        網頁版與 reportlab 備援一致。"""
+        from sales.services.order_contract_pdf import build_order_contract_pdf
+
+        self.client.force_login(self.user)
+        for order, expected in ((self.used_order(), "SYM JET SL 125 2019 年"), (self.make_order(), "測試廠牌／通勤 125")):
+            with self.subTest(expected=expected):
+                rows = contract_detail_rows(order)
+                self.assertEqual((rows[0].category, rows[0].item), ("車價", expected))
+                web = visible_text(self.client.get(
+                    reverse("contract_print", args=[order.pk]), {"contract_version": "table"}).content.decode())
+                reportlab = "".join(pdf_pages(build_order_contract_pdf(order, version="table")))
+                for text in (web, reportlab):
+                    flat = unicodedata.normalize("NFKC", "".join(text.split()))
+                    self.assertIn(unicodedata.normalize("NFKC", "車價" + "".join(expected.split())), flat)
+                    self.assertNotIn(unicodedata.normalize("NFKC", "中古車／"), flat)
 
     def test_rows_match_reportlab_table_version(self):
         from sales.services.order_contract_pdf import build_order_contract_pdf

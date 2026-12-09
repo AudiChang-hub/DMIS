@@ -397,6 +397,14 @@ def current_render(order, document):
     return render if render is not None and snapshot_is_current(render, order) else None
 
 
+def legacy_snapshot(order, document):
+    """T-514：2.62.x 已電子簽署、存檔 PDF 沒產生（背景轉檔中或失敗）的單，目前有效的簽署快照；其他回傳 None。
+    檔案總覽、打包下載、NAS 同步與刪除用（T-514 起新簽的單當場就有 PDF，不會走到這裡）。"""
+    if document not in ("contract", "privacy") or print_source(order, document) != SNAPSHOT:
+        return None
+    return current_render(order, document)
+
+
 def print_source(order, document):
     """§3.3 補印規則，集中在這裡（T-508 統一字型的結果可能調整）：
     - blank：未簽（含紙本上傳）印網頁空白文件；

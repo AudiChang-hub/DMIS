@@ -31,6 +31,7 @@
       <button type="submit" class="button secondary small" form="contract-version-form" data-contract-version-apply>換成這個版本</button>
     </fieldset>{% endif %}
     <input type="hidden" name="fingerprint_{{ doc.key }}" value="{{ doc.fingerprint }}">
+    {% if doc.digest %}<input type="hidden" name="digest_{{ doc.key }}" value="{{ doc.digest }}">{% endif %}
     {% if doc.part %}{# T-489：直接嵌入網頁版文件，與簽完存檔的 PDF 是同一份模板。 #}<div class="section-body signing-document__paper">{% include doc.part.template with part=doc.part sign_preview=True %}</div>
     {% else %}<div class="section-body signing-document__pages">{% for preview in doc.previews %}<img class="signing-document__preview" src="{{ preview }}" alt="{{ doc.label }} 內容預覽{% if doc.previews|length > 1 %}（第 {{ forloop.counter }} 頁）{% endif %}">{% endfor %}</div>{% endif %}
   </section>

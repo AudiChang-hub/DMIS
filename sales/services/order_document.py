@@ -1,20 +1,23 @@
 """T-489（使用者 2026-12-09 選 A）：車輛訂購單與個資同意書的網頁版面。
 
-簽署頁直接嵌入、瀏覽器列印、簽完由伺服器用 headless Chromium 轉成 PDF 存檔，三者用同一份模板
-（`templates/sales/documents/`）與同一份樣式（`static/css/order-document.css`）。這裡只產生模板要的資料：
+簽署頁直接嵌入網頁版（`templates/sales/documents/`、`static/css/order-document.css`）給客人確認；
+T-514（使用者 2026-12-09 選 A）起，按下簽名時用 reportlab 產生存檔 PDF、未簽的列印也印 reportlab 空白 PDF
+（`order_contract_pdf`、`privacy_consent_pdf`），兩者都讀這裡產生的資料，只有排版不同：
 - 金額沿用 `contract_ledger`（新版價款明細）與 `contract_payment_amounts`（舊版收款資料），不另算一套。
 - 條文沿用「說明文字管理」的 print_copy 文字鍵，改過的條文照樣生效。
 - 中古車的引擎／車身號碼與車牌一律各自獨立一列（使用者 2026-12-09），「車型／車色」只放車型與車色；新車沒有這一列。
 - 內容指紋（`document_signing.contract_terms`、`privacy_terms`）不變。
 
-過渡期保留 reportlab 版（設定 DMIS_DOCUMENT_PDF_ENGINE=reportlab 切回），見 `document_signing.build_document_pdf`。
+`display_digest` 是「確認畫面資料摘要」：簽署頁顯示的資料（不含時間、簽名）的 SHA-256，送出時重算比對、記進簽署事件。
+`render_archive_html`／`build_web_pdf`（headless Chromium）只剩 2.62.x 舊單的背景轉檔在用，下一版收掉。
 欣鈴退稅同意書不在範圍，維持 reportlab PDF。
 """
 import base64
+import hashlib
+import json
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 
-from django.conf import settings
 from django.contrib.staticfiles import finders
 from django.template.loader import render_to_string
 from django.utils import timezone
@@ -25,8 +28,6 @@ from sales.services.site_copy import print_copy
 from sales.services.used_vehicle import detail_vehicle_text, is_used_vehicle_model
 
 WEB_DOCUMENTS = ("contract", "privacy")
-ENGINE_HTML = "html"
-ENGINE_REPORTLAB = "reportlab"
 LAYOUT_LABEL = "網頁版"
 STYLESHEET = "css/order-document.css"
 # 兩聯各用一個具名頁面，列印與存檔的頁尾才印得出各自的聯別。
@@ -58,14 +59,9 @@ PRIVACY_CLAUSES = (
 )
 
 
-def pdf_engine():
-    """存檔 PDF 用哪一套：html（網頁版，預設）或 reportlab（過渡期退路）。"""
-    value = getattr(settings, "DMIS_DOCUMENT_PDF_ENGINE", ENGINE_HTML)
-    return value if value in (ENGINE_HTML, ENGINE_REPORTLAB) else ENGINE_HTML
-
-
 def uses_web_layout(document):
-    return document in WEB_DOCUMENTS and pdf_engine() == ENGINE_HTML
+    """簽署頁是否嵌入網頁版文件給客人確認（訂購單、個資同意書）；只管顯示，存檔與列印一律是 reportlab PDF（T-514）。"""
+    return document in WEB_DOCUMENTS
 
 
 def _text(value, default=BLANK):
@@ -157,9 +153,8 @@ class DetailRow:
 
 
 def contract_detail_rows(order):
-    """舊版「車價與費用明細」逐列內容：類別｜項目｜數量｜單價｜小計，條件與金額同 reportlab 版 `draw_order_copy`
-    （reportlab 版也不印「說明」欄）。reportlab 版是過渡期退路、下一版移除，所以不去改它，這裡照它的規則另寫一份；
-    兩邊共用的改動（中古車車價列的項目 `detail_vehicle_text`，使用者 2026-12-09）同時改。"""
+    """舊版「車價與費用明細」逐列內容：類別｜項目｜數量｜單價｜小計（不印「說明」欄）。
+    網頁版與 reportlab PDF（`order_contract_pdf.draw_order_copy`）都讀這一份（T-514）。"""
     from sales.services.order_contract_pdf import contract_payment_amounts, printed_detail_total
 
     def row(category, item, value, quantity="1", subtotal=None):
@@ -326,6 +321,44 @@ def document_parts(order, parts, version=None, signature=None):
         else:
             result.append(DocumentPart(document, contexts[document]))
     return result
+
+
+def _digest_payload(document, context):
+    """確認畫面上看得到的資料（不含列印時間、簽名）：欄位、價款列或明細表與收款資料、條文、公司、單號。"""
+    company = {key: context["company"].get(key, "") for key in ("legal_name", "address", "phone", "tax_id")}
+    order = context["order"]
+    if document == "privacy":
+        return {"document": document, "number": order.number, "owner_name": order.owner_name,
+                "plate_number": context["plate_number"] or "", "clauses": context["clauses"],
+                "date": context["date"], "company": company}
+
+    def fields(items):
+        return [[item.label, list(item.lines)] for item in items]
+
+    payload = {"document": document, "number": order.number, "order_date": f"{order.order_date:%Y-%m-%d}",
+               "version": context["version"], "company": company, "info": fields(context["info_fields"]),
+               "subsidy": fields(context["subsidy_fields"]), "terms": context["terms"], "note": context["note"]}
+    if context["is_ledger"]:
+        payload["ledger"] = [[item.row.kind, item.row.label, item.row.hint or "", item.amount_text]
+                             for item in context["ledger_head"] + context["ledger_tail"]]
+    else:
+        payload["detail"] = [[row.category, row.item, row.quantity, row.unit, row.subtotal]
+                             for row in context["detail_rows"]]
+        payload["payment"] = fields(context["payment_fields"])
+    return payload
+
+
+def context_digest(document, context):
+    payload = json.dumps(_digest_payload(document, context), ensure_ascii=False, sort_keys=True,
+                         separators=(",", ":"), default=str)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def display_digest(order, document, version=None):
+    """確認畫面資料摘要（T-514）：簽署頁顯示的資料的 SHA-256。內容指紋（document_signing.current_fingerprint）
+    沒涵蓋中古車號碼、車牌、訂金日、補助項目、分期拆帳等印出來的欄位，用這個補；不改指紋、不動 schema。"""
+    context = contract_context(order, version) if document == "contract" else privacy_context(order)
+    return context_digest(document, context)
 
 
 def inline_stylesheet():

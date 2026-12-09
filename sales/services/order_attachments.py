@@ -71,12 +71,23 @@ def collect_order_file_groups(order, request):
         url = _allowed(policy, "protected_media", [model_name, pk, field_name])
         return url and OrderFile(label, Path(field_file.name).name, url, file=field_file, **extra)
 
+    def signed(label, document, field_name):
+        """有存檔 PDF 列 PDF；2.62.x 只有簽署快照、PDF 沒產生的電子簽署列快照原件（.html，T-514 補缺口）。"""
+        item = media(label, "order", order.pk, field_name, getattr(order, field_name),
+                     delete_url=_allowed(policy, "order_file_delete", [order.pk, field_name]))
+        if item:
+            return item
+        from sales.services.signed_pdf import legacy_snapshot
+
+        render = legacy_snapshot(order, document)
+        url = render and _allowed(policy, "order_signed_snapshot", [order.pk, render.pk])
+        return url and OrderFile(f"{label}（電子簽署）", Path(render.snapshot.name).name, url, file=render.snapshot,
+                                 delete_url=_allowed(policy, "order_file_delete", [order.pk, field_name]))
+
     # 「全部檔案」也能直接刪（使用者 2026-11-06 T-126）：沿用各自原本的刪除路由與權限；不能刪的寫出原因。
     group("簽署文件", [
-        media("訂購合約", "order", order.pk, "signed_contract", order.signed_contract,
-              delete_url=_allowed(policy, "order_file_delete", [order.pk, "signed_contract"])),
-        media("個資同意書", "order", order.pk, "privacy_consent", order.privacy_consent,
-              delete_url=_allowed(policy, "order_file_delete", [order.pk, "privacy_consent"])),
+        signed("訂購合約", "contract", "signed_contract"),
+        signed("個資同意書", "privacy", "privacy_consent"),
         media("退稅同意書", "order", order.pk, "tax_consent", order.tax_consent,
               delete_url=_allowed(policy, "order_file_delete", [order.pk, "tax_consent"])),
     ])
@@ -259,7 +270,8 @@ def _signing_slot(order, policy, key, label, field_name, route):
         view_url = _allowed(policy, "protected_media", ["order", order.pk, field_name])
     elif pdf and pdf["render"] is not None:
         view_url = _allowed(policy, "order_signed_snapshot", [order.pk, pdf["render"].pk])
-    delete_url = (stored and stored.name
+    # 2.62.x 只有簽署快照、沒有存檔 PDF 的電子簽署也要刪得掉（T-514 補缺口）。
+    delete_url = ((stored and stored.name or getattr(order, f"{field_name}_is_electronic"))
                   and _allowed(policy, "order_file_delete", [order.pk, field_name])) or None
     return DocumentSlot(
         # 簽署改為選用（使用者 2026-10-22 T-95）：沒簽顯示「未上傳」，不算缺項。

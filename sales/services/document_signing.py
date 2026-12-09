@@ -25,6 +25,8 @@ DOCUMENTS = {
     # T-174：只對 SUZUKI 油車＋汰舊出現（applicable_documents）；不列入步驟完成判斷。
     "tax_consent": {"label": "欣鈴申請退稅同意書", "field": "tax_consent", "copies": 1},
 }
+# 簽署頁用網頁版文件給客人確認的兩份（T-489）；退稅同意書仍是 PDF 預覽。
+WEB_CONFIRM_DOCUMENTS = ("contract", "privacy")
 PRINT_PARTS = {
     "contract_store": ("contract", 0, "訂購單・店家留存聯"),
     "contract_customer": ("contract", 1, "訂購單・客戶留存聯"),
@@ -168,15 +170,15 @@ def decode_signature(data_url, scale=1):
     return output.getvalue()
 
 
+class DocumentPdfError(Exception):
+    """簽名當下產生存檔 PDF 失敗（字型、資料或儲存）；整筆簽署交易回復，請客人重簽。"""
+
+
 def build_document_pdf(order, document, signature=None, version=None):
-    """version 只對訂購單有效：新版（價款明細，預設）或舊版（明細表），見 order_contract_pdf.contract_version。
+    """三份文件的存檔與列印 PDF 一律用 reportlab 產生（T-514，使用者 2026-12-09 選 A）。
 
-    T-489：訂購單與個資同意書預設用網頁版面轉 PDF（headless Chromium，`order_document.build_web_pdf`）；
-    過渡期設定 DMIS_DOCUMENT_PDF_ENGINE=reportlab 可切回原本的 reportlab 版。退稅同意書維持 reportlab。"""
-    from sales.services.order_document import build_web_pdf, uses_web_layout
-
-    if uses_web_layout(document):
-        return build_web_pdf(order, document, signature=signature, version=version)
+    version 只對訂購單有效：新版（價款明細，預設）或舊版（明細表），見 order_contract_pdf.contract_version。
+    簽署頁給客人看的是網頁版（order_document），PDF 讀同一份資料，只是排成 A4。"""
     from sales.services.order_contract_pdf import build_order_contract_pdf
     from sales.services.privacy_consent_pdf import build_privacy_consent_pdf
     from sales.services.tax_consent_pdf import build_tax_consent_pdf
@@ -222,32 +224,29 @@ def render_first_copy_previews(pdf_bytes, document):
 
 
 def sign_documents(order, *, documents, signature_png, signer_name, staff_name, actor, client_ip, user_agent,
-                   version=None):
+                   version=None, display_digests=None):
     """簽署並存檔；回傳 (訂單, 被取代的舊檔名) 供交易後清理。
 
-    T-506：網頁版面的訂購單與個資同意書在交易內只凍結 HTML 快照，交易提交後才排進背景轉 PDF
-    （signed_pdf.schedule；沒有 Redis 時同一個請求內接著轉）。DMIS_SIGNED_PDF_BACKGROUND=0 時照 T-489 在交易內轉檔。"""
-    from sales.services import signed_pdf
-
+    T-514：在交易內、訂單列鎖住時當場用 reportlab 產生含簽名的 PDF，寫回原附件欄位；不再凍結快照、不排背景轉檔。
+    產生或存檔失敗時拋 DocumentPdfError，整筆交易回復、一個檔都不留。"""
     with transaction.atomic():
-        order, replaced, render_ids = _sign_documents_locked(
+        order, replaced = _sign_documents_locked(
             order, documents=documents, signature_png=signature_png, signer_name=signer_name,
             staff_name=staff_name, actor=actor, client_ip=client_ip, user_agent=user_agent, version=version,
+            display_digests=display_digests or {},
         )
-    signed_pdf.schedule(render_ids)
     return order, replaced
 
 
 def _sign_documents_locked(order, *, documents, signature_png, signer_name, staff_name, actor, client_ip, user_agent,
-                           version=None):
-    """在交易內：產生含簽名的 PDF（或 T-506 的簽署快照）存回原附件欄位。
+                           version=None, display_digests=None):
+    """在交易內：產生含簽名的 PDF 存回原附件欄位，記簽署事件。
 
-    version 是這次簽的訂購單版本（T-467，使用者選 B：不存在訂單上），寫進訂購單的簽署事件紀錄。"""
+    version 是這次簽的訂購單版本（T-467，使用者選 B：不存在訂單上），寫進訂購單的簽署事件紀錄。
+    display_digests 是簽署頁送來的「確認畫面資料摘要」（order_document.display_digest），和這次存檔讀的資料比對過才會走到這裡。"""
     from sales.models import OrderEvent, SalesOrder, SignatureMethod
-    from sales.services import signed_pdf
     from sales.services.order_contract_pdf import VERSIONS, contract_version
-    from sales.services.order_document import LAYOUT_LABEL, render_archive_html, uses_web_layout
-    from sales.services.print_company import validate_header
+    from sales.services.order_document import LAYOUT_LABEL, display_digest
 
     version = contract_version(version)
 
@@ -259,10 +258,15 @@ def _sign_documents_locked(order, *, documents, signature_png, signer_name, staf
     )
     signed_at = timezone.localtime()
     replaced = {}
-    render_ids = []
     update_fields = {"updated_at"}
-    # T-489：先把每份 PDF 都產生好再寫檔；轉檔失敗（例如 Chromium 逾時）時一個檔都不留、交易整筆回復。
-    # T-506：背景模式不在這裡轉檔，只凍結快照（render_archive_html 與存檔 PDF 用的是同一份 HTML）。
+    # 確認畫面資料摘要（T-514）：鎖住訂單後重算一次，和簽署頁送來的不同就是畫面上的資料剛被改過，要客人重新確認。
+    digests = {document: display_digest(order, document, version)
+               for document in documents if document in WEB_CONFIRM_DOCUMENTS}
+    changed = [DOCUMENTS[document]["label"] for document, digest in digests.items()
+               if display_digests.get(document) not in (None, "", digest)]
+    if changed:
+        raise ValidationError("、".join(changed) + " 內容剛被修改，請重新確認內容後再簽署。")
+    # 先把每份 PDF 都產生好再寫檔；任何一份失敗就一個檔都不留、交易整筆回復。
     built = []
     for document in documents:
         fingerprint = order.document_fingerprint(document)
@@ -273,50 +277,46 @@ def _sign_documents_locked(order, *, documents, signature_png, signer_name, staf
             fingerprint=fingerprint,
             staff_name=staff_name,
         )
-        if signed_pdf.uses_background(document):
-            render = signed_pdf.freeze_snapshot(
-                order, document, html=render_archive_html(order, document, signature, version),
-                fingerprint=fingerprint, signed_at=signed_at, version=version,
-                title=f"{order.number} {DOCUMENTS[document]['label']}",
-                author=validate_header(order.print_company_snapshot)["legal_name"],
-            )
-            render_ids.append(render.pk)
-            built.append((document, fingerprint, None, render))
-        else:
-            built.append((document, fingerprint, build_document_pdf(order, document, signature, version=version), None))
-    for document, fingerprint, pdf, render in built:
+        try:
+            pdf = build_document_pdf(order, document, signature, version=version)
+        except Exception as exc:
+            raise DocumentPdfError(f"{DOCUMENTS[document]['label']}存檔 PDF 產生失敗。") from exc
+        built.append((document, fingerprint, pdf))
+    for document, fingerprint, pdf in built:
         field = DOCUMENTS[document]["field"]
         replaced[field] = getattr(order, field).name or ""
-        if pdf is not None:
+        try:
             getattr(order, field).save(
                 f"{order.number}-{document}-esign-{signed_at:%Y%m%d%H%M%S}.pdf",
                 ContentFile(pdf),
                 save=False,
             )
-            file_note = f"檔案 SHA-256：{hashlib.sha256(pdf).hexdigest()}"
-        else:
-            # 存檔 PDF 在背景產生：先清空欄位（舊檔交易後清理），產生好時才寫回。
-            setattr(order, field, None)
-            file_note = f"簽署快照 SHA-256：{render.snapshot_sha256}"
+        except Exception as exc:
+            raise DocumentPdfError(f"{DOCUMENTS[document]['label']}存檔 PDF 無法寫入。") from exc
         setattr(order, f"{field}_uploaded_at", timezone.now())
         setattr(order, f"{field}_method", SignatureMethod.ELECTRONIC)
         setattr(order, f"{field}_fingerprint", fingerprint)
         update_fields |= {field, f"{field}_uploaded_at", f"{field}_method", f"{field}_fingerprint"}
+        web = document in WEB_CONFIRM_DOCUMENTS
+        digest_note = ""
+        if web:
+            digest_note = f"；確認畫面資料摘要：{digests[document]}" + (
+                "" if display_digests.get(document) else "（簽署頁未附，未比對）")
         OrderEvent.objects.create(
             order=order,
             event_type=f"{document}_esigned",
             description=(
                 f"客戶於店內行動裝置電子簽署{DOCUMENTS[document]['label']}。簽署人：{signer_name}；"
                 f"經手：{staff_name}；IP：{client_ip or '未知'}；裝置：{(user_agent or '未知')[:160]}；"
-                f"內容指紋：{fingerprint}；{file_note}"
+                f"內容指紋：{fingerprint}；檔案 SHA-256：{hashlib.sha256(pdf).hexdigest()}"
                 + (f"；訂購單版本：{VERSIONS[version]}" if document == "contract" else "")
-                + (f"；版面：{LAYOUT_LABEL}" if uses_web_layout(document) else "")
-                + ("；存檔 PDF：背景產生中" if pdf is None else "")
+                + (f"；確認畫面：{LAYOUT_LABEL}；存檔：PDF" if web else "")
+                + digest_note
             ),
             actor_name=actor,
         )
     order.save(update_fields=sorted(update_fields))
-    return order, replaced, render_ids
+    return order, replaced
 
 
 def record_paper_upload(order, document):

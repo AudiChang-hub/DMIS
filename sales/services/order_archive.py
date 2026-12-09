@@ -72,8 +72,13 @@ def order_files(order):
         if field_file and field_file.name:
             entries.append((label, field_file))
 
-    add("車輛訂購單", order.signed_contract)
-    add("個資同意書", order.privacy_consent)
+    from sales.services.signed_pdf import legacy_snapshot
+
+    for label, document, field_file in (("車輛訂購單", "contract", order.signed_contract),
+                                        ("個資同意書", "privacy", order.privacy_consent)):
+        # 2.62.x 只有簽署快照、存檔 PDF 沒產生的電子簽署，送快照原件（.html）（T-514 補缺口）。
+        render = None if field_file and field_file.name else legacy_snapshot(order, document)
+        add(label, render.snapshot if render else field_file)
     add("退稅同意書", order.tax_consent)
     add("車主證件正面", order.id_front)
     add("車主證件反面", order.id_back)

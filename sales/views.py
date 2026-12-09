@@ -3573,23 +3573,6 @@ def order_edit_presence(request, pk):
     )
 
 
-PRINT_PAGE_HINT = "尚未簽署的空白文件，印出後請客人親筆簽名。列印時紙張選 A4，並取消勾選「頁首和頁尾」。"
-
-
-def _web_document_print_response(request, order, parts, title, version=None, tax_consent_action=None):
-    """T-489：尚未電子簽署的訂購單、個資同意書改用網頁列印頁（與簽署頁、存檔 PDF 同一份模板）。"""
-    from sales.services.order_document import document_parts
-
-    response = render(request, "sales/documents/print.html", {
-        "order": order,
-        "title": title,
-        "hint": PRINT_PAGE_HINT,
-        "parts": document_parts(order, parts, version),
-        "tax_consent_action": tax_consent_action,
-    })
-    return _protect_private_response(response)
-
-
 @login_required
 def contract_print(request, pk):
     order = get_object_or_404(
@@ -3599,14 +3582,11 @@ def contract_print(request, pk):
         pk=pk,
     )
     from sales.services.order_contract_pdf import contract_version
-    from sales.services.order_document import uses_web_layout
     from sales.services.print_company import ensure_order_company
     ensure_order_company(order)
     version = contract_version(request.GET.get("contract_version"))
     try:
-        if uses_web_layout("contract"):
-            return _web_document_print_response(
-                request, order, ["contract_store", "contract_customer"], f"{order.number} 車輛訂購單", version)
+        # T-514：未簽的列印印 reportlab 空白 PDF（和電子簽署存檔同一套排版）。
         # T-467：新版（價款明細，預設）或舊版（?contract_version=table）；GET 只讀，不存在訂單上。
         pdf = build_order_contract_pdf(order, version=version)
     except ValidationError:
@@ -3627,12 +3607,9 @@ def contract_print(request, pk):
 @login_required
 def privacy_consent_print(request, pk):
     order = get_object_or_404(SalesOrder, pk=pk)
-    from sales.services.order_document import uses_web_layout
     from sales.services.print_company import ensure_order_company
     ensure_order_company(order)
     try:
-        if uses_web_layout("privacy"):
-            return _web_document_print_response(request, order, ["privacy"], f"{order.number} 個人資料使用同意書")
         pdf = build_privacy_consent_pdf(order)
     except ValidationError:
         from sales.print_company_views import print_company_missing
@@ -3765,26 +3742,14 @@ def order_documents_print(request, pk):
         messages.error(request, "請至少勾選一份要列印的文件。")
         return redirect(_order_detail_section_url(pk, "signed-documents"))
     from sales.services.order_contract_pdf import contract_version
-    from sales.services.order_document import uses_web_layout
     version = contract_version((request.POST if request.method == "POST" else request.GET).get("contract_version"))
     selected_documents = {PRINT_PARTS[part][0] for part in parts}
     from sales.services import signed_pdf
     sources = {document: signed_pdf.print_source(order, document) for document in selected_documents}
-    if parts and all(
-        uses_web_layout(document) and sources[document] == signed_pdf.BLANK
-        for document in selected_documents
-    ):
-        # T-489：勾選的訂購單、個資同意書都還沒電子簽署 → 網頁列印頁；退稅同意書維持 PDF，在工具列另外列印，
-        # 送出方式照原本的請求（POST 才帶入補助撥款帳戶並留查看紀錄，GET 帳號留白）。
-        tax_consent_action = None
-        if with_tax_consent:
-            tax_consent_action = {"method": request.method.lower(), "url": reverse("order_documents_print", args=[pk])}
-        return _web_document_print_response(
-            request, order, parts, f"{order.number} 簽署文件", version, tax_consent_action)
     if signed_pdf.SNAPSHOT in sources.values():
-        # T-506：有已簽文件的存檔 PDF 還沒好 → 快照列印頁（不等 PDF）；規則見 signed_pdf.print_source。
+        # 只剩 2.62.x 的舊單會走到：已電子簽署但存檔 PDF 沒產生好（T-506 背景轉檔中或失敗）→ 快照列印頁。
         return _signed_snapshot_print_response(request, order, parts, version, with_tax_consent)
-    # 有任何一份已電子簽署（或切回 reportlab）：照舊合併成 PDF，已簽的印存檔。
+    # T-514：一律合併成一份 PDF：已簽的印存檔 PDF，未簽的印 reportlab 空白文件，退稅同意書接在後面，一次印完。
     pdf = build_selected_pdf(order, parts, version=version) if parts else None
     if with_tax_consent and order.tax_consent_is_electronic:
         # T-174：已電子簽署就印含簽名的檔案（帳號欄依簽署時留白），不另帶入帳戶。
@@ -3844,7 +3809,7 @@ def _signing_client_ip(request):
 
 
 def _signing_documents_context(order, version=None):
-    from sales.services.order_document import document_parts, uses_web_layout
+    from sales.services.order_document import context_digest, document_parts, uses_web_layout
 
     documents = []
     for key in applicable_documents(order):
@@ -3858,8 +3823,10 @@ def _signing_documents_context(order, version=None):
             "checked": state == "missing",
         }
         if uses_web_layout(key):
-            # T-489：直接嵌入網頁版文件（與存檔 PDF 同一份模板），不再把 PDF 轉成圖片。
+            # T-489：直接嵌入網頁版文件給客人確認；T-514 起存檔 PDF 由 reportlab 讀同一份資料產生。
             item["part"] = document_parts(order, [key], version)[0]
+            # 確認畫面資料摘要：送出時和存檔讀的資料比對（order_document.display_digest）。
+            item["digest"] = context_digest(key, item["part"].context)
         else:
             pdf = build_document_pdf(order, key, version=version)
             item["previews"] = [
@@ -3908,6 +3875,14 @@ def order_sign(request, pk):
             SIGNING_DOCUMENTS[key]["label"] for key in selected
             if request.POST.get(f"fingerprint_{key}") != order.document_fingerprint(key)
         ]
+        if not changed:
+            from sales.services.order_document import display_digest, uses_web_layout
+
+            changed = [
+                SIGNING_DOCUMENTS[key]["label"] for key in selected
+                if uses_web_layout(key) and request.POST.get(f"digest_{key}")
+                and request.POST.get(f"digest_{key}") != display_digest(order, key, version)
+            ]
         if changed:
             errors.append("、".join(changed) + " 內容剛被修改，請重新確認內容後再簽署。")
         signature_png = None
@@ -3918,7 +3893,7 @@ def order_sign(request, pk):
             except ValidationError as exc:
                 errors.extend(exc.messages)
         if not errors:
-            from sales.services.html_pdf import HtmlPdfError
+            from sales.services.document_signing import DocumentPdfError
 
             user = request.user
             try:
@@ -3932,10 +3907,15 @@ def order_sign(request, pk):
                     client_ip=_signing_client_ip(request),
                     user_agent=request.META.get("HTTP_USER_AGENT", ""),
                     version=version,
+                    display_digests={key: request.POST.get(f"digest_{key}", "") for key in selected},
                 )
-            except HtmlPdfError as exc:
-                # T-489：轉檔失敗時整筆不存（交易回復），請客人再按一次；簽名要重簽。
-                errors.append(f"{exc} 這次簽名沒有存檔，請重新簽名後再送出。")
+            except ValidationError as exc:
+                # 鎖住訂單後重算的確認畫面資料摘要不同：畫面上的資料剛被改過。
+                errors.extend(exc.messages)
+            except DocumentPdfError as exc:
+                # T-514：PDF 產生或存檔失敗時整筆不存（交易回復）；多半是程式或資料問題，重試通常一樣，不排背景重試。
+                logger.exception("簽署存檔 PDF 產生失敗", extra={"order_id": pk})
+                errors.append(f"{exc} 簽名沒有存檔，請重簽；持續失敗請改用紙本，並通知系統管理員。")
             else:
                 for field, previous in replaced.items():
                     _schedule_model_file_cleanup(SalesOrder, field, previous)
@@ -5122,6 +5102,29 @@ SIGNED_FILE_LABELS = {
     "tax_consent": "退稅同意書簽署檔",
 }
 
+def _delete_snapshot_only_signature(request, order, kind, label):
+    """T-514 補缺口：2.62.x 只有簽署快照、存檔 PDF 沒產生的電子簽署，刪除時清掉簽署方式、指紋與時間，訂單回到未簽署。
+    快照檔照舊永久保留（原件），清掉方式後就不再是「目前有效」的那份；事件記下快照 SHA-256 供日後核對。"""
+    from sales.services.signed_pdf import current_render
+
+    document = {"signed_contract": "contract", "privacy_consent": "privacy", "tax_consent": "tax_consent"}[kind]
+    render = current_render(order, document) if document != "tax_consent" else None
+    cleared = ["updated_at"]
+    for suffix, empty in (("_uploaded_at", None), ("_method", ""), ("_fingerprint", "")):
+        setattr(order, f"{kind}{suffix}", empty)
+        cleared.append(f"{kind}{suffix}")
+    order.save(update_fields=cleared)
+    OrderEvent.objects.create(
+        order=order,
+        event_type=f"{kind}_deleted",
+        description=f"已刪除{label}（電子簽署，沒有存檔 PDF）"
+                    + (f"；簽署快照保留，SHA-256：{render.snapshot_sha256}" if render else ""),
+        actor_name=_editing_name(request.user),
+    )
+    messages.success(request, f"{label}已刪除。")
+    return redirect(order_step_url(order.pk, "attachments"))
+
+
 @login_required
 @transaction.atomic
 def order_file_delete(request, pk, kind, item_pk=None):
@@ -5149,6 +5152,8 @@ def order_file_delete(request, pk, kind, item_pk=None):
         raise Http404
     field_name = "proof" if kind == "payment_proof" else kind
     previous_file = getattr(getattr(owner, field_name), "name", "")
+    if not previous_file and kind in SIGNED_FILE_LABELS and getattr(owner, f"{kind}_is_electronic"):
+        return _delete_snapshot_only_signature(request, order, kind, label)
     if not previous_file:
         messages.info(request, f"{label}已經刪除。")
         return redirect(order_step_url(pk, "attachments"))

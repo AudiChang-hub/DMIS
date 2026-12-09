@@ -167,23 +167,18 @@ chmod +x scripts/deploy_django.sh scripts/deploy_web_bluegreen.sh scripts/backup
   - 先查是不是有請求長時間占用連線，例如大檔下載、大型報表。
   - 要關掉連線池：從 `x-web-color` 拿掉 `DJANGO_DB_POOL_*` 再部署；如果是剛啟用連線池的那一版，也可以先用 `--rollback` 回到沒有連線池的上一版。
 
-### 簽署文件轉 PDF（T-489）
+### 簽署存檔 PDF（T-514）
 
-- 訂購單、個資同意書簽完，web 容器用 headless Chromium（Playwright 的 headless shell，裝在映像的 `/opt/ms-playwright`）把網頁版文件轉成 PDF 存檔（`sales/services/html_pdf.py`）。
-  - 同一個 web 程序同時只轉一份。每份最多 15 秒，等鎖的時間也算在內（`DMIS_HTML_PDF_TIMEOUT` 只能調低）；簽署在交易內轉檔，兩份合計不超過 30 秒，低於閒置交易 60 秒的切斷（T-484）。逾時就整筆不存，請客人再送一次。
-  - HTML、CSS、簽名圖都內嵌，瀏覽器設成離線、不跑 JavaScript，轉檔不連網。
-  - 失敗時整筆簽署不存（交易回復），簽署頁請客人重簽；daphne log 會出現 `HTML 轉 PDF 失敗` 或 `逾時`。
-- 資源：web 兩色 `mem_limit`、`pids_limit` 已依轉檔時的 Chromium 用量調整（數字與量測方式見 `docker-compose.django.prod.yml` 的 `x-web-color` 註解）。部署後在正式站簽一張測試單，唯讀量轉檔時間與容器記憶體：
+- 訂購單、個資同意書在客人按「確認簽署」時，由 web 在同一個交易內用 reportlab 產生含簽名的 PDF，寫回原附件欄位（一份約 0.1 秒），不跑 Chromium、不排背景佇列。失敗整筆不存，簽署頁請客人重簽；daphne log 關鍵字 `簽署存檔 PDF 產生失敗`。
+- 字型：reportlab 讀 T-508 的文件字型 TTF（映像 `/usr/local/share/fonts/dmis-doc`，CI `~/.local/share/fonts/dmis-doc`，其他環境用環境變數 `DMIS_DOC_FONT_DIR` 指定 `tools/document_fonts/build.py ttf` 的輸出）。找不到時退回文泉驛／AR PL，PDF 照樣產生，只是字形和網頁不同；部署後簽一張測試單，唯讀看 PDF 內嵌的字型名稱是 `DMISDocSans`／`DMISDocKai`。
+- 列印一律回 PDF（已簽讀存檔、未簽產生空白、退稅同意書接在同一份）；只有 2.62.x 留下、PDF 還沒產生的舊單才會走快照列印頁。
+- 部署 T-514 前：在舊版先跑 `render_signed_documents --sweep`、`--retry`、`--verify`，唯讀確認 `SignedDocumentRender` 沒有 pending／running／failed（完整性報告的數字是 0）。佇列、timer、Chromium 這版都保留，部署後還在排隊的 job 照常轉完。
+- 退版（`deploy_django.sh --rollback` 回 2.62.1）：T-514 簽的單已有 PDF、方式是電子簽署，舊版直接印 PDF，資料相容；沒有 migration。
 
-  ```bash
-  docker stats --no-stream dmis-next-web-blue-1 dmis-next-web-green-1
-  ```
+### 2.62.x 舊單的簽署快照與背景存檔 PDF（T-506）
 
-- 切回 reportlab（過渡期退路）：在 `.env.django` 加 `DMIS_DOCUMENT_PDF_ENGINE=reportlab` 後重新部署，簽署頁、列印與存檔整套回到原本的 PDF 版面；已用網頁版簽好的 PDF 照樣能看、能印。也可以直接 `--rollback` 回上一版（沒有 migration）。
-
-### 簽署快照與背景存檔 PDF（T-506）
-
-- 預設（`DMIS_SIGNED_PDF_BACKGROUND` 未設或 1）：簽署時 web 只凍結 HTML 快照（`media/orders/signing-snapshots/`，永久保留）與 SHA-256，不跑 Chromium；存檔 PDF 由 `ocr-worker` 的 `documents` 佇列從快照轉出（每份最多 45 秒，一次一份），寫回原附件欄位後照舊同步到 NAS。簽完的列印直接印快照，不等 PDF。
+- T-514 起新簽的單不再建立快照、不排背景轉檔；以下只適用 2.62.x 已簽、PDF 還沒產生的舊單，以及下一版收掉之前的佇列與 timer。
+- 2.62.x 簽署時 web 只凍結 HTML 快照（`media/orders/signing-snapshots/`，永久保留）與 SHA-256，存檔 PDF 由 `ocr-worker` 的 `documents` 佇列從快照轉出（每份最多 45 秒，一次一份），寫回原附件欄位後照舊同步到 NAS。PDF 沒產生的舊單列印走快照列印頁。
   - 狀態在 `SignedDocumentRender`（pending／running／done／failed／superseded）；失敗重試 3 次，仍失敗通知接單人、下單人、admin，完整性報告列出。daphne／worker log 關鍵字：`存檔 PDF 產生失敗`、`簽署快照 SHA-256 與紀錄不符`。
   - 補排與重試的 timer（部署後用 sudo 安裝一次）：每 10 分鐘 `render_signed_documents --sweep`（pending 超過 2 分鐘而佇列裡沒有、running 超過 5 分鐘的重新排），每天 03:55 `--retry`（失敗的再試，不重發通知）。
 
@@ -194,9 +189,6 @@ systemctl list-timers dmis-next-signed-pdf-sweep.timer dmis-next-signed-pdf-retr
 
   - 手動：`docker compose -f docker-compose.django.yml -f docker-compose.django.prod.yml exec -T ocr-worker python manage.py render_signed_documents --sweep`（或 `--retry`）；`--verify` 只讀核對每份快照（目前有效且已產生的另核對 PDF）的 SHA-256，不符時 exit code 1。
   - 資源：轉檔在 ocr-worker（1 CPU、768m），不佔 web；剛好碰上時 OCR 最多多等一份轉檔。部署後唯讀看 `docker stats --no-stream dmis-next-ocr-worker-1`。
-- 操作手冊註記：當場列印的副本用門市電腦的字型排版，換行、分頁可能和存檔 PDF 不同，內容以內容指紋相同為準（原件是快照，PDF 是由它轉出的存檔版本）。
-- 關閉背景模式（不退版）：`.env.django` 設 `DMIS_SIGNED_PDF_BACKGROUND=0`，重建 web 兩色，回到 T-489 交易內同步轉檔、列印也回到 PDF；接著跑一次 `--sweep` 把產生中的轉完。
-- 退版（`deploy_django.sh --rollback`）前：先唯讀確認沒有 pending／running（舊版把「電子簽署但沒有檔」當成未簽、印成空白），有就先跑 `--sweep` 等轉完。migration 0241 只新增資料表，不用回滾；快照檔留著，舊版不讀。
 
 ## 各版退版注意
 

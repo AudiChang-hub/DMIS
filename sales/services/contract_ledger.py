@@ -124,9 +124,10 @@ def build_rows(parts):
     if parts.deposit:
         rows.append(LedgerRow("已收訂金", "minus", -parts.deposit,
                               hint=parts.deposit_date.strftime("%Y-%m-%d") if parts.deposit_date else ""))
-    # 尾款為負＝訂金多收、應退（T-509，使用者 2026-12-09：該寫退就寫退），金額照印 －$X。
-    hint = "、".join(part for part in ("多收，應退" if parts.balance < 0 else "",
-                                       "牌險另計" if parts.hidden_plate else "") if part)
+    # 尾款為負＝訂金多收、應退（T-509，使用者 2026-12-09：該寫退就寫退），金額照印 －$X；
+    # 正數加註「應收」、0 不加註（T-514，使用者 2026-12-09）。
+    direction = "多收，應退" if parts.balance < 0 else "應收" if parts.balance > 0 else ""
+    hint = "、".join(part for part in (direction, "牌險另計" if parts.hidden_plate else "") if part)
     rows.append(LedgerRow("尾款", "due", parts.balance, hint=hint))
     return rows
 

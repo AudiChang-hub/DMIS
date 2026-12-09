@@ -24,6 +24,15 @@
   有效電子簽署印已簽檔，其餘印空白。簽署完成頁二選一：「不需要副本」（返回訂單）或「列印含簽名的副本」（勾選聯別，預設客戶留存聯）；
   訂單頁在已有電子簽署時另外列出「列印含簽名的副本」。
 
+## 簽署快照與背景存檔 PDF（T-506，2026-12-09 使用者選 A）
+
+- 訂購單、個資同意書（網頁版面）簽署時只在交易內凍結 HTML 快照並記 SHA-256（`SignedDocumentRender`，migration 0241 只新增資料表），
+  PDF 欄位先留空；交易提交後排入 `documents` 佇列由 ocr-worker 轉 PDF 寫回（`sales/services/signed_pdf.py`）。
+- 寫回前確認仍是最新一筆、仍是電子簽署、欄位空著、指紋相符；否則標 superseded。失敗重試 3 次、通知一次；`render_signed_documents --sweep/--retry/--verify`。
+- 「有檔，或方式是電子簽署」都算已簽。簽完的列印印快照（`order_signed_snapshot`，只讀、雜湊不符回 409）；PDF 好了之後補印的規則集中在 `signed_pdf.print_source`。
+- 簽名畫布至少 3 倍、最多 4 倍；「簽名太短」門檻依 `signature_scale` 換算。`DMIS_SIGNED_PDF_BACKGROUND=0` 回到同步轉檔。
+- 驗證：`sales/tests/test_signed_pdf_background_t506.py`（鎖與交易在 PostgreSQL 跑）、`tests/frontend/signed-snapshot-print-t506.test.cjs`。
+
 ## 不做
 
 - 不做遠端連結簽署、簡訊 OTP（額外費用，使用者不採用）、數位憑證簽章；車行入口不開放行動裝置簽署。

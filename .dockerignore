@@ -24,3 +24,7 @@ sales/tests/
 !scripts/
 !scripts/start_django.sh
 !scripts/smoke_django.sh
+
+# T-508：文件字型的建置工具，只在 Dockerfile 的 document-fonts 建置階段用，不進執行期映像。
+!tools/document_fonts/
+!tools/document_fonts/**

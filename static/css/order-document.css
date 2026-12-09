@@ -42,10 +42,12 @@
   --doc-radius-control: 8px;
   --doc-text: 15px;
   --doc-text-privacy: 16px;
-  --doc-font-sans: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "WenQuanYi Zen Hei", sans-serif;
+  /* T-508：文件字型（order-document-fonts.css 的 @font-face；伺服器轉 PDF 用映像裡安裝的同一份）排第一，
+     網頁、瀏覽器列印、存檔 PDF 換行一致。字型裡沒有的罕用字（姓名、地址）照原清單依序退回。 */
+  --doc-font-sans: "DMIS Doc Sans", "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "WenQuanYi Zen Hei", sans-serif;
   /* 文泉驛排在 serif 前：沒有楷書字型的 Linux（CI）整段用同一個字型，不會英數字與空白用 DejaVu Serif、中文用文泉驛交錯，
      抽出的文字每個空白變兩個。有楷書字型的環境（Windows、正式站的 AR PL）不受影響。 */
-  --doc-font-kai: "DFKai-SB", "BiauKai", "標楷體", "Kaiti TC", "AR PL KaitiM Big5", "AR PL UKai TW", "AR PL UMing TW", "WenQuanYi Zen Hei", serif;
+  --doc-font-kai: "DMIS Doc Kai", "DFKai-SB", "BiauKai", "標楷體", "Kaiti TC", "AR PL KaitiM Big5", "AR PL UKai TW", "AR PL UMing TW", "WenQuanYi Zen Hei", serif;
 }
 
 .order-doc {
@@ -234,7 +236,7 @@
 @media print {
   /* 頁尾（頁邊框）不繼承文件的字型，沒指定時用瀏覽器預設字型：Linux 上英數字是 DejaVu、中文退到文泉驛，
      「訂單編號：」與號碼換字型，抽出與複製的文字會多一個空白。這裡用同 --doc-font-sans 的字型（頁面樣式讀不到該變數）。 */
-  @page { size: A4; margin: 11mm 12mm 14mm; font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "WenQuanYi Zen Hei", sans-serif; }
+  @page { size: A4; margin: 11mm 12mm 14mm; font-family: "DMIS Doc Sans", "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "WenQuanYi Zen Hei", sans-serif; }
   @page contract-store { @bottom-right { content: "店家留存聯　頁次：" counter(page) " / " counter(pages); color: #5e6b64; font-size: 7pt; } }
   @page contract-customer { @bottom-right { content: "客戶留存聯　頁次：" counter(page) " / " counter(pages); color: #5e6b64; font-size: 7pt; } }
   @page privacy { margin: 20mm 20mm 12mm; }

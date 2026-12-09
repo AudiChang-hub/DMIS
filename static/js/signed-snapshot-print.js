@@ -30,9 +30,14 @@
     return groups;
   };
 
-  const documentHtml = (group, title) => [
+  // T-508：快照只記字型家族名（存檔 HTML 不引用外部資源）；列印框另外連結文件字型的 @font-face，和網頁、存檔 PDF 用同一份字型。
+  const fontsLink = (href) => (href
+    ? `<link rel="stylesheet" href="${String(href).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;")}">`
+    : "");
+
+  const documentHtml = (group, title, fontsHref) => [
     '<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8">',
-    `<title>${String(title).replace(/&/g, "&amp;").replace(/</g, "&lt;")}</title><style>${group.style}</style></head>`,
+    `<title>${String(title).replace(/&/g, "&amp;").replace(/</g, "&lt;")}</title>${fontsLink(fontsHref)}<style>${group.style}</style></head>`,
     '<body class="order-doc-print order-doc-print--screen"><main class="order-doc-stack">',
     group.nodes.map((node) => node.outerHTML).join(""),
     "</main></body></html>",
@@ -51,6 +56,7 @@
   const status = root.querySelector("[data-signed-print-status]");
   const framesHolder = root.querySelector("[data-signed-print-frames]");
   const firstButton = document.querySelector("[data-signed-print-button]");
+  const fontsHref = root.dataset.fontsHref || "";
   const parser = new DOMParser();
 
   const blankStyle = () => {
@@ -82,10 +88,17 @@
     if (doc && doc.documentElement) frame.style.height = `${doc.documentElement.scrollHeight}px`;
   };
 
-  const printFrame = (frame) => {
+  // 框內的文件字型下載完才叫出列印（字型換上後高度可能改變，順便重新撐開）。
+  const frameFontsReady = (frame) => {
+    const fonts = frame.contentDocument && frame.contentDocument.fonts;
+    return fonts ? fonts.ready : Promise.resolve();
+  };
+
+  const printFrame = (frame) => frameFontsReady(frame).then(() => {
+    fit(frame);
     frame.contentWindow.focus();
     frame.contentWindow.print();
-  };
+  });
 
   const render = (groups) => {
     framesHolder.replaceChildren();
@@ -95,8 +108,11 @@
       frame.setAttribute("sandbox", "allow-same-origin allow-modals");
       frame.className = "signed-print__frame";
       frame.title = groups.length > 1 ? `第 ${index + 1} 份：${group.labels.join("、")}` : "已簽署文件";
-      frame.addEventListener("load", () => fit(frame));
-      frame.srcdoc = documentHtml(group, document.title);
+      frame.addEventListener("load", () => {
+        fit(frame);
+        frameFontsReady(frame).then(() => fit(frame));
+      });
+      frame.srcdoc = documentHtml(group, document.title, fontsHref);
       if (groups.length > 1) {
         const heading = document.createElement("h2");
         heading.className = "signed-print__group";

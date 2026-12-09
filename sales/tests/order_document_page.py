@@ -34,6 +34,43 @@ def document_texts(html):
     return [visible_text(match.group(0)) for match in _ARTICLE.finditer(html)]
 
 
+_LINE_BREAK = re.compile(r"<br\s*/?>|</(?:div|p|li|h\d|dt|dd|tr|section|header|footer|ul|ol|dl|table)>", re.I)
+
+
+def document_lines(html):
+    """網頁文件逐行的可見文字（對應原本 PDF 的 extract_text().splitlines()）：
+    <br> 與區塊元素結束處斷行，行內元素（如欄位名稱與值的 <span>）留在同一行。"""
+    lines = []
+    for match in _ARTICLE.finditer(html):
+        lines += [text for text in map(visible_text, _LINE_BREAK.split(match.group(0))) if text]
+    return lines
+
+
+def document_kinds(html):
+    """頁面上每份網頁文件的種類，依頁面順序：store（店家聯）、customer（客戶聯）、privacy。
+    列印時第二份起每份都從新的一頁開始（order-document.css：.order-doc + .order-doc { break-before: page }）。"""
+    pattern = r'<article class="order-doc order-doc--(\w+)(?: order-doc--(\w+))?"'
+    return [copy or kind for kind, copy in re.findall(pattern, html)]
+
+
+def signed_document(client, order, document="contract"):
+    """電子簽署一份文件，回傳存檔 PDF 的 bytes（PDF 只在簽署後的存檔上，未簽署的列印是網頁）。"""
+    from django.urls import reverse
+
+    from sales.models import SalesOrder
+    from sales.tests.test_document_signing import signature_data_url
+
+    order = SalesOrder.objects.get(pk=order.pk)
+    response = client.post(reverse("order_sign", args=[order.pk]), {
+        "documents": [document], "signer_name": "王小明", "agree": "1", "signature": signature_data_url(),
+        f"fingerprint_{document}": order.document_fingerprint(document),
+    })
+    assert response.status_code == 302, response.status_code
+    order.refresh_from_db()
+    with getattr(order, f"signed_{document}").open("rb") as handle:
+        return handle.read()
+
+
 def is_pdf(response):
     return response["Content-Type"] == "application/pdf"
 

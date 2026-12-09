@@ -60,6 +60,7 @@ from sales.forms import RegistrationStageForm
 from sales.services.secret_fields import decrypt_secret
 from sales.services.vehicle_model_family import correct_vehicle_model_year
 from sales.tests.campaign_helpers import legacy_incentive_rule
+from sales.tests.order_document_page import document_kinds, print_pages, signed_document
 from sales.tests.order_form_page import order_form_text
 
 
@@ -4509,14 +4510,15 @@ class OrderFlowTests(TestCase):
         self.client.force_login(self.user)
 
         response = self.client.get(reverse("contract_print", args=[order.pk]))
-        content = b"".join(response.streaming_content)
-        reader = PdfReader(BytesIO(content))
+        # T-489（經 PM 同意）：未簽署的列印改成網頁（兩聯各一份文件），內容從列印網頁取；
+        # PDF 的格式、inline 與兩頁檢查移到簽署後列印的存檔（最後面）。
+        pages = print_pages(self.client, response)
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response["Content-Type"], "application/pdf")
-        self.assertIn("inline;", response["Content-Disposition"])
-        self.assertEqual(len(reader.pages), 2)
-        extracted = "\n".join(page.extract_text() for page in reader.pages)
+        self.assertEqual(response["Content-Type"], "text/html; charset=utf-8")
+        self.assertEqual(document_kinds(response.content.decode()), ["store", "customer"])
+        self.assertEqual(len(pages), 2)
+        extracted = "\n".join(pages)
         self.assertIn(order.number, extracted)
         self.assertIn(order.owner_name, extracted)
         self.assertIn("店家留存聯", extracted)
@@ -4541,14 +4543,23 @@ class OrderFlowTests(TestCase):
         self.assertIn("價款明細", extracted)
         self.assertNotIn("稅金", extracted)
         legacy = self.client.get(reverse("contract_print", args=[order.pk]), {"contract_version": "table"})
-        legacy_text = "\n".join(page.extract_text() for page in PdfReader(BytesIO(b"".join(legacy.streaming_content))).pages)
-        self.assertEqual(len(PdfReader(BytesIO(b"".join(
-            self.client.get(reverse("contract_print", args=[order.pk]), {"contract_version": "table"}).streaming_content))).pages), 2)
+        legacy_text = "\n".join(print_pages(self.client, legacy))
+        self.assertEqual(len(print_pages(self.client,
+            self.client.get(reverse("contract_print", args=[order.pk]), {"contract_version": "table"}))), 2)
         self.assertIn("總價", legacy_text)
         self.assertNotIn("應收", legacy_text)
         self.assertNotIn("領牌＋強制險，依單據收款", legacy_text)
         self.assertIn("稅金", legacy_text)
         self.assertIn("測試廠牌 通勤 125／白", legacy_text)
+
+        # 簽署後列印訂購單兩聯：印的是存檔 PDF（inline 開啟、兩頁）。
+        signed_document(self.client, order)
+        signed = self.client.get(reverse("order_documents_print", args=[order.pk]),
+                                 {"part": ["contract_store", "contract_customer"]})
+        self.assertEqual(signed.status_code, 200)
+        self.assertEqual(signed["Content-Type"], "application/pdf")
+        self.assertIn("inline;", signed["Content-Disposition"])
+        self.assertEqual(len(PdfReader(BytesIO(b"".join(signed.streaming_content))).pages), 2)
 
     def test_installment_contract_keeps_installment_total(self):
         order = self.make_order()
@@ -4571,10 +4582,8 @@ class OrderFlowTests(TestCase):
         self.client.force_login(self.user)
 
         response = self.client.get(reverse("contract_print", args=[order.pk]))
-        content = b"".join(response.streaming_content)
-        extracted = "\n".join(
-            page.extract_text() for page in PdfReader(BytesIO(content)).pages
-        )
+        # T-489（經 PM 同意）：未簽署的列印改成網頁，文字從列印網頁取。
+        extracted = "\n".join(print_pages(self.client, response))
 
         # T-467 新版（預設）：車價分期列名「車價分期（由分期公司付）」；費用順序同交車頁「應收怎麼算」（開辦費在其他費用前）。
         self.assertIn("車價分期（由分期公司付）", extracted)
@@ -4587,9 +4596,7 @@ class OrderFlowTests(TestCase):
         self.assertLess(extracted.index("手機架"), extracted.index("分期開辦費"))
         self.assertLess(extracted.index("分期開辦費"), extracted.index("代辦費"))
         response = self.client.get(reverse("contract_print", args=[order.pk]), {"contract_version": "table"})
-        extracted = "\n".join(
-            page.extract_text() for page in PdfReader(BytesIO(b"".join(response.streaming_content))).pages
-        )
+        extracted = "\n".join(print_pages(self.client, response))
         self.assertIn("車價分期金額", extracted)
         self.assertNotIn("分期還款總額", extracted)
         self.assertIn("分期外應收", extracted)
@@ -4609,12 +4616,12 @@ class OrderFlowTests(TestCase):
         self.client.force_login(self.user)
 
         response = self.client.get(reverse("privacy_consent_print", args=[order.pk]))
-        content = b"".join(response.streaming_content)
-        reader = PdfReader(BytesIO(content))
-        extracted = "\n".join(page.extract_text() for page in reader.pages)
+        # T-489（經 PM 同意）：未簽署的列印改成網頁，姓名、日期、車牌從列印網頁取。
+        pages = print_pages(self.client, response)
+        extracted = "\n".join(pages)
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(reader.pages), 1)
+        self.assertEqual(len(pages), 1)
         self.assertIn("王小明", extracted)
         self.assertIn("ABC-1234", extracted)
         self.assertIn("中華民國 115 年 07 月 29 日", extracted)
@@ -4626,11 +4633,7 @@ class OrderFlowTests(TestCase):
         updated_response = self.client.get(
             reverse("privacy_consent_print", args=[order.pk])
         )
-        updated_content = b"".join(updated_response.streaming_content)
-        updated_text = "\n".join(
-            page.extract_text()
-            for page in PdfReader(BytesIO(updated_content)).pages
-        )
+        updated_text = "\n".join(print_pages(self.client, updated_response))
         self.assertIn("陳美玲", updated_text)
         self.assertIn("中華民國 115 年 08 月 01 日", updated_text)
         self.assertNotIn("王小明", updated_text)
@@ -4640,11 +4643,15 @@ class OrderFlowTests(TestCase):
         self.client.force_login(self.user)
 
         response = self.client.get(reverse("order_documents_print", args=[order.pk]))
-        content = b"".join(response.streaming_content)
-        reader = PdfReader(BytesIO(content))
+        # T-489（經 PM 同意）：未簽署的合併列印改成網頁：店家聯、客戶聯、個資同意書三份依序、各自分頁。
+        pages = print_pages(self.client, response)
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(reader.pages), 3)
+        self.assertEqual(len(pages), 3)
+        self.assertEqual(document_kinds(response.content.decode()), ["store", "customer", "privacy"])
+        self.assertIn("店家留存聯", pages[0])
+        self.assertIn("客戶留存聯", pages[1])
+        self.assertIn("個 人 資 料 使 用 同 意 書", pages[2])
 
         detail = self.client.get(
             reverse("order_detail", args=[order.pk]),
@@ -5252,9 +5259,8 @@ class OrderOperationsTests(TestCase):
         self.assertNotIn("折扣申請尚待確認，確認或退回後才能交車。", self.order.delivery_blockers())
         self.assertTrue(OrderEvent.objects.filter(order=self.order, event_type="discount_decided").exists())
         contract = self.client.get(reverse("contract_print", args=[self.order.pk]))
-        from pypdf import PdfReader
-        pdf_bytes = b"".join(contract.streaming_content)
-        text = "".join(page.extract_text() or "" for page in PdfReader(BytesIO(pdf_bytes)).pages)
+        # T-489（經 PM 同意）：未簽署的列印改成網頁，訂購單內容從列印網頁取。
+        text = "".join(print_pages(self.client, contract))
         # 不再填折扣原因（2026-10-21 T-39），項目欄印「已核准優惠」。
         self.assertIn("已核准優惠", text)
 

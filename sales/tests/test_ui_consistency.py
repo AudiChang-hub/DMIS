@@ -321,7 +321,9 @@ class UiConsistencyTests(SimpleTestCase):
 
     def test_data_tables_share_inventory_table(self):
         """資料表格一律用 inventory-table；列印文件、報表閱讀器與拖曳排序表為例外。"""
-        exempt = {"sales/contract_print.html", "sales/price_list_distribution_assignments.html"}
+        # T-489（經 PM 同意）：訂購單網頁版（A4 列印文件）的明細表也是列印文件。
+        exempt = {"sales/contract_print.html", "sales/price_list_distribution_assignments.html",
+                  "sales/documents/_contract.html"}
         offenders = []
         for name, text in template_files():
             if name in exempt:

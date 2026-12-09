@@ -353,6 +353,7 @@ urlpatterns = [
     path("operations/manufacturer-advances/", manufacturer_advance_views.manufacturer_advance_list, name="manufacturer_advance_list"),
     path("operations/manufacturer-advances/<int:pk>/toggle/", manufacturer_advance_views.manufacturer_advance_toggle, name="manufacturer_advance_toggle"),
     path("operations/manufacturer-advances/<int:pk>/void/", manufacturer_advance_views.manufacturer_advance_void, name="manufacturer_advance_void"),
+    path("operations/manufacturer-advances/<int:pk>/note/", manufacturer_advance_views.manufacturer_advance_note, name="manufacturer_advance_note"),
     path("operations/manufacturer-advances/payouts/", manufacturer_advance_views.manufacturer_advance_payout, name="manufacturer_advance_payout"),
     path("operations/manufacturer-advances/payouts/<int:pk>/void/", manufacturer_advance_views.manufacturer_advance_payout_void, name="manufacturer_advance_payout_void"),
     path("orders/<int:pk>/manufacturer-advances/", manufacturer_advance_views.manufacturer_advance_create, name="manufacturer_advance_create"),

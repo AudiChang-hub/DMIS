@@ -80,6 +80,9 @@ class ManufacturerAdvance(models.Model):
     handed_over_by = models.CharField("交給對象經手人", max_length=150, blank=True)
     handed_over_at = models.DateTimeField("勾已交給對象的時間", null=True, blank=True)
 
+    # T-504：每筆一則備註，訂單頁那一列與營運總表側邊卡片讀寫同一個欄位；資料庫預設空字串，部署期間舊版照常新增。
+    note = models.CharField("備註", max_length=200, blank=True, default="", db_default="")
+
     origin = models.CharField("建立方式", max_length=20, choices=Origin.choices, default=Origin.MANUAL)
     origin_key = models.CharField("自動掛單代碼", max_length=160, blank=True)
     # T-337：依活動自動掛上的項目記是哪個活動；手動新增的是空的。有掛單的活動不能刪除（改停用）。

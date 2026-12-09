@@ -40,6 +40,7 @@
           {% include "sales/_manufacturer_advance_check.html" with flag="reimbursed" checked=item.reimbursed meta=item.reimbursed_label editable=advance_editable %}
           {% include "sales/_manufacturer_advance_check.html" with flag="handed_over" checked=item.handed_over meta=item.handed_over_label editable=advance_editable %}
         </div>
+        {% include "sales/_manufacturer_advance_note.html" with scope="d" %}
         <div class="advance-done" data-advance-done{% if not item.settled %} hidden{% endif %}>
           <span class="advance-done__tag"><span aria-hidden="true">✓</span>已完成</span>
           <span class="advance-done__meta" data-advance-done-label>{{ item.completed_label }}</span>

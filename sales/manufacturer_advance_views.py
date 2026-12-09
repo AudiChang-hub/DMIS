@@ -200,6 +200,24 @@ def manufacturer_advance_toggle(request, pk):
                   fallback)
 
 
+@login_required
+@require_POST
+def manufacturer_advance_note(request, pk):
+    """T-504：改一筆的備註（訂單頁那一列與營運總表側邊卡片共用）。權限同兩個勾選框；expected 是畫面上次存好的內容。"""
+    item = _visible_item(request, pk)
+    fallback = reverse("manufacturer_advance_list")
+    try:
+        item, changed = advances.set_note(item.pk, request.POST.get("note", ""), request.user,
+                                          expected=request.POST.get("expected"))
+    except advances.Conflict as conflict:
+        return _reply(request, 409, _conflict_payload(request, conflict), fallback)
+    except ValidationError as error:
+        return _reply(request, 400, {"ok": False, "message": error.messages[0]}, fallback)
+    message = "備註已儲存" if changed else "備註沒有變動"
+    return _reply(request, 200, {"ok": True, "changed": changed, "message": message, "items": [advances.item_state(item)]},
+                  fallback)
+
+
 def _exclude_reply(request, order, campaign, restore):
     fallback = reverse("order_detail", args=[order.pk]) + "?tab=finance"
     try:

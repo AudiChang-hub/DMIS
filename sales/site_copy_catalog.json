@@ -246,21 +246,6 @@
     "default": "選車卡片使用各車色圖片，不會自動共用主圖。若已有主圖，可在此明確對應一個啟用車色。",
     "template": "templates/sales/catalog_edit.html"
   },
-  "catalog_manage.504ae0cdacfd": {
-    "page": "選車展示管理",
-    "default": "只列出啟用車款；機種啟用即自動上架、停用即下架。規格、售價與分期共用機種主檔，這裡只維護展示圖片、介紹與排序。",
-    "template": "templates/sales/catalog_manage.html"
-  },
-  "catalog_manage.fc99099c0daa": {
-    "page": "選車展示管理",
-    "default": "依品牌、車型逐步縮小型號選項，選好後按「套用篩選」。變更上層條件會清除下層選擇。",
-    "template": "templates/sales/catalog_manage.html"
-  },
-  "catalog_manage.06eb430fed89": {
-    "page": "選車展示管理",
-    "default": "找不到符合條件的啟用車款，請調整或清除篩選。",
-    "template": "templates/sales/catalog_manage.html"
-  },
   "contract_print.70d3495a23f1": {
     "page": "機車訂購合約",
     "default": "目前為第一版暫用合約，正式範本提供後會替換版面。",

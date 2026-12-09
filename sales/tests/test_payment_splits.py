@@ -103,13 +103,12 @@ class PaymentSplitTests(TestCase):
 
     def test_contract_pdf_lists_each_payment_on_its_own_line(self):
         # 使用者 2026-10-16：訂購單 PDF 的付款方式每筆各占一行，不在金額中間斷行。
-        from io import BytesIO
-        from pypdf import PdfReader
+        # T-489（經 PM 同意）：未簽署的列印改成網頁，逐行文字改從列印網頁的文件取。
+        from sales.tests.order_document_page import document_lines
         order = self.create(payment_splits=splits(("cash", 50000), ("card", 20000), ("transfer", 9800)))
         response = self.client.get(reverse("contract_print", args=[order.pk]))
         self.assertEqual(response.status_code, 200)
-        reader = PdfReader(BytesIO(b"".join(response.streaming_content)))
-        lines = [line.strip() for page in reader.pages for line in page.extract_text().splitlines()]
+        lines = document_lines(response.content.decode())
         for expected in ("現金 $50,000", "刷卡 $20,000", "匯款 $9,800"):
             # 兩聯各一次：付款方式只列在「訂單與車主資料」，收款資料不再重複（使用者 2026-10-20）。
             self.assertEqual(sum(expected in line for line in lines), 2, expected)

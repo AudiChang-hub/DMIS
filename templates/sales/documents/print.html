@@ -1,0 +1,26 @@
+{% load static %}<!DOCTYPE html>{% comment %}T-489：尚未電子簽署的訂購單、個資同意書用瀏覽器列印（A4；訂購單兩聯各自從新的一頁開始）。
+版面與簽署頁、存檔 PDF 是同一份模板；工具列只在螢幕上出現。{% endcomment %}
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>{{ title }}</title>
+<link rel="stylesheet" href="{% static 'css/order-document.css' %}">
+</head>
+<body class="order-doc-print order-doc-print--screen">
+<header class="order-doc-toolbar">
+  <div class="order-doc-toolbar__text">
+    <h1>{{ title }}</h1>
+    <p>{{ hint }}</p>
+  </div>
+  <div class="order-doc-toolbar__actions">
+    {% if tax_consent_action %}<form method="{{ tax_consent_action.method }}" action="{{ tax_consent_action.url }}" target="_blank">{% if tax_consent_action.method == "post" %}{% csrf_token %}{% endif %}<input type="hidden" name="part" value="tax_consent"><button type="submit" class="order-doc-button order-doc-button--attention">列印欣鈴退稅同意書（PDF）</button></form>{% endif %}
+    <button type="button" class="order-doc-button order-doc-button--primary" data-order-doc-print>列印</button>
+  </div>
+  {% if tax_consent_action %}<p class="order-doc-toolbar__notice" role="note" data-tax-consent-notice>這張單還要印「欣鈴退稅同意書」：它不在下方網頁裡，請另外按「列印欣鈴退稅同意書（PDF）」列印。</p>{% endif %}
+</header>
+<main class="order-doc-stack">{% for part in parts %}{% include part.template %}{% endfor %}</main>
+<script src="{% static 'js/order-document-print.js' %}" defer></script>
+</body>
+</html>

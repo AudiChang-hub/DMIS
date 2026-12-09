@@ -9,6 +9,7 @@ from pypdf import PdfReader
 from sales.models import PrintCompany, PrintCompanyChange, SalesOrder, SalesSource, VehicleColor, VehicleModel
 from sales.services.print_company import initialize_company
 from sales.services.order_contract_pdf import build_order_contract_pdf
+from sales.tests.order_document_page import print_pages, signed_document
 
 
 class PrintCompanyTests(TestCase):
@@ -36,6 +37,10 @@ class PrintCompanyTests(TestCase):
     def setUp(self):
         self.client.force_login(self.admin)
 
+    def signed_pdf(self, order):
+        """T-489：簽署訂購單後讀存檔 PDF（未簽署的列印改成網頁，PDF 中繼資料只在存檔上）。"""
+        return PdfReader(BytesIO(signed_document(self.client, order)))
+
     def post_settings(self, **overrides):
         data = {'legal_name': '新本店公司', 'tax_id': '23456789', 'address': '新地址', 'phone': '02-22222222',
                 'expected_revision': PrintCompany.objects.get(key='home').revision, 'reason': '公司遷址'}
@@ -59,12 +64,13 @@ class PrintCompanyTests(TestCase):
         before = deepcopy(order.print_company_snapshot)
         self.assertEqual(self.post_settings(legal_name='新版本店公司').status_code, 302)
         response = self.client.get(reverse('contract_print', args=[order.pk]))
-        reader = PdfReader(BytesIO(b''.join(response.streaming_content)))
-        self.assertEqual(len(reader.pages), 2)
-        self.assertEqual(reader.metadata.author, before['legal_name'])
-        for page in reader.pages:
-            self.assertIn(before['legal_name'], page.extract_text())
-            self.assertNotIn('新版本店公司', page.extract_text())
+        # T-489（經 PM 同意）：未簽署的列印改成網頁，重印的內容從列印網頁的兩聯取；PDF 作者改驗簽署後的存檔 PDF。
+        pages = print_pages(self.client, response)
+        self.assertEqual(len(pages), 2)
+        for text in pages:
+            self.assertIn(before['legal_name'], text)
+            self.assertNotIn('新版本店公司', text)
+        self.assertEqual(self.signed_pdf(order).metadata.author, before['legal_name'])
         order.refresh_from_db()
         self.assertEqual(order.print_company_snapshot, before)
 
@@ -144,13 +150,14 @@ class PrintCompanyTests(TestCase):
         self.post_settings(legal_name='合併文件測試公司')
         order = self.make_order(self.admin, source=self.source, source_type='dealer')
         response = self.client.get(reverse('order_documents_print', args=[order.pk]))
-        reader = PdfReader(BytesIO(b''.join(response.streaming_content)))
-        self.assertEqual(len(reader.pages), 3)
-        self.assertEqual(reader.metadata.author, '合併文件測試公司')
-        for page in reader.pages:
-            self.assertIn('合併文件測試公司', page.extract_text())
+        # T-489（經 PM 同意）：未簽署的合併列印改成網頁，三份文件的文字從列印網頁取；PDF 作者改驗簽署後的存檔 PDF。
+        pages = print_pages(self.client, response)
+        self.assertEqual(len(pages), 3)
+        self.assertEqual(self.signed_pdf(order).metadata.author, '合併文件測試公司')
+        for text in pages:
+            self.assertIn('合併文件測試公司', text)
             for private_field in ('淨利', '佣金', '車輛成本', '分期公司撥款'):
-                self.assertNotIn(private_field, page.extract_text())
+                self.assertNotIn(private_field, text)
 
     def test_long_header_does_not_overlap_title_or_body(self):
         order = self.make_order(self.admin)

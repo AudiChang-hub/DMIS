@@ -2,27 +2,29 @@
 套表列印也能預覽、批次列印。預覽與列印要能核對補助撥款帳戶，所以帶入帳戶的請求一律 POST 並記查看紀錄。"""
 import re
 from datetime import date, datetime, timedelta, timezone as dt_timezone
-from io import BytesIO
 from unittest import mock
 
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.db import connection
 from django.urls import reverse
-from pypdf import PdfReader
 
 from sales.models import OrderEvent, OrderOperationsProfile, SalesOrder, VehicleModel
 from sales.services import form_print
 from sales.services.tax_consent_pdf import needs_tax_consent
 from sales.tests import test_order_flow as flow
 from sales.tests.test_get_requests_read_only import _written_tables
+from sales.tests.order_document_page import print_pages
 from sales.tests.order_form_page import order_form_text
 
 ACCOUNT = "測試銀行 012-3456789"
 
 
 def pdf_pages(response):
-    return [page.extract_text() or "" for page in PdfReader(BytesIO(b"".join(response.streaming_content))).pages]
+    """列印結果的逐頁文字。T-489（經 PM 同意）：未簽署的訂購單、個資同意書改成網頁列印（一份文件對應原本的一頁），
+    退稅同意書照舊是 PDF，由列印頁的「列印欣鈴退稅同意書（PDF）」按鈕另外產生；print_pages 照使用者操作送出按鈕、
+    把退稅同意書的頁接在後面，檢查內容不變。回應本身是 PDF（如只印退稅同意書）時照舊逐頁取文字。"""
+    return print_pages(response.client, response)
 
 
 PRINT_TIME = re.compile(r"列印時間：\d{4}-\d{2}-\d{2} \d{2}:\d{2}")

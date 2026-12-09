@@ -21,9 +21,12 @@ x-web-color: &web_color
   env_file:
     - path: .env.django
       required: true
-  mem_limit: 768m
+  # T-489：簽署後在 web 內用 headless Chromium 轉 PDF（一次只轉一份）。開發機量到一次轉檔
+  # Chromium 私有記憶體峰值約 160 MB、5 個程序、約 130 條執行緒（pids_limit 也算執行緒），
+  # 所以由 768m／256 加到 1g／512 留餘裕；部署後以 docker stats 實測再校正。
+  mem_limit: 1g
   cpus: 0.75
-  pids_limit: 256
+  pids_limit: 512
   # 停止前讓 daphne 有時間結束手上的請求。
   stop_grace_period: 30s
   logging: *production_logging

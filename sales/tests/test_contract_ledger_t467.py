@@ -10,6 +10,7 @@
 - 交車前確認的配件清單：數量｜品名｜金額，最後一列「配件總額（贈送不計）」。
 """
 import hashlib
+import re
 from decimal import Decimal
 from io import BytesIO
 
@@ -30,6 +31,7 @@ from sales.services.order_contract_pdf import (
 from sales.services.payment_summary import balance_breakdown
 from sales.tests import test_installment_receivable as receivable
 from sales.tests import test_order_flow as flow
+from sales.tests.order_document_page import document_texts, print_pages
 from sales.tests.test_document_signing import signature_data_url
 from sales.tests.test_money_clarity_t399 import ledger_rows  # noqa: F401  畫面價款明細的解析
 from sales.tests.test_order_wizard import MEDIA
@@ -45,6 +47,21 @@ def pdf_lines(pdf):
         return [page.get_textpage().get_text_range().split("\r\n") for page in document]
     finally:
         document.close()
+
+
+def document_ledger_rows(html):
+    """簽署頁嵌入的訂購單（T-489）價款明細：[(種類, 項目連同小字, 金額文字)]，格式同畫面的 ledger_rows。
+    明細分成「總價」前（汰舊／補助之後）與「總價」到「尾款」（和簽名同一區塊）兩段，依序接起來。"""
+    contract = html.split('data-order-doc="contract"', 1)[1].split("</article>", 1)[0]
+    pattern = r'<div class="order-doc__ledger-row is-(\w+)"><dt>(.*?)</dt><dd[^>]*>(.*?)</dd></div>'
+    strip = lambda text: re.sub(r"<[^>]+>", "", text).strip()  # noqa: E731
+    return [(kind, strip(label), strip(value)) for kind, label, value in re.findall(pattern, contract)]
+
+
+def document_ledger_blocks(html):
+    """嵌入訂購單裡價款明細兩段 <dl> 的原始 HTML（檢查不該出現的金額用）。"""
+    contract = html.split('data-order-doc="contract"', 1)[1].split("</article>", 1)[0]
+    return "".join(re.findall(r'<dl class="order-doc__ledger".*?</dl>', contract, re.S))
 
 
 def amounts_of(rows, kind):
@@ -282,22 +299,24 @@ class SigningAndPrintTests(LedgerFixtures):
         order = self.cash_order(plate_insurance_auto=True, plate_insurance_fee=Decimal("1396"))
         response = self.client.get(reverse("order_sign", args=[order.pk]))
         html = response.content.decode()
-        rows = ledger_rows(html)
+        # T-489：簽署頁的價款明細就在嵌入的訂購單裡（原本是上方獨立的價款明細卡）。
+        rows = document_ledger_rows(html)
         amounts = contract_payment_amounts(order)
         self.assertEqual(rows[0], ("charge", "車價通勤 125／白", "$79,800"))
         self.assertIn(("charge", "牌險費", "另計"), rows)
         self.assertIn(("item", "手機架", "贈送"), rows)
         self.assertIn(("total", "總價", f"${amounts['total']:,.0f}"), rows)
         self.assertEqual(rows[-1], ("due", "尾款（牌險另計）", f"${amounts['balance']:,.0f}"))
-        self.assertNotIn("1,396", html.split("data-price-ledger", 1)[1].split("</dl>", 1)[0])
+        self.assertNotIn("1,396", document_ledger_blocks(html))
         self.assertEqual(response.context["contract_version"], VERSION_LEDGER)
         self.assertIn('<input type="hidden" name="contract_version" value="ledger">', html)
         self.assertIn('value="ledger" form="contract-version-form" checked', html)
-        self.assertIn("price-ledger.css", html)
+        self.assertIn("order-document.css", html)
         legacy = self.client.get(reverse("order_sign", args=[order.pk]), {"contract_version": "table"}).content.decode()
         self.assertIn('<input type="hidden" name="contract_version" value="table">', legacy)
         self.assertIn('value="table" form="contract-version-form" checked', legacy)
-        self.assertContains(response, "data:image/png;base64,", count=2)
+        # T-489：兩份文件嵌入網頁（原本 2 張預覽圖）。
+        self.assertEqual(len(document_texts(html)), 2)
 
     def test_signing_records_version_and_never_rewrites_signed_file(self):
         order = self.cash_order()
@@ -354,8 +373,8 @@ class SigningAndPrintTests(LedgerFixtures):
         order = self.cash_order()
 
         def text_of(response):
-            content = b"".join(response.streaming_content)
-            return "".join(page.extract_text() or "" for page in PdfReader(BytesIO(content)).pages)
+            # T-489：尚未簽署的列印是網頁，取各份文件的文字（已簽署才是 PDF）。
+            return "".join(print_pages(self.client, response))
 
         self.assertIn("價款明細", text_of(self.client.get(reverse("contract_print", args=[order.pk]))))
         self.assertIn("收款資料", text_of(self.client.get(reverse("contract_print", args=[order.pk]),

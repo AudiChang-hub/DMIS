@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% load static %}
 {% block title %}客戶簽署 · {{ order.number }}{% endblock %}
-{% block head %}<link rel="stylesheet" href="{% static 'css/signing.css' %}"><link rel="stylesheet" href="{% static 'css/price-ledger.css' %}">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/signing.css' %}"><link rel="stylesheet" href="{% static 'css/order-document.css' %}">{% endblock %}
 {% block content %}
 <div class="signing-page">
 {% url 'order_detail' order.pk as order_detail_url %}
@@ -17,10 +17,6 @@
 <form method="post" class="signing-form" data-signing-form>
   {% csrf_token %}
   <input type="hidden" name="contract_version" value="{{ contract_version }}">
-  <section class="section-block signing-ledger" aria-labelledby="signing-ledger-title">
-    <div class="section-title"><div><h2 id="signing-ledger-title">價款明細</h2><small>與下方車輛訂購單的金額相同。</small></div></div>
-    <div class="section-body">{% include "sales/_price_ledger.html" with ledger=price_ledger %}</div>
-  </section>
   {% for doc in documents %}
   <section class="section-block signing-document">
     <div class="section-title">
@@ -35,7 +31,8 @@
       <button type="submit" class="button secondary small" form="contract-version-form" data-contract-version-apply>換成這個版本</button>
     </fieldset>{% endif %}
     <input type="hidden" name="fingerprint_{{ doc.key }}" value="{{ doc.fingerprint }}">
-    <div class="section-body signing-document__pages">{% for preview in doc.previews %}<img class="signing-document__preview" src="{{ preview }}" alt="{{ doc.label }} 內容預覽{% if doc.previews|length > 1 %}（第 {{ forloop.counter }} 頁）{% endif %}">{% endfor %}</div>
+    {% if doc.part %}{# T-489：直接嵌入網頁版文件，與簽完存檔的 PDF 是同一份模板。 #}<div class="section-body signing-document__paper">{% include doc.part.template with part=doc.part sign_preview=True %}</div>
+    {% else %}<div class="section-body signing-document__pages">{% for preview in doc.previews %}<img class="signing-document__preview" src="{{ preview }}" alt="{{ doc.label }} 內容預覽{% if doc.previews|length > 1 %}（第 {{ forloop.counter }} 頁）{% endif %}">{% endfor %}</div>{% endif %}
   </section>
   {% endfor %}
 

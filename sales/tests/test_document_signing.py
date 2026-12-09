@@ -1,5 +1,4 @@
 import base64
-import re
 from decimal import Decimal
 from io import BytesIO
 
@@ -12,6 +11,7 @@ from pypdf import PdfReader
 from sales.models import AccessoryLine, SalesOrder, SignatureMethod
 from sales.services.document_signing import decode_signature
 from sales.tests import test_order_flow as flow
+from sales.tests.order_document_page import document_texts, print_pages
 from sales.tests.order_form_page import order_form_text
 
 
@@ -75,20 +75,25 @@ class DocumentSigningTests(TestCase):
         self.client.force_login(self.user)
         response = self.client.get(reverse("order_sign", args=[order.pk]))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "data:image/png;base64,", count=2)
+        # T-489：兩份文件直接嵌入網頁（原本是 2 張 PDF 預覽圖）。
+        self.assertContains(response, 'data-order-doc="contract"', count=1)
+        self.assertContains(response, 'data-order-doc="privacy"', count=1)
+        self.assertNotContains(response, "data:image/png;base64,")
         self.assertContains(response, 'name="fingerprint_contract"')
         self.assertEqual(response["Cache-Control"], "private, no-store, max-age=0")
 
     def test_sign_page_previews_are_sharp_on_2x_tablet(self):
         # T-474：平板顯示寬約 820 CSS px，2x 螢幕要約 1640 px 才不糊。
+        # T-489：文件改成網頁文字（向量字型，任何解析度都清楚），不再是點陣預覽圖：兩份都要是文字、不能是圖。
         order = self.make_order()
         self.client.force_login(self.user)
         response = self.client.get(reverse("order_sign", args=[order.pk]))
-        previews = re.findall(rb"data:image/png;base64,([A-Za-z0-9+/=]+)", response.content)
-        self.assertEqual(len(previews), 2)
-        for encoded in previews:
-            with self.subTest(size=len(encoded)):
-                self.assertGreaterEqual(Image.open(BytesIO(base64.b64decode(encoded))).width, 1640)
+        documents = document_texts(response.content.decode())
+        self.assertEqual(len(documents), 2)
+        for text, title in zip(documents, ("車 輛 訂 購 單", "個 人 資 料 使 用 同 意 書")):
+            with self.subTest(title=title):
+                self.assertIn(title, text)
+        self.assertNotRegex(response.content, rb"data:image/png;base64,")
 
     def test_signing_stores_signed_pdfs_and_audit_events(self):
         order = self.make_order()
@@ -192,7 +197,8 @@ class DocumentSigningTests(TestCase):
         self.client.force_login(self.user)
         url = reverse("order_documents_print", args=[order.pk])
         everything = self.client.get(url)
-        self.assertEqual(len(PdfReader(BytesIO(b"".join(everything.streaming_content))).pages), 3)
+        # T-489：都還沒簽時是網頁列印頁，三份文件各自一頁（店家聯、客戶聯、個資同意書）。
+        self.assertEqual(len(print_pages(self.client, everything)), 3)
 
         self.sign(order, documents=("contract",))
         response = self.client.get(url, {"part": ["contract_customer", "privacy"]})
@@ -212,9 +218,10 @@ class DocumentSigningTests(TestCase):
         order = self.reprice(order, order.vehicle_price)
         self.client.force_login(self.user)
         sign_page = self.client.get(reverse("order_sign", args=[order.pk]))
-        # 訂購單第一聯兩頁都給客人看，加上個資同意書一頁。
-        self.assertContains(sign_page, "data:image/png;base64,", count=3)
-        self.assertContains(sign_page, "內容預覽（第 2 頁）")
+        # 訂購單整份（含續頁的配件）都給客人看，加上個資同意書。T-489：嵌入網頁文件，不再是 3 張預覽圖。
+        documents = document_texts(sign_page.content.decode())
+        self.assertEqual(len(documents), 2)
+        self.assertIn("多買配件39", documents[0])
 
         self.sign(order, documents=("contract",))
         order.refresh_from_db()
@@ -229,7 +236,8 @@ class DocumentSigningTests(TestCase):
                 self.assertEqual("客戶簽名" in text, last_of_copy)
                 self.assertEqual("確認事項" in text, last_of_copy)
                 self.assertEqual("電子簽署" in text, last_of_copy)
-        self.assertIn("車 輛 訂 購 單（續）", texts[1])
+        # T-489：網頁版續頁沒有「（續）」頁首，改由每頁頁尾的文件名稱與訂單編號辨識。
+        self.assertIn(f"車輛訂購單・訂單編號：{order.number}", texts[1])
         self.assertIn("多買配件39", texts[1])
 
         response = self.client.get(reverse("order_documents_print", args=[order.pk]), {"part": ["contract_customer"]})
@@ -279,7 +287,9 @@ class TaxConsentSigningTests(TestCase):
         page = self.client.get(reverse("order_sign", args=[order.pk]))
         self.assertContains(page, 'value="tax_consent" checked')
         self.assertContains(page, 'name="fingerprint_tax_consent"')
-        self.assertContains(page, "data:image/png;base64,", count=3)
+        # T-489：訂購單、個資同意書嵌入網頁文件，只有退稅同意書仍是預覽圖（原本 3 張圖）。
+        self.assertContains(page, "data:image/png;base64,", count=1)
+        self.assertEqual(len(document_texts(page.content.decode())), 2)
         self.assertContains(page, "銀行／郵局帳號欄留白")
         # 不適用的訂單即使送出 tax_consent 也不會簽。
         self.sign(plain, ("privacy", "tax_consent"))

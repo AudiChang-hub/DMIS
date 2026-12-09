@@ -1,0 +1,1 @@
+<div class="order-doc__ledger-row is-{{ item.row.kind }}"><dt>{{ item.row.label }}{% if item.row.hint %}<span class="order-doc__hint">{% if item.row.kind == "due" %}（{{ item.row.hint }}）{% else %}{{ item.row.hint }}{% endif %}</span>{% endif %}</dt><dd{% if item.row.text == "贈送" %} class="is-gift"{% endif %}>{{ item.amount_text }}</dd></div>

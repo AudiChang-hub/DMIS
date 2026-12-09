@@ -19,7 +19,7 @@ from sales.services.money import fmt
 from sales.services.pdf_signature import draw_signature_image, draw_signature_note
 from sales.services.registration_fee import registration_rate_label
 from sales.services.site_copy import print_copy
-from sales.services.used_vehicle import is_used_vehicle_model
+from sales.services.used_vehicle import detail_vehicle_text, is_used_vehicle_model
 from sales.services.print_company import validate_header
 
 
@@ -661,7 +661,7 @@ def draw_order_copy(c, order, copy_label, first_page, total_pages, printed_at, s
     rows = [
         [
             p("車價"),
-            p(safe(order.vehicle_model)),
+            p(safe(detail_vehicle_text(order.vehicle_model))),
             p(safe(order.color.label)),
             p("1", center_style),
             p(money(order.vehicle_price), right_style),

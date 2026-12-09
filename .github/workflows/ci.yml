@@ -266,6 +266,10 @@ jobs:
           python -m pip install --disable-pip-version-check -r requirements-django.txt
           python -m pip install --disable-pip-version-check tblib
 
+      # T-489：簽署存檔把網頁版文件用 headless Chromium 轉成 PDF，簽署相關測試會真的轉檔；與正式映像一樣只裝 headless shell。
+      - name: Install Chromium headless shell for document PDFs
+        run: python -m playwright install --with-deps --only-shell chromium
+
       - name: Run Django production deployment checks
         env:
           DJANGO_DEBUG: "0"

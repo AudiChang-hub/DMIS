@@ -23,6 +23,7 @@
     context.lineWidth = 2.6;
     inked = false;
     hint.hidden = false;
+    showOnDocuments("");
   };
 
   const point = (event) => {
@@ -55,7 +56,33 @@
       last = next;
     }
   });
-  const stop = () => { drawing = false; last = null; };
+  // T-489：放開筆就把目前的簽名帶到上方文件的簽名欄，客人簽完就看得到簽在文件上的樣子（送出前只是預覽）。
+  const docSignatures = document.querySelectorAll("[data-doc-signature]");
+  const showOnDocuments = (url) => {
+    docSignatures.forEach((image) => {
+      const hintText = image.parentElement.querySelector("[data-doc-signature-hint]");
+      image.hidden = !url;
+      if (url) image.src = url; else image.removeAttribute("src");
+      if (hintText) hintText.hidden = Boolean(url);
+    });
+  };
+  // 深色主題的筆跡是淺色；蓋到白色文件上要改成黑色（同伺服器存檔時的處理），只保留筆跡透明度。
+  const inkOnPaper = () => {
+    const copy = document.createElement("canvas");
+    copy.width = canvas.width;
+    copy.height = canvas.height;
+    const copyContext = copy.getContext("2d");
+    copyContext.drawImage(canvas, 0, 0);
+    copyContext.globalCompositeOperation = "source-in";
+    copyContext.fillStyle = "#000";
+    copyContext.fillRect(0, 0, copy.width, copy.height);
+    return copy.toDataURL("image/png");
+  };
+  const stop = () => {
+    if (drawing && inked && docSignatures.length) showOnDocuments(inkOnPaper());
+    drawing = false;
+    last = null;
+  };
   canvas.addEventListener("pointerup", stop);
   canvas.addEventListener("pointercancel", stop);
 
@@ -63,6 +90,7 @@
     context.clearRect(0, 0, canvas.width, canvas.height);
     inked = false;
     hint.hidden = false;
+    showOnDocuments("");
   });
 
   form.addEventListener("submit", (event) => {

@@ -1,0 +1,15 @@
+{% comment %}T-489：個人資料使用同意書網頁版（一聯）。簽署頁嵌入、瀏覽器列印、伺服器轉 PDF 存檔共用；條文來自 print_copy（說明文字管理）。{% endcomment %}{% with doc=part.context %}
+<article class="order-doc order-doc--privacy" data-order-doc="privacy">
+  <p class="privacy-doc__title">個 人 資 料 使 用 同 意 書</p>
+  <p class="privacy-doc__greeting">親愛的車主 {{ doc.order.owner_name }} 您好：</p>
+  <p class="privacy-doc__intro">因應個人資料保護法之實施，為維護您的權益、及台鈴工業股份有限公司提供貴車主服務之必需，就車主所提供車號：<u class="privacy-doc__plate">{% if doc.plate_number %}{{ doc.plate_number }}{% else %}________________{% endif %}</u> 所屬車主或使用人之個人資料，車主瞭解並同意如下：</p>
+  <ol class="privacy-doc__clauses">{% for clause in doc.clauses %}<li>{{ clause }}</li>{% endfor %}</ol>
+  <div class="privacy-doc__closing">
+    <p class="privacy-doc__regards"><span>台鈴工業股份有限公司</span><span>敬啟</span></p>
+    <p>{{ doc.company.legal_name }}</p>
+    <div class="order-doc__sign privacy-doc__sign"><span class="order-doc__sign-label">車主簽名：</span><span class="order-doc__sign-line is-signature">{% if doc.signature %}<img src="{{ doc.signature.image }}" alt="車主簽名">{% elif sign_preview %}<img alt="" hidden data-doc-signature><span class="order-doc__sign-placeholder" data-doc-signature-hint>在下方簽名後顯示於此</span>{% endif %}</span></div>
+    <p class="privacy-doc__date">{{ doc.date }}</p>
+    <div class="privacy-doc__foot">{% if doc.signature %}<p class="order-doc__esign">{{ doc.signature.note }}</p>{% endif %}<p class="privacy-doc__number">訂單編號：{{ doc.order.number }}</p></div>
+  </div>
+</article>
+{% endwith %}

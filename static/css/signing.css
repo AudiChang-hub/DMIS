@@ -17,6 +17,8 @@ body:has(.signing-page) :is(.app-header, .mobile-nav) { display: none; }
   display: block; width: 100%; max-width: 820px; margin: 0 auto;
   border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper);
 }
+/* T-489：嵌入的網頁版文件（紙張樣式在 order-document.css）；卡片內灰底襯出紙張，手機上紙張貼齊卡片內距。 */
+.signing-document__paper { background: var(--surface-soft); }
 .signing-pad-panel__body { display: grid; gap: var(--stack-gap-sm); }
 .signing-signer { max-width: 360px; }
 .signing-agree { display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--text-base); }

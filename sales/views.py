@@ -1528,6 +1528,12 @@ def order_list(request):
             "draft_count": draft_rows.count(), "show_drafts": show_drafts,
             "drafts_tab_active": drafts_tab_active, "drafts_tab_url": drafts_tab_url,
             "order_tabs": order_tabs, "order_tab": order_tab,
+            # T-486：有搜尋或篩選、目前頁籤 0 筆、其他頁籤有符合時，空狀態直接指出在哪個頁籤（網址保留搜尋與篩選）。
+            "other_tab_hits": [tab for tab in order_tabs[1:] if tab["count"] and tab["key"] != order_tab] if order_tab != "all" and (query or list_filtered) else [],
+            "current_tab_label": next((tab["label"] for tab in order_tabs if tab["key"] == order_tab), ""),
+            # T-486：條件摘要列出狀態、隱藏條件、車行／平台與品牌；篩選列上其他有值的欄位（日期、能源…）只寫項數。
+            "other_filter_count": len([key for key, _value in filter_context["analysis_filters"]
+                                       if key not in {"drafts", "src", "brand"} | {item[0] for item in filter_context["hidden_filters"]}]),
             **sort_context(request.GET, sort_tokens, profit_unlocked=profit_visible),
             "default_sort_label": default_sort_label,
             "registration_marks": registration_marks(),

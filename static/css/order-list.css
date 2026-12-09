@@ -318,3 +318,14 @@
 /* T-460（使用者選 A）：草稿區搬進列表區，取代訂單列表；和訂單列表同一個 .section-block，頁籤列下方與區塊下方都是 --stack-gap。
    首頁、營運總表的「?drafts=1#drafts」落點留出頂欄高度，「未完成草稿」標題不被蓋住。 */
 .order-results #drafts { scroll-margin-top: calc(var(--app-header-height, 72px) + var(--space-4)); }
+
+/* T-486：列表標題旁的條件摘要（搜尋、狀態、篩選）與清除。 */
+.order-list-summary__count { display: grid; gap: var(--space-1); min-width: 0; }
+.order-list-conditions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); margin: 0; color: var(--muted); font-size: var(--text-sm); }
+.order-list-conditions__item { padding: 2px var(--space-2); color: var(--ink); background: var(--surface-soft); border: 1px solid var(--line); border-radius: var(--radius-sm); overflow-wrap: anywhere; }
+.order-list-conditions__note { color: var(--muted); }
+.order-list-conditions .button { margin-left: var(--space-1); }
+/* 有條件摘要時，上方 T-449「已套用篩選條件」橫幅不重複顯示（橫幅與摘要說的是同一件事）。 */
+.order-drilldown:has(~ .order-results .order-list-conditions) { display: none; }
+/* 有條件摘要時列表標題變兩行：上下留內距，不貼著卡片頂端（.inventory-list-summary 預設上下內距 0、靠 min-height 置中）。 */
+.order-list-summary:has(.order-list-conditions) { padding-block: var(--space-3); }

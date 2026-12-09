@@ -199,15 +199,33 @@ def render_first_copy_previews(pdf_bytes, document):
     return render_preview_pngs(pdf_bytes, range(per_copy), scale=SIGN_PREVIEW_SCALE)
 
 
-@transaction.atomic
 def sign_documents(order, *, documents, signature_png, signer_name, staff_name, actor, client_ip, user_agent,
                    version=None):
-    """產生含簽名的 PDF 存回原附件欄位；回傳被取代的舊檔名供交易後清理。
+    """簽署並存檔；回傳 (訂單, 被取代的舊檔名) 供交易後清理。
+
+    T-506：網頁版面的訂購單與個資同意書在交易內只凍結 HTML 快照，交易提交後才排進背景轉 PDF
+    （signed_pdf.schedule；沒有 Redis 時同一個請求內接著轉）。DMIS_SIGNED_PDF_BACKGROUND=0 時照 T-489 在交易內轉檔。"""
+    from sales.services import signed_pdf
+
+    with transaction.atomic():
+        order, replaced, render_ids = _sign_documents_locked(
+            order, documents=documents, signature_png=signature_png, signer_name=signer_name,
+            staff_name=staff_name, actor=actor, client_ip=client_ip, user_agent=user_agent, version=version,
+        )
+    signed_pdf.schedule(render_ids)
+    return order, replaced
+
+
+def _sign_documents_locked(order, *, documents, signature_png, signer_name, staff_name, actor, client_ip, user_agent,
+                           version=None):
+    """在交易內：產生含簽名的 PDF（或 T-506 的簽署快照）存回原附件欄位。
 
     version 是這次簽的訂購單版本（T-467，使用者選 B：不存在訂單上），寫進訂購單的簽署事件紀錄。"""
     from sales.models import OrderEvent, SalesOrder, SignatureMethod
+    from sales.services import signed_pdf
     from sales.services.order_contract_pdf import VERSIONS, contract_version
-    from sales.services.order_document import LAYOUT_LABEL, uses_web_layout
+    from sales.services.order_document import LAYOUT_LABEL, render_archive_html, uses_web_layout
+    from sales.services.print_company import validate_header
 
     version = contract_version(version)
 
@@ -219,8 +237,10 @@ def sign_documents(order, *, documents, signature_png, signer_name, staff_name, 
     )
     signed_at = timezone.localtime()
     replaced = {}
+    render_ids = []
     update_fields = {"updated_at"}
     # T-489：先把每份 PDF 都產生好再寫檔；轉檔失敗（例如 Chromium 逾時）時一個檔都不留、交易整筆回復。
+    # T-506：背景模式不在這裡轉檔，只凍結快照（render_archive_html 與存檔 PDF 用的是同一份 HTML）。
     built = []
     for document in documents:
         fingerprint = order.document_fingerprint(document)
@@ -231,15 +251,31 @@ def sign_documents(order, *, documents, signature_png, signer_name, staff_name, 
             fingerprint=fingerprint,
             staff_name=staff_name,
         )
-        built.append((document, fingerprint, build_document_pdf(order, document, signature, version=version)))
-    for document, fingerprint, pdf in built:
+        if signed_pdf.uses_background(document):
+            render = signed_pdf.freeze_snapshot(
+                order, document, html=render_archive_html(order, document, signature, version),
+                fingerprint=fingerprint, signed_at=signed_at, version=version,
+                title=f"{order.number} {DOCUMENTS[document]['label']}",
+                author=validate_header(order.print_company_snapshot)["legal_name"],
+            )
+            render_ids.append(render.pk)
+            built.append((document, fingerprint, None, render))
+        else:
+            built.append((document, fingerprint, build_document_pdf(order, document, signature, version=version), None))
+    for document, fingerprint, pdf, render in built:
         field = DOCUMENTS[document]["field"]
         replaced[field] = getattr(order, field).name or ""
-        getattr(order, field).save(
-            f"{order.number}-{document}-esign-{signed_at:%Y%m%d%H%M%S}.pdf",
-            ContentFile(pdf),
-            save=False,
-        )
+        if pdf is not None:
+            getattr(order, field).save(
+                f"{order.number}-{document}-esign-{signed_at:%Y%m%d%H%M%S}.pdf",
+                ContentFile(pdf),
+                save=False,
+            )
+            file_note = f"檔案 SHA-256：{hashlib.sha256(pdf).hexdigest()}"
+        else:
+            # 存檔 PDF 在背景產生：先清空欄位（舊檔交易後清理），產生好時才寫回。
+            setattr(order, field, None)
+            file_note = f"簽署快照 SHA-256：{render.snapshot_sha256}"
         setattr(order, f"{field}_uploaded_at", timezone.now())
         setattr(order, f"{field}_method", SignatureMethod.ELECTRONIC)
         setattr(order, f"{field}_fingerprint", fingerprint)
@@ -250,14 +286,15 @@ def sign_documents(order, *, documents, signature_png, signer_name, staff_name, 
             description=(
                 f"客戶於店內行動裝置電子簽署{DOCUMENTS[document]['label']}。簽署人：{signer_name}；"
                 f"經手：{staff_name}；IP：{client_ip or '未知'}；裝置：{(user_agent or '未知')[:160]}；"
-                f"內容指紋：{fingerprint}；檔案 SHA-256：{hashlib.sha256(pdf).hexdigest()}"
+                f"內容指紋：{fingerprint}；{file_note}"
                 + (f"；訂購單版本：{VERSIONS[version]}" if document == "contract" else "")
                 + (f"；版面：{LAYOUT_LABEL}" if uses_web_layout(document) else "")
+                + ("；存檔 PDF：背景產生中" if pdf is None else "")
             ),
             actor_name=actor,
         )
     order.save(update_fields=sorted(update_fields))
-    return order, replaced
+    return order, replaced, render_ids
 
 
 def record_paper_upload(order, document):

@@ -85,7 +85,7 @@ register("order_intake", "intake_drafts", "operate")
 register("orders", "order_intake_attachment", "view")
 register("work", "order_payout_reveal", "operate")
 register("orders", "order_create order_edit draft_save draft_presence draft_delete order_edit_presence contract_upload privacy_consent_upload tax_consent_upload order_sign order_sign_done id_card_ocr id_card_ocr_status id_card_ocr_invalidate id_card_crop_detect", "operate")
-register("orders", "contract_print privacy_consent_print order_documents_print identity_documents_print", "export")
+register("orders", "contract_print privacy_consent_print order_documents_print order_signed_snapshot identity_documents_print", "export")
 register("orders", "order_tax_consent_preview", "export")  # T-158：訂單頁列印前預覽退稅同意書（POST）
 register("orders", "order_export order_export_download", "export")  # T-232：訂單匯出（自選欄位、預覽）
 register("order_bulk_update", "order_bulk_update order_bulk_update_detail")  # T-232 3a：GET 查看、POST 上傳

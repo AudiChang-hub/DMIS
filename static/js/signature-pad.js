@@ -1,21 +1,35 @@
 // 平板手寫簽名：指標事件繪製，送出前轉成 PNG 放入隱藏欄位。
+// T-506：畫布至少 3 倍（最多 4 倍）像素，A4 上的簽名至少約 376 dpi；筆畫粗細以 CSS px 計，畫面與印出的粗細不變。
+// 上限和伺服器 decode_signature 一致（長邊 12000、面積 16M 像素）：桌機寬簽名框（1300 多 CSS px）也維持 3 倍，
+// 寬 4000 CSS px 以內都不會降到 3 倍以下。
+const SIGNATURE_MAX_SIDE = 12000;
+const SIGNATURE_MAX_PIXELS = 16000000;
+const signatureCanvasRatio = (devicePixelRatio, cssWidth = 0, cssHeight = 0) => Math.min(
+  Math.max(devicePixelRatio || 1, 3), 4,
+  SIGNATURE_MAX_SIDE / Math.max(cssWidth, cssHeight, 1),
+  Math.sqrt(SIGNATURE_MAX_PIXELS / Math.max(cssWidth * cssHeight, 1)));
+if (typeof module !== "undefined" && module.exports) module.exports = { signatureCanvasRatio };
+
 (() => {
+  if (typeof document === "undefined") return;
   const pad = document.querySelector("[data-signature-pad]");
   const form = document.querySelector("[data-signing-form]");
   if (!pad || !form) return;
   const canvas = pad.querySelector("canvas");
   const hint = pad.querySelector("[data-signature-hint]");
   const value = form.querySelector("[data-signature-value]");
+  const scaleField = form.querySelector("[data-signature-scale]");
   const context = canvas.getContext("2d");
   let drawing = false;
   let inked = false;
   let last = null;
+  let ratio = 1;
 
   const resize = () => {
-    const ratio = Math.max(window.devicePixelRatio || 1, 1);
     const rect = canvas.getBoundingClientRect();
-    canvas.width = Math.round(rect.width * ratio);
-    canvas.height = Math.round(rect.height * ratio);
+    ratio = signatureCanvasRatio(window.devicePixelRatio, rect.width, rect.height);
+    canvas.width = Math.min(Math.round(rect.width * ratio), SIGNATURE_MAX_SIDE);
+    canvas.height = Math.min(Math.round(rect.height * ratio), SIGNATURE_MAX_SIDE);
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.lineCap = "round";
     context.lineJoin = "round";
@@ -103,6 +117,8 @@
       return;
     }
     value.value = canvas.toDataURL("image/png");
+    // 伺服器依倍率換算「簽名太短」的門檻。
+    if (scaleField) scaleField.value = String(ratio);
     form.querySelector("[data-signature-submit]").disabled = true;
   });
 
@@ -117,6 +133,7 @@
 
 // T-467：訂購單版本（新版／舊版）切換後直接重新載入預覽（GET，只讀）；沒有 JS 時按「換成這個版本」。
 (() => {
+  if (typeof document === "undefined") return;
   const versionForm = document.querySelector("[data-contract-version-form]");
   const picker = document.querySelector("[data-contract-version]");
   if (!versionForm || !picker) return;

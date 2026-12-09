@@ -5,6 +5,8 @@
   簽署在交易內轉檔，訂購單＋個資兩份合計不超過 30 秒，低於 PostgreSQL 閒置交易 60 秒的切斷（T-484、PM 2026-12-09）。
 - HTML 與 CSS 都內嵌、簽名是 data URL；瀏覽器設成離線並擋掉所有非 data: 的請求，轉檔時不連網、不跑 JavaScript。
 - 在獨立的執行緒、自己的事件迴圈裡跑 Playwright，不受 daphne／asgiref 的事件迴圈影響。
+- T-506：簽署存檔改在背景（documents 佇列）轉檔，不在交易內，呼叫端可傳 timeout，上限 45 秒（BACKGROUND_MAX_TIMEOUT）；
+  web 端（未傳 timeout）照舊最多 15 秒。
 """
 import asyncio
 import logging
@@ -20,7 +22,10 @@ from django.conf import settings
 logger = logging.getLogger(__name__)
 DEFAULT_TIMEOUT = 15
 MAX_TIMEOUT = 15
+BACKGROUND_MAX_TIMEOUT = 45
 _lock = threading.Lock()
+# 最近一次轉檔用的 Chromium 版本；轉檔一次只跑一份（_lock），拿到 PDF 後讀到的就是這一份的版本。
+_last_browser = {"version": ""}
 CHROMIUM_ARGS = ["--disable-dev-shm-usage", "--disable-gpu", "--disable-extensions", "--no-first-run"]
 
 
@@ -45,6 +50,7 @@ async def _render_async(html, timeout_ms):
 
     async with async_playwright() as playwright:
         browser = await playwright.chromium.launch(args=CHROMIUM_ARGS, timeout=timeout_ms)
+        _last_browser["version"] = browser.version
         try:
             context = await browser.new_context(java_script_enabled=False, offline=True)
             context.set_default_timeout(timeout_ms)
@@ -156,8 +162,13 @@ def _with_metadata(pdf, title, author):
     return output.getvalue()
 
 
-def html_to_pdf(html, *, title="", author=""):
-    timeout = timeout_seconds()
+def browser_version():
+    return _last_browser["version"]
+
+
+def html_to_pdf(html, *, title="", author="", timeout=None):
+    """timeout 沒給時用 web 端上限（timeout_seconds，最多 15 秒）；背景轉檔傳入的值最多 45 秒。"""
+    timeout = timeout_seconds() if timeout is None else min(float(timeout), BACKGROUND_MAX_TIMEOUT)
     deadline = time.monotonic() + timeout
     if not _lock.acquire(timeout=timeout):
         raise HtmlPdfError("目前有其他文件正在產生，請稍後再試一次。")

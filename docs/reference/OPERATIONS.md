@@ -181,6 +181,23 @@ chmod +x scripts/deploy_django.sh scripts/deploy_web_bluegreen.sh scripts/backup
 
 - 切回 reportlab（過渡期退路）：在 `.env.django` 加 `DMIS_DOCUMENT_PDF_ENGINE=reportlab` 後重新部署，簽署頁、列印與存檔整套回到原本的 PDF 版面；已用網頁版簽好的 PDF 照樣能看、能印。也可以直接 `--rollback` 回上一版（沒有 migration）。
 
+### 簽署快照與背景存檔 PDF（T-506）
+
+- 預設（`DMIS_SIGNED_PDF_BACKGROUND` 未設或 1）：簽署時 web 只凍結 HTML 快照（`media/orders/signing-snapshots/`，永久保留）與 SHA-256，不跑 Chromium；存檔 PDF 由 `ocr-worker` 的 `documents` 佇列從快照轉出（每份最多 45 秒，一次一份），寫回原附件欄位後照舊同步到 NAS。簽完的列印直接印快照，不等 PDF。
+  - 狀態在 `SignedDocumentRender`（pending／running／done／failed／superseded）；失敗重試 3 次，仍失敗通知接單人、下單人、admin，完整性報告列出。daphne／worker log 關鍵字：`存檔 PDF 產生失敗`、`簽署快照 SHA-256 與紀錄不符`。
+  - 補排與重試的 timer（部署後用 sudo 安裝一次）：每 10 分鐘 `render_signed_documents --sweep`（pending 超過 2 分鐘而佇列裡沒有、running 超過 5 分鐘的重新排），每天 03:55 `--retry`（失敗的再試，不重發通知）。
+
+```bash
+sudo bash scripts/install_django_signed_pdf_timer.sh
+systemctl list-timers dmis-next-signed-pdf-sweep.timer dmis-next-signed-pdf-retry.timer --all
+```
+
+  - 手動：`docker compose -f docker-compose.django.yml -f docker-compose.django.prod.yml exec -T ocr-worker python manage.py render_signed_documents --sweep`（或 `--retry`）；`--verify` 只讀核對每份快照（目前有效且已產生的另核對 PDF）的 SHA-256，不符時 exit code 1。
+  - 資源：轉檔在 ocr-worker（1 CPU、768m），不佔 web；剛好碰上時 OCR 最多多等一份轉檔。部署後唯讀看 `docker stats --no-stream dmis-next-ocr-worker-1`。
+- 操作手冊註記：當場列印的副本用門市電腦的字型排版，換行、分頁可能和存檔 PDF 不同，內容以內容指紋相同為準（原件是快照，PDF 是由它轉出的存檔版本）。
+- 關閉背景模式（不退版）：`.env.django` 設 `DMIS_SIGNED_PDF_BACKGROUND=0`，重建 web 兩色，回到 T-489 交易內同步轉檔、列印也回到 PDF；接著跑一次 `--sweep` 把產生中的轉完。
+- 退版（`deploy_django.sh --rollback`）前：先唯讀確認沒有 pending／running（舊版把「電子簽署但沒有檔」當成未簽、印成空白），有就先跑 `--sweep` 等轉完。migration 0241 只新增資料表，不用回滾；快照檔留著，舊版不讀。
+
 ## 各版退版注意
 
 - T-96 統一撥款對帳（2026-10-22）：

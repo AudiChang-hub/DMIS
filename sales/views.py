@@ -60,6 +60,7 @@ from .services.document_signing import (
     render_first_copy_previews,
     sign_documents,
 )
+from .services.signed_pdf import order_pdf_states as signed_pdf_states
 from .forms import (
     AccessoryCategoryForm,
     AccessoryProductForm,
@@ -2862,6 +2863,8 @@ def order_detail(request, pk, *, commission_form=None, workspace_context_only=Fa
             "registration_document_rows": registration_document_rows,
             "order_file_groups": collect_order_file_groups(order, request),
             "document_slot_groups": slot_groups,
+            # T-506：已電子簽署、存檔 PDF 還在背景產生（或失敗）時的狀態與快照。
+            "signed_pdf_states": signed_pdf_states(order),
             "other_attachments": other_attachments,
             "order_attachment_limit": OrderAttachment.MAX_PER_ORDER,
             "other_insurance_documents": order.registration_documents.filter(
@@ -3645,6 +3648,98 @@ def privacy_consent_print(request, pk):
     return _protect_private_response(response)
 
 
+SIGNED_PRINT_HINT = "客人簽署當下保存的內容（含簽名、簽署時間、內容指紋），不需等存檔 PDF。列印時紙張選 A4，並取消勾選「頁首和頁尾」。"
+
+
+def _signed_snapshot_print_response(request, order, parts, version, with_tax_consent):
+    """T-506 §3.2：快照列印頁。T-506 之後簽的已簽文件一律印快照（同一次列印只有一個列印視窗），未簽的照 T-489
+    產生空白文件放進同一個列印框；只有 PDF 的舊單另給「列印存檔 PDF」按鈕；退稅同意書照 T-489 另外列印。
+    伺服器不重新產生也不改快照，組合只在瀏覽器端（static/js/signed-snapshot-print.js）。"""
+    from sales.services import signed_pdf
+    from sales.services.order_document import document_parts, inline_stylesheet
+
+    sources, blanks, legacy_parts, missing = [], [], [], []
+    by_document = {}
+    for part in parts:
+        by_document.setdefault(PRINT_PARTS[part][0], []).append(part)
+    for document, document_parts_selected in by_document.items():
+        label = SIGNING_DOCUMENTS[document]["label"]
+        if signed_pdf.print_source(order, document) == signed_pdf.BLANK:
+            for part in document_parts_selected:
+                blanks.append(document_parts(order, [part], version)[0])
+                sources.append({"kind": "blank", "index": len(blanks) - 1, "label": PRINT_PARTS[part][2]})
+            continue
+        record = signed_pdf.current_render(order, document)
+        if record is not None:
+            keep = ([{"contract_store": "store", "contract_customer": "customer"}[part]
+                     for part in document_parts_selected] if document == "contract" else [])
+            sources.append({"kind": "snapshot", "label": label, "keep": keep,
+                            "url": reverse("order_signed_snapshot", args=[order.pk, record.pk])})
+        elif getattr(order, SIGNING_DOCUMENTS[document]["field"]):
+            legacy_parts += document_parts_selected  # T-506 以前簽的舊單只有存檔 PDF
+        else:
+            missing.append(label)
+    tax_consent_action = None
+    if with_tax_consent:
+        tax_consent_action = {"method": request.method.lower(), "url": reverse("order_documents_print", args=[order.pk])}
+    response = render(request, "sales/documents/signed_print.html", {
+        "order": order,
+        "title": f"{order.number} 已簽署文件",
+        "hint": SIGNED_PRINT_HINT,
+        "print_sources": sources,
+        "blank_parts": blanks,
+        "blank_stylesheet": inline_stylesheet() if blanks else "",
+        "legacy_pdf_url": (reverse("order_documents_print", args=[order.pk]) + "?"
+                           + "&".join(f"part={part}" for part in legacy_parts)) if legacy_parts else "",
+        "missing": missing,
+        "tax_consent_action": tax_consent_action,
+    })
+    return _protect_private_response(response)
+
+
+SNAPSHOT_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox"
+
+
+@login_required
+@require_http_methods(["GET"])
+def order_signed_snapshot(request, pk, render_id):
+    """T-506 §3.1：原樣回傳簽署當下凍結的 HTML 快照（只讀，不重新產生）。
+
+    單號與快照編號要對得上、必須是目前有效的那份；重算 SHA-256 不符時回 409、記 ERROR、通知 admin 一次，絕不回傳內容。"""
+    from sales.models import SignedDocumentRender
+    from sales.services import signed_pdf
+
+    record = get_object_or_404(SignedDocumentRender.objects.select_related("order"), pk=render_id, order_id=pk)
+    if not signed_pdf.snapshot_is_current(record, record.order):
+        raise Http404("這份簽署已被新的簽署或紙本取代。")
+    try:
+        with record.snapshot.open("rb") as handle:
+            content = handle.read()
+    except OSError:
+        raise Http404("找不到這份簽署快照。")
+    if signed_pdf.sha256(content) != record.snapshot_sha256:
+        logger.error("簽署快照 SHA-256 與紀錄不符，拒絕回傳", extra={"signed_render": record.pk, "order_id": pk})
+        _notify_snapshot_tampered(record)
+        response = HttpResponse("這份簽署快照與簽署時的紀錄不符，已通知系統管理員。",
+                                status=409, content_type="text/plain; charset=utf-8")
+        return _protect_private_response(response)
+    response = HttpResponse(content, content_type="text/html; charset=utf-8")
+    response["Content-Security-Policy"] = SNAPSHOT_CSP
+    return _protect_private_response(response)
+
+
+def _notify_snapshot_tampered(record):
+    from django.contrib.auth import get_user_model
+
+    from sales.services.notifications import notify
+
+    admin = get_user_model().objects.filter(username="admin", is_superuser=True, is_active=True).first()
+    if admin:
+        notify("signed_snapshot_tampered", record.order, f"訂單 {record.order.number} 簽署快照與紀錄不符",
+               "重算的 SHA-256 和簽署當下記錄的不同，系統已拒絕列印這份快照；請執行 render_signed_documents --verify 核對。",
+               recipients=[admin], dedupe_suffix=str(record.pk))
+
+
 @login_required
 def order_documents_print(request, pk):
     order = get_object_or_404(
@@ -3673,8 +3768,10 @@ def order_documents_print(request, pk):
     from sales.services.order_document import uses_web_layout
     version = contract_version((request.POST if request.method == "POST" else request.GET).get("contract_version"))
     selected_documents = {PRINT_PARTS[part][0] for part in parts}
+    from sales.services import signed_pdf
+    sources = {document: signed_pdf.print_source(order, document) for document in selected_documents}
     if parts and all(
-        uses_web_layout(document) and not getattr(order, f"{SIGNING_DOCUMENTS[document]['field']}_is_electronic")
+        uses_web_layout(document) and sources[document] == signed_pdf.BLANK
         for document in selected_documents
     ):
         # T-489：勾選的訂購單、個資同意書都還沒電子簽署 → 網頁列印頁；退稅同意書維持 PDF，在工具列另外列印，
@@ -3684,6 +3781,9 @@ def order_documents_print(request, pk):
             tax_consent_action = {"method": request.method.lower(), "url": reverse("order_documents_print", args=[pk])}
         return _web_document_print_response(
             request, order, parts, f"{order.number} 簽署文件", version, tax_consent_action)
+    if signed_pdf.SNAPSHOT in sources.values():
+        # T-506：有已簽文件的存檔 PDF 還沒好 → 快照列印頁（不等 PDF）；規則見 signed_pdf.print_source。
+        return _signed_snapshot_print_response(request, order, parts, version, with_tax_consent)
     # 有任何一份已電子簽署（或切回 reportlab）：照舊合併成 PDF，已簽的印存檔。
     pdf = build_selected_pdf(order, parts, version=version) if parts else None
     if with_tax_consent and order.tax_consent_is_electronic:
@@ -3813,7 +3913,8 @@ def order_sign(request, pk):
         signature_png = None
         if not errors:
             try:
-                signature_png = decode_signature(request.POST.get("signature", ""))
+                signature_png = decode_signature(request.POST.get("signature", ""),
+                                                 request.POST.get("signature_scale"))
             except ValidationError as exc:
                 errors.extend(exc.messages)
         if not errors:

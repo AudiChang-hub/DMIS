@@ -16,6 +16,13 @@ def run_report_warm_job():
     warm_common_reports()
 
 
+def run_signed_pdf_job(render_id):
+    """T-506：簽署快照在背景轉成存檔 PDF；由 documents 佇列（ocr-worker）執行，失敗由 RQ Retry 重試。"""
+    from .services.signed_pdf import render_signed_document
+
+    return render_signed_document(render_id)
+
+
 def delete_id_ocr_job_files(job):
     for field_name in ("front", "back"):
         stored_file = getattr(job, field_name)

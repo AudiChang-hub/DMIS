@@ -1,6 +1,6 @@
 {
  "note": "由 tools/refactor_guard/url_snapshot.py write 產生；搬移重構前後必須相同。",
- "count": 329,
+ "count": 330,
  "urls": [
   {"name": null, "pattern": "data/channels/categories/", "methods": ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"], "redirect_to": "data_maintenance"},
   {"name": null, "pattern": "inventory/", "methods": ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"], "redirect_to": "inventory_list"},
@@ -224,6 +224,7 @@
   {"name": "order_secret_reveal", "pattern": "orders/<int:pk>/operations/reveal-secret/", "methods": ["ANY"]},
   {"name": "order_sign", "pattern": "orders/<int:pk>/sign/", "methods": ["ANY"]},
   {"name": "order_sign_done", "pattern": "orders/<int:pk>/sign/done/", "methods": ["ANY"]},
+  {"name": "order_signed_snapshot", "pattern": "orders/<int:pk>/signed-snapshots/<int:render_id>/", "methods": ["GET"]},
   {"name": "order_start", "pattern": "intake/new/", "methods": ["ANY"]},
   {"name": "order_submitted", "pattern": "intake/submitted/<int:pk>/", "methods": ["GET", "HEAD"]},
   {"name": "order_tax_consent_preview", "pattern": "orders/<int:pk>/documents/tax-consent-preview/", "methods": ["POST"]},

@@ -5354,6 +5354,7 @@ html[aria-busy="true"], html[aria-busy="true"] body { cursor: progress; }
 .slot-row__status{color:var(--muted);font-size:var(--text-sm);white-space:nowrap}
 .slot-row.is-done .slot-row__status{color:var(--green-ink);font-weight:700}
 .slot-row.is-missing .slot-row__status{color:var(--red);font-weight:700}
+.slot-row__note{flex-basis:100%;color:var(--muted);font-size:var(--text-xs)}
 .slot-row__actions{display:flex;align-items:center;justify-content:flex-end;gap:var(--space-2)}
 .slot-row .document-upload-progress{grid-column:1/-1}
 .order-file__classify{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-2)}

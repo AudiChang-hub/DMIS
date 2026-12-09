@@ -228,10 +228,15 @@ class WebDocumentTests(TestCase):
         self.assertEqual(len(privacy), 1)
         self.assertIn("個 人 資 料 使 用 同 意 書", privacy[0])
         self.assertIn("簽署人 王小明", privacy[0])
+        # T-506：簽署當下還沒有 PDF，_esigned 記簽署快照 SHA-256；PDF 的 SHA-256 記在背景產生後的 _esign_pdf_ready。
         for event in order.events.filter(event_type__endswith="_esigned"):
             with self.subTest(event=event.event_type):
                 self.assertIn("版面：網頁版", event.description)
+                self.assertIn("簽署快照 SHA-256：", event.description)
+        for event in order.events.filter(event_type__endswith="_esign_pdf_ready"):
+            with self.subTest(event=event.event_type):
                 self.assertIn("檔案 SHA-256：", event.description)
+        self.assertEqual(order.events.filter(event_type__endswith="_esign_pdf_ready").count(), 2)
         self.assertIn("訂購單版本：新版（價款明細）", order.events.get(event_type="contract_esigned").description)
 
     def test_many_accessories_keep_closing_block_with_signature(self):
@@ -262,6 +267,7 @@ class WebDocumentTests(TestCase):
                     self.assertIn(phrase, copy[-1])
                     self.assertTrue(all(phrase not in text for text in copy[:-1]), phrase)
 
+    @override_settings(DMIS_SIGNED_PDF_BACKGROUND=False)  # T-506：T-489 的同步轉檔規則改在退路開關下驗證
     def test_conversion_failure_saves_nothing_and_asks_to_sign_again(self):
         order = self.make_order()
         self.client.force_login(self.user)
@@ -274,6 +280,7 @@ class WebDocumentTests(TestCase):
         self.assertFalse(order.privacy_consent)
         self.assertFalse(order.events.filter(event_type__endswith="_esigned").exists())
 
+    @override_settings(DMIS_SIGNED_PDF_BACKGROUND=False)  # T-506：同上
     def test_timeout_fails_whole_signing_within_budget_and_saves_nothing(self):
         """簽署在交易內轉檔（T-484 閒置交易 60 秒切斷）：每份最多 15 秒、等鎖也算在內；逾時整筆不存、請重簽。"""
         with override_settings(DMIS_HTML_PDF_TIMEOUT=30):

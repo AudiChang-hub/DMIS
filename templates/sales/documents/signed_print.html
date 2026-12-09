@@ -1,0 +1,38 @@
+{% load static %}<!DOCTYPE html>{% comment %}T-506：已簽文件的存檔 PDF 還沒好時的列印頁。直接印簽署當下凍結的快照（order_signed_snapshot，原樣回傳），
+不等 PDF；尚未簽署的照 T-489 產生空白文件，一起放進同一個列印框。組合只在瀏覽器端（signed-snapshot-print.js），
+伺服器不重新產生、不改快照；兩份快照的內嵌樣式不同時（跨 CSS 改版才簽第二份）不合併，各自一個列印按鈕。{% endcomment %}
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>{{ title }}</title>
+<link rel="stylesheet" href="{% static 'css/order-document.css' %}">
+<link rel="stylesheet" href="{% static 'css/signed-snapshot-print.css' %}">
+</head>
+<body class="order-doc-print order-doc-print--screen">
+<header class="order-doc-toolbar">
+  <div class="order-doc-toolbar__text">
+    <h1>{{ title }}</h1>
+    <p>{{ hint }}</p>
+  </div>
+  <div class="order-doc-toolbar__actions" data-signed-print-actions>
+    {% if legacy_pdf_url %}<a class="order-doc-button" href="{{ legacy_pdf_url }}" target="_blank" rel="noopener">列印存檔 PDF</a>{% endif %}
+    {% if tax_consent_action %}<form method="{{ tax_consent_action.method }}" action="{{ tax_consent_action.url }}" target="_blank">{% if tax_consent_action.method == "post" %}{% csrf_token %}{% endif %}<input type="hidden" name="part" value="tax_consent"><button type="submit" class="order-doc-button order-doc-button--attention">列印欣鈴退稅同意書（PDF）</button></form>{% endif %}
+    <button type="button" class="order-doc-button order-doc-button--primary" data-signed-print-button disabled>列印</button>
+  </div>
+  {% if tax_consent_action %}<p class="order-doc-toolbar__notice" role="note" data-tax-consent-notice>這張單還要印「欣鈴退稅同意書」：它不在下方網頁裡，請另外按「列印欣鈴退稅同意書（PDF）」列印。</p>{% endif %}
+  {% if legacy_pdf_url %}<p class="order-doc-toolbar__notice" role="note" data-legacy-pdf-notice>有文件是系統更新前簽的，只有存檔 PDF，請另外按「列印存檔 PDF」列印。</p>{% endif %}
+  {% if missing %}<p class="order-doc-toolbar__notice" role="alert">找不到 {{ missing|join:"、" }} 的簽署內容，請到訂單頁確認簽署狀態。</p>{% endif %}
+</header>
+<main class="signed-print" data-signed-print>
+  <p class="signed-print__status" role="status" aria-live="polite" data-signed-print-status>正在載入簽署文件…</p>
+  <div class="signed-print__frames" data-signed-print-frames></div>
+</main>
+{{ print_sources|json_script:"signed-print-sources" }}
+{% if blank_parts %}<template id="signed-print-blank-style"><style>{{ blank_stylesheet|safe }}</style></template>
+{% for part in blank_parts %}<template id="signed-print-blank-{{ forloop.counter0 }}">{% include part.template %}</template>
+{% endfor %}{% endif %}
+<script src="{% static 'js/signed-snapshot-print.js' %}" defer></script>
+</body>
+</html>

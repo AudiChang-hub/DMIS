@@ -1,0 +1,10 @@
+[Unit]
+Description=Every 10 minutes: re-queue signed document PDFs whose background job was lost (T-506)
+
+[Timer]
+OnCalendar=*:0/10
+Persistent=false
+Unit=dmis-next-signed-pdf-sweep.service
+
+[Install]
+WantedBy=timers.target

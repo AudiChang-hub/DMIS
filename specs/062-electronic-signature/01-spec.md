@@ -11,7 +11,7 @@
 - 簽署頁隱藏主選單，顯示由伺服器渲染的文件圖片（pypdfium2，與列印 PDF 同一來源），可勾選要簽的文件；
   需填簽署人、勾選同意電子簽署、在簽名框簽名。同一簽名蓋到所有勾選文件。
 - 送出時比對頁面載入時的內容指紋，內容已被他人修改則拒絕並要求重看。
-- 簽名只接受畫布 PNG（上限 1.5 MB、邊長 4000px），重新編碼、裁切空白、筆跡轉黑；空白或過短拒絕。
+- 簽名只接受畫布 PNG（上限 1.5 MB、長邊 12000px 且面積 1600 萬像素（T-506 前為邊長 4000px）），重新編碼、裁切空白、筆跡轉黑；空白或過短拒絕。
 - 簽好的 PDF 存回既有 `signed_contract`／`privacy_consent` 欄位（取代舊檔），記錄方式（電子／紙本）與內容指紋；
   訂購單兩聯都蓋客戶簽名與承辦人姓名，頁尾註記簽署時間、簽署人、內容指紋前 12 碼。
 - 訂單事件記錄簽署人、經手人、IP（參考）、裝置、內容指紋與 PDF SHA-256。
@@ -23,6 +23,15 @@
 - 列印（`order_documents_print`）可用 `part=contract_store|contract_customer|privacy` 選聯別，未指定時三份全印（相容舊連結）；
   有效電子簽署印已簽檔，其餘印空白。簽署完成頁二選一：「不需要副本」（返回訂單）或「列印含簽名的副本」（勾選聯別，預設客戶留存聯）；
   訂單頁在已有電子簽署時另外列出「列印含簽名的副本」。
+
+## 簽署快照與背景存檔 PDF（T-506，2026-12-09 使用者選 A）
+
+- 訂購單、個資同意書（網頁版面）簽署時只在交易內凍結 HTML 快照並記 SHA-256（`SignedDocumentRender`，migration 0241 只新增資料表），
+  PDF 欄位先留空；交易提交後排入 `documents` 佇列由 ocr-worker 轉 PDF 寫回（`sales/services/signed_pdf.py`）。
+- 寫回前確認仍是最新一筆、仍是電子簽署、欄位空著、指紋相符；否則標 superseded。失敗重試 3 次、通知一次；`render_signed_documents --sweep/--retry/--verify`。
+- 「有檔，或方式是電子簽署」都算已簽。簽完的列印印快照（`order_signed_snapshot`，只讀、雜湊不符回 409）；PDF 好了之後補印的規則集中在 `signed_pdf.print_source`。
+- 簽名畫布至少 3 倍、最多 4 倍；「簽名太短」門檻依 `signature_scale` 換算。`DMIS_SIGNED_PDF_BACKGROUND=0` 回到同步轉檔。
+- 驗證：`sales/tests/test_signed_pdf_background_t506.py`（鎖與交易在 PostgreSQL 跑）、`tests/frontend/signed-snapshot-print-t506.test.cjs`。
 
 ## 不做
 

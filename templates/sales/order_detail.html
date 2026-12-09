@@ -54,8 +54,8 @@
     <span class="status-pill status-{{ order.display_status_code }}" data-compact-status>{{ order.display_status }}</span>
     <span class="order-compact-bar__number">{{ order.number }}</span>
     <span class="save-chip" data-save-chip data-state="idle"><span class="save-chip__mark" aria-hidden="true"><svg viewBox="0 0 16 16" width="12" height="12"><path class="save-chip__check" d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span data-save-chip-text>自動儲存</span></span>
-    <span class="order-compact-bar__recipient">{% if order.source_type == 'platform' %}<small>訂單來源</small> <b data-compact-recipient>{{ order.get_source_type_display }}{% if order.source %}／{{ order.source }}{% endif %}</b>{% else %}<small>這台目前算給</small> <b data-compact-recipient>{{ order.effective_commission_recipient|default:'未指定車行' }}</b>{% endif %}</span>
-    {% if inline_order_form or commission_form %}<button type="button" class="button secondary small" data-compact-change>{% if order.source_type == 'platform' %}變更來源{% else %}變更車行{% endif %}</button>{% endif %}
+    <span class="order-compact-bar__recipient">{% if order.source_type == 'platform' or order.applies_used_vehicle_rules %}<small>訂單來源</small> <b data-compact-recipient>{{ order.get_source_type_display }}{% if order.source %}／{{ order.source }}{% endif %}</b>{% else %}<small>這台目前算給</small> <b data-compact-recipient>{{ order.effective_commission_recipient|default:'未指定車行' }}</b>{% endif %}</span>
+    {% if inline_order_form or commission_form %}<button type="button" class="button secondary small" data-compact-change>{% if order.source_type == 'platform' or order.applies_used_vehicle_rules %}變更來源{% else %}變更車行{% endif %}</button>{% endif %}
     {# T-250 B 案（使用者 2026-11-19）：手機版精簡列常駐，下面一行是「第 N／7 步」換步驟鈕與總覽鈕；電腦版不顯示，步驟在左側欄。 #}
     <div class="order-compact-bar__steps" data-order-step-entry>
       <button type="button" class="order-step-entry" data-order-step-sheet-open aria-haspopup="dialog" aria-controls="order-step-sheet">
@@ -211,7 +211,7 @@
         <div><p class="eyebrow">訂購合約</p><h3>客戶與店家留存聯</h3></div>
         {% if order.signed_contract_is_electronic %}<span class="archive-status done">✓ 已電子簽署</span>{% elif order.has_signed_contract %}<span class="archive-status done">✓ 已上傳</span>{% else %}<span class="archive-status">尚未上傳</span>{% endif %}
       </div>
-      <p>{% site_text 'order_detail.8f7144ef61f6' %}</p>
+      <p>{% if order.is_used_transaction %}{% site_text 'order_detail.64d2720c0edf' %}{% else %}{% site_text 'order_detail.8f7144ef61f6' %}{% endif %}</p>
       <div class="document-archive-card__actions">
         {% if_access 'contract_print' order.pk %}<a class="button ghost" href="{% url 'contract_print' order.pk %}" target="_blank">列印空白合約</a><a class="button ghost" href="{% url 'contract_print' order.pk %}?contract_version=table" target="_blank">列印舊版空白合約</a>{% endif_access %}
         {% if order.signed_contract %}{% if_access 'protected_media' 'order' order.pk 'signed_contract' %}<a class="button ghost" href="{% url 'protected_media' 'order' order.pk 'signed_contract' %}" data-preview-name="{{ order.signed_contract.name }}" target="_blank">查看目前附件</a>{% endif_access %}{% endif %}{% if order.signed_contract %}{% if_access 'order_file_delete' order.pk 'signed_contract' %}<form class="inline-delete-form" method="post" action="{% url 'order_file_delete' order.pk 'signed_contract' %}" data-inplace-form data-confirm="確定刪除訂購合約簽署檔嗎？刪除後訂單回到未簽署，無法復原。">{% csrf_token %}<button class="button danger-outline" type="submit">刪除簽署檔</button></form>{% endif_access %}{% endif %}
@@ -443,7 +443,7 @@
   {% if not order.has_vehicle_assignment and not order.is_registration_complete %}
     <div class="stage-empty">
       <strong>尚未開放{{ order.registration_step_name }}作業</strong>
-      <p>{% if order.skips_inventory_allocation %}請先在配車步驟按「確認車輛資料」。{% else %}{% site_text 'order_detail.dac67b8f5494' %}{% endif %}</p>
+      <p>{% if order.skips_inventory_allocation %}請先在「車輛資料」步驟按「確認車輛資料」。{% else %}{% site_text 'order_detail.dac67b8f5494' %}{% endif %}</p>
     </div>
   {% else %}
     <form class="registration-data-form" method="post" action="{% url 'registration_save' order.pk %}" data-workspace-save="registration">
@@ -473,7 +473,7 @@
     {# 「確認完成」放在日期／車牌／發票正下方，填完不用捲過文件區（T-401 A-26）；原地更新靠 id，不靠位置。 #}
     {% include "sales/_registration_completion.html" %}
     {# 領牌帶入的金額（T-99）：與收支頁同一組標籤與等寬數字；一項一列、金額靠右，0 元淡化。 #}
-    <div class="registration-figures" aria-label="領牌帶入的成本、獎勵與撥款">
+    <div class="registration-figures" aria-label="{{ order.registration_step_name }}帶入的成本、獎勵與撥款">
       {% include "sales/_order_vehicle_cost_card.html" %}
       {% if incentive_applications or operations_profile.incentive_rule_id %}
       <section class="figure-card" aria-labelledby="figure-incentive">
@@ -1047,7 +1047,7 @@
   <form method="post" action="{% url 'cancellation_withdraw' order.pk %}" class="form-grid compact-grid">
     {% csrf_token %}
     <div class="wide"><label for="withdraw-reason">客戶改變心意？備註（選填）</label><input id="withdraw-reason" class="form-control" name="reason" maxlength="250"></div>
-    <dl data-lock-values hidden><div><dt>撤銷後</dt><dd>訂單回到待處理；原配車已釋回，要重新配車</dd></div></dl>
+    <dl data-lock-values hidden><div><dt>撤銷後</dt><dd>{% if order.skips_inventory_allocation %}訂單回到待處理；要重新確認車輛資料{% else %}訂單回到待處理；原配車已釋回，要重新配車{% endif %}</dd></div></dl>
     <div class="wide"><button class="button ghost" type="submit" data-lock-confirm="撤銷取消" data-lock-confirm-label="確認撤銷取消" data-lock-lead="這張訂單不再取消，退款結算也不用做了。">撤銷取消</button></div>
   </form>
   {% endif_access %}
@@ -1083,7 +1083,7 @@
     {% csrf_token %}
     {% for field in cancellation_form %}<div class="{% if field.name == 'note' %}wide{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="required-inline">必填</span>{% endif %}</label>{{ field }}</div>{% endfor %}
     <div class="wide cancellation-disclosure__actions">
-      <p class="cancellation-disclosure__notice"><strong>送出前請確認</strong>登記取消後，已配車輛會解除預留；若已有確認實收，須完成退款結算（可依約定沒收部分款項）後才算取消完成。分期公司已撥款的訂單不能取消。</p>
+      <p class="cancellation-disclosure__notice"><strong>送出前請確認</strong>登記取消後，{% if order.skips_inventory_allocation %}已確認的車輛資料會一併撤回{% else %}已配車輛會解除預留{% endif %}；若已有確認實收，須完成退款結算（可依約定沒收部分款項）後才算取消完成。分期公司已撥款的訂單不能取消。</p>
       {% cancel_lock_rows order as cancel_rows %}<dl data-lock-values hidden>{% for row in cancel_rows %}<div><dt>{{ row.label }}</dt><dd>{{ row.value }}</dd></div>{% endfor %}</dl>
       <button class="button danger" type="submit" data-lock-confirm="登記取消訂單" data-lock-confirm-label="確認登記取消" data-lock-lead="送出後這張訂單登記為取消；分期公司已撥款的訂單不能取消。">登記取消訂單</button>
     </div>

@@ -109,7 +109,7 @@ class RegistrationDoneNoteTests(T481Base):
 
 
 class IncentiveGroupTests(T481Base):
-    USED_HINT = "中古車沒有原廠獎勵活動；強制險傭金照強制險年期帶入"
+    USED_HINT = "中古車沒有原廠獎勵活動；強制險傭金不自動帶入，有代辦強制險再填"  # T-482 Q2=B 改規則（PM 同意）
     REGULAR_HINT = "依實際領牌日期套用車型版本"
     NOTES = ("沒有符合領牌日期的版本", "訂單成立日沒有符合的活動", "確認領牌時依實際領牌日重新判斷", "預先觸發（預估）")
 

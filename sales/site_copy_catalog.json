@@ -851,6 +851,11 @@
     "default": "上傳已簽署或掃描的訂購合約；未上傳不影響配車與交付。",
     "template": "templates/sales/order_detail.html"
   },
+  "order_detail.64d2720c0edf": {
+    "page": "訂單內容",
+    "default": "上傳已簽署或掃描的訂購合約；未上傳不影響過戶與交付。",
+    "template": "templates/sales/order_detail.html"
+  },
   "order_detail.d97010d7fe91": {
     "page": "訂單內容",
     "default": "個資同意書與訂購合約分開保存，方便日後單獨查閱。",

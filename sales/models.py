@@ -3399,6 +3399,9 @@ class SalesOrder(TimeStampedModel):
         # 中古車的領牌站叫「過戶」（T-469 Q1=A）：只改單張訂單的顯示；篩選、營運總表、匯出照舊叫「待領牌」。
         if self.status == self.Status.ALLOCATED and self.is_used_transaction:
             return f"待{self.registration_step_name}"
+        # 中古車的配車步驟是「確認車輛資料」（T-482 Q4）：同樣只改單張訂單的顯示，篩選、營運總表、匯出照舊叫「待配車」。
+        if self.status == self.Status.ALLOCATION_PENDING and self.is_used_transaction:
+            return "待確認車輛資料"
         return self.STATUS_STAGE_LABELS.get(self.status) or self.get_status_display()
 
     @property

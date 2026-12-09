@@ -247,7 +247,7 @@
     {% comment %}訂單頁店內財務（使用者 2026-10-21 T-38 選 B）：只有一層、直接展開，只顯示系統試算牌險合計與牌險費。
     自行調整、調整原因與明細都不顯示；明細留在隱藏區給前端試算。強制險期間 11-28 起顯示可改（T-333），
     選項依車型（油車一、兩年；微電車固定三年；電動類依品牌固定規則），既有訂單照原值帶入，試算合計不變。{% endcomment %}
-    <details class="card registration-fee-card" open {% if intake_mode %}hidden{% endif %}><summary>領牌規費與強制險</summary>
+    <details class="card registration-fee-card" open {% if intake_mode %}hidden{% endif %}><summary>{% if editing_order.is_used_transaction %}過戶{% else %}領牌{% endif %}規費與強制險</summary>
       <p class="registration-fee-card__basis" id="registration-rate-summary">{% site_text 'order_form.22518dd5a27d' %}</p>
       <div id="gas-registration-calculator">
         <div hidden>{% include "sales/_registration_fee_details.html" %}</div>

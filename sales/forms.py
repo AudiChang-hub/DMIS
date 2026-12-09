@@ -698,7 +698,11 @@ class SalesOrderForm(forms.ModelForm):
             # 過戶確認後車牌在過戶步驟修改。
             self.fields["used_plate_number"].disabled = True
         self.fields["used_vehicle_identifier"].label = "引擎／車身號碼"
-        self.fields["used_vehicle_identifier"].help_text = "選填；配車步驟確認車輛資料時也可以填。"
+        # 中古車的第 4 步叫「車輛資料」（T-482 Q5）。既有的非中古車訂單頁照舊（這欄在那裡是收起來的中古車區塊，
+        # 維持原文讓新車頁面逐字不變）；建單頁與中古車單用新說法。
+        self.fields["used_vehicle_identifier"].help_text = (
+            "選填；「車輛資料」步驟確認時也可以填。" if not instance.pk or self.used_vehicle_selected
+            else "選填；配車步驟確認車輛資料時也可以填。")
         self.fields["used_vehicle_identifier"].widget.attrs.update(
             {"autocomplete": "off", "autocapitalize": "characters", "spellcheck": "false"})
 

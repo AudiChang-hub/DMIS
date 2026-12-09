@@ -4106,13 +4106,15 @@ class SalesOrder(TimeStampedModel):
             return "行照照片"
         return RegistrationDocument.DocumentType(document_type).label
 
+    # T-506：電子簽署後存檔 PDF 在背景產生，產生前沒有檔但已經簽好；「有檔，或方式是電子簽署」都算已簽。
+    # 刪除簽署檔會一併清掉方式，所以「電子簽署但沒檔」只出現在 PDF 產生中（或失敗待重試）的期間。
     @property
     def has_signed_contract(self):
-        return bool(self.signed_contract) and not self.signed_contract_stale
+        return (bool(self.signed_contract) or self.signed_contract_method == SignatureMethod.ELECTRONIC)             and not self.signed_contract_stale
 
     @property
     def has_privacy_consent(self):
-        return bool(self.privacy_consent) and not self.privacy_consent_stale
+        return (bool(self.privacy_consent) or self.privacy_consent_method == SignatureMethod.ELECTRONIC)             and not self.privacy_consent_stale
 
     @property
     def signed_contract_is_electronic(self):
@@ -6173,6 +6175,52 @@ class IdOcrJob(TimeStampedModel):
         indexes = [
             models.Index(fields=["created_by", "status", "-created_at"]),
         ]
+
+
+class SignedDocumentRender(models.Model):
+    """T-506：電子簽署當下凍結的 HTML 快照（含 SHA-256）與背景轉存檔 PDF 的進度。
+
+    快照永久保留；簽完的列印直接印快照，存檔 PDF 由 documents 佇列在背景產生後寫回訂單原附件欄位
+    （sales/services/signed_pdf.py）。同一張單同一份文件以最新一筆為準，舊的標成 superseded。
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "等待產生"
+        RUNNING = "running", "產生中"
+        DONE = "done", "已完成"
+        FAILED = "failed", "產生失敗"
+        SUPERSEDED = "superseded", "已被取代"
+
+    order = models.ForeignKey(SalesOrder, on_delete=models.CASCADE, related_name="signed_renders")
+    document = models.CharField("文件", max_length=20)
+    contract_version = models.CharField("訂購單版本", max_length=20, blank=True, default="", db_default="")
+    layout = models.CharField("版面", max_length=20, blank=True, default="", db_default="")
+    snapshot = models.FileField("簽署快照", upload_to="orders/signing-snapshots/%Y/%m/")
+    snapshot_sha256 = models.CharField("快照 SHA-256", max_length=64)
+    fingerprint = models.CharField("內容指紋", max_length=64)
+    signed_at = models.DateTimeField("簽署時間")
+    pdf_title = models.CharField("PDF 標題", max_length=200)
+    pdf_author = models.CharField("PDF 作者", max_length=200)
+    status = models.CharField(
+        "狀態", max_length=12, choices=Status.choices, default=Status.PENDING, db_default=Status.PENDING,
+    )
+    attempts = models.PositiveSmallIntegerField("嘗試次數", default=0, db_default=0)
+    last_error = models.CharField("最後錯誤", max_length=500, blank=True, default="", db_default="")
+    pdf_sha256 = models.CharField("PDF SHA-256", max_length=64, blank=True, default="", db_default="")
+    started_at = models.DateTimeField("開始時間", null=True, blank=True)
+    finished_at = models.DateTimeField("完成時間", null=True, blank=True)
+    created_at = models.DateTimeField("建立時間", null=True, blank=True, default=timezone.now)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["status", "created_at"], name="signed_render_status_idx"),
+            models.Index(fields=["order", "document", "-created_at"], name="signed_render_order_idx"),
+        ]
+        verbose_name = "簽署快照與存檔 PDF"
+        verbose_name_plural = "簽署快照與存檔 PDF"
+
+    def __str__(self):
+        return f"{self.order_id} {self.document} {self.status}"
 
 
 class UserAppearancePreference(TimeStampedModel):

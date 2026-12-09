@@ -125,9 +125,9 @@
   <div {% if order_workspace %}data-workspace-section="finance"{% endif %}>{% include "sales/_workspace_finance_summary.html" %}</div>
   {% if order_workspace %}{% include "sales/_finance_registration.html" with hide_variance_action=True %}{% endif %}
   <div class="finance-ledger" {% if order_workspace %}data-workspace-section="finance"{% endif %} data-finance-ledger>
-    {% include "sales/_finance_ledger_block.html" with block=finance_ledger.income kind="income" title="收入" caption="撥款、領牌與手續費收入，以及原廠獎勵與補助" %}
-    {% include "sales/_finance_ledger_block.html" with block=finance_ledger.expense kind="expense" title="支出" caption="車輛成本、領牌規費、傭金與其他支出" %}
-    <p class="finance-ledger__legend"><span class="ledger-tag ledger-tag--system">系統帶入</span>由訂單、主檔或領牌資料自動計算；修改並儲存後改為<span class="ledger-tag ledger-tag--manual">已人工調整</span>，不再被同步覆蓋。<span class="ledger-tag ledger-tag--synced">自動同步</span>由收款紀錄或訂單同步，不能在此修改。</p>
+    {% if order.is_used_transaction %}{% include "sales/_finance_ledger_block.html" with block=finance_ledger.income kind="income" title="收入" caption="撥款、過戶與手續費收入，以及獎勵與補助" %}{% else %}{% include "sales/_finance_ledger_block.html" with block=finance_ledger.income kind="income" title="收入" caption="撥款、領牌與手續費收入，以及原廠獎勵與補助" %}{% endif %}
+    {% if order.is_used_transaction %}{% include "sales/_finance_ledger_block.html" with block=finance_ledger.expense kind="expense" title="支出" caption="車輛成本、過戶規費、傭金與其他支出" %}{% else %}{% include "sales/_finance_ledger_block.html" with block=finance_ledger.expense kind="expense" title="支出" caption="車輛成本、領牌規費、傭金與其他支出" %}{% endif %}
+    <p class="finance-ledger__legend"><span class="ledger-tag ledger-tag--system">系統帶入</span>由訂單、主檔或{{ order.registration_step_name }}資料自動計算；修改並儲存後改為<span class="ledger-tag ledger-tag--manual">已人工調整</span>，不再被同步覆蓋。<span class="ledger-tag ledger-tag--synced">自動同步</span>由收款紀錄或訂單同步，不能在此修改。</p>
   </div>
 {% if order_workspace %}<input type="hidden" name="_section" value="finance">{% else %}{% include "sales/_ops_old_vehicle_fields.html" %}{% include "sales/_ops_fulfillment_fields.html" %}{% endif %}
   {% if order_workspace %}

@@ -20,6 +20,9 @@ MICRO_ELECTRIC_COMPULSORY_INSURANCE_COMMISSION = Decimal("100")
 
 def compulsory_insurance_commission(order):
     """回傳應帶入的強制險傭金；None 表示此訂單不套用固定規則。"""
+    # 系統建立的中古車不自動帶強制險傭金（T-482 Q2=B）：預設 0，有代辦強制險才人工填；Excel 匯入單照舊。
+    if order.applies_used_vehicle_rules:
+        return Decimal("0")
     vehicle_model = order.vehicle_model if order.vehicle_model_id else None
     if vehicle_model is None:
         return None

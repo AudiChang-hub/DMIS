@@ -183,6 +183,9 @@ def build_order_overview(order, *, include_finance=True):
             legacy_identifier = order.legacy_snapshot.vehicle_identifier
         except ObjectDoesNotExist:
             pass
+    # 中古車（T-482）：沒有庫存車時，號碼取開單或確認車輛資料時填的；領牌步驟叫過戶。
+    legacy_identifier = legacy_identifier or (order.used_vehicle_identifier if not vehicle else "")
+    step = order.registration_step_name
 
     sections = [
         _section("order", "訂單", [
@@ -220,19 +223,19 @@ def build_order_overview(order, *, include_finance=True):
             _row("引擎號碼", vehicle.engine_number if vehicle else legacy_identifier, mono=True),
             _row("車身號碼", vehicle.frame_number if vehicle else "", mono=True),
             _row("出廠年月", getattr(vehicle, "manufactured_year_month", "") if vehicle else ""),
-            _row("配車時間", _datetime(order.allocated_at)),
+            _row("確認車輛資料時間" if order.skips_inventory_allocation else "配車時間", _datetime(order.allocated_at)),
         ]),
-        _section("registration", "選號與領牌", [
+        _section("registration", f"選號與{step}", [
             _row("選號方式", _display(order, "plate_choice")),
             _row("指定號碼與志願序", order.watched_numbers_display, wide=True),
             _row("領牌偏好備註", order.plate_preference_note, wide=True),
             _row("車牌號碼", order.final_plate_number, mono=True),
             # 未按「確認完成」的是預計日（T-172 A′）。
-            _row("實際領牌日期" if order.registration_completed_at else "預計領牌日期", _date(order.registration_date), mono=True),
+            _row(f"實際{step}日期" if order.registration_completed_at else f"預計{step}日期", _date(order.registration_date), mono=True),
             _row("強制險期間", _display(order, "compulsory_insurance_period")),
             _row("費率級距", registration_rate_label(order.registration_rate_class, getattr(model, "displacement_cc", None))
                  if order.registration_rate_class else ""),
-            _row("領牌完成", _join(_datetime(order.registration_completed_at), order.registration_completed_by, sep="　")),
+            _row(f"{step}完成", _join(_datetime(order.registration_completed_at), order.registration_completed_by, sep="　")),
             # 領牌步驟的發票號碼與發票日期（T-388，營運資料既有欄位；匯入單的舊值照樣顯示）。日期在前、號碼在後，和表單一致（T-391）。
             _row("發票日期", _date(operations.invoice_date) if operations else "", mono=True),
             _row("發票號碼", operations.balance_invoice_number if operations else "", mono=True),
@@ -402,7 +405,7 @@ def _glances(order, sections):
         # 已按「確認完成」：實際領牌日（沒填日期就用完成時間的日期）。
         from django.utils import timezone
         done_on = order.registration_date or timezone.localtime(order.registration_completed_at).date()
-        plate_state, tone = f"已領牌 {_date(done_on)}", "done"
+        plate_state, tone = f"已{order.registration_step_name} {_date(done_on)}", "done"
     elif order.registration_date:
         plate_state, tone = f"預計 {_date(order.registration_date)}", "plan"
     else:
@@ -422,7 +425,7 @@ def _glances(order, sections):
         glance("vehicle", _join(vehicle["廠牌"], vehicle["車款"], sep=" "),
                [("車色", vehicle["車色"], ""), ("引擎", vehicle["引擎號碼"], "")]),
         glance("registration", registration["選號方式"],
-               [("車牌", registration["車牌號碼"], ""), ("領牌", plate_state, tone)]),
+               [("車牌", registration["車牌號碼"], ""), (order.registration_step_name, plate_state, tone)]),
     ]
     if trade_in is not None:
         glances.append(glance("trade_in", "有汰舊" if has_trade_in else "無汰舊", [("舊車車牌", trade_in["舊車車牌"], "")],

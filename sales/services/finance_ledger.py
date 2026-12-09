@@ -50,7 +50,8 @@ HINTS = {
     "plate_insurance_fee_expense": "自行填寫，系統不自動算；沒有就留 0",
 }
 LEGACY_GROUP = "歷史匯入欄位"
-USED_INCENTIVE_HINT = "中古車沒有原廠獎勵活動；強制險傭金照強制險年期帶入"
+# 系統建立的中古車強制險傭金預設 0、有代辦才人工填（T-482 Q2=B）。
+USED_INCENTIVE_HINT = "中古車沒有原廠獎勵活動；強制險傭金不自動帶入，有代辦強制險再填"
 
 
 def ledger_fields():
@@ -115,6 +116,11 @@ def _order_overrides(profile):
             # 配件贈送強制險（T-309）：強制險支出照列、收入 0。
             hints["compulsory_insurance_income"] = "贈送強制險：不向客人收，支出由店家吸收"
             hints["agency_fee_income"] = "牌險費－規費（贈送強制險不扣）；少收為負數"
+    if order.is_used_transaction:
+        # 中古車的領牌步驟叫過戶（T-482）：收支列名與提示跟著改，只影響這張單的顯示，欄位、匯出與報表照舊。
+        labels["registration_tax_income"] = "過戶規費收入"
+        labels["registration_tax_expense"] = "過戶規費支出"
+        hints["plate_selection_expense"] = "監理站 1,000 元；請代辦人員過戶時改成實際支出"
     return labels, hints
 
 

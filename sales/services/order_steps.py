@@ -125,7 +125,8 @@ def build_order_steps(order, *, next_actions=None, requested=None, summary=None)
                     if order.needs_customer_signatures else _print_only_summary(order),
         ),
         "allocation": dict(
-            number=4, title="配車",
+            # 沒有庫存車的中古車這一步是「確認車輛資料」，步驟名叫「車輛資料」（T-482 Q5）。
+            number=4, title="車輛資料" if used else "配車",
             state="done" if assigned or order.is_delivered else "todo",
             summary=(str(order.allocated_vehicle.identifier) if order.allocated_vehicle_id
                      # 中古車不占新車庫存（T-443）：按「確認車輛資料」就完成這一步。

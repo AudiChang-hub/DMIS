@@ -19,6 +19,7 @@ from pypdf import PdfReader
 from sales.models import AccessoryLine, SalesOrder
 from sales.services import html_pdf
 from sales.services.order_document import contract_detail_rows, info_fields, render_archive_html
+from sales.services.used_vehicle import resolve_used_vehicle
 from sales.tests import test_order_flow as flow
 from sales.tests import test_document_signing as signing
 
@@ -40,16 +41,19 @@ class WebDocumentTests(TestCase):
 
     def used_order(self, identifier="ENG-778／VIN-990", plate="ABC-1234"):
         order = self.make_order()
+        # 中古車開單時打字的車型掛在佔位廠牌「中古車」下（services/used_vehicle.py）。
+        model, color = resolve_used_vehicle("SYM JET SL 125 2019 年", "消光黑")
         SalesOrder.objects.filter(pk=order.pk).update(
             transaction_type=SalesOrder.TransactionType.USED, used_vehicle_identifier=identifier,
-            final_plate_number=plate,
+            final_plate_number=plate, vehicle_model=model, color=color,
         )
         return SalesOrder.objects.get(pk=order.pk)
 
     # ── 中古車號碼獨立一列 ─────────────────────────────
     def test_used_car_identifier_and_plate_have_their_own_row(self):
         fields = {item.key or item.label: item for item in info_fields(self.used_order())}
-        self.assertEqual(fields["vehicle"].lines, ["測試廠牌 通勤 125／白"])
+        # 使用者 2026-12-09：中古車不印佔位廠牌「中古車」，只印打的車型與車色。
+        self.assertEqual(fields["vehicle"].lines, ["SYM JET SL 125 2019 年／消光黑"])
         self.assertEqual(fields["used_identifier"].label, "引擎／車身號碼")
         self.assertEqual(fields["used_identifier"].lines, ["ENG-778／VIN-990"])
         self.assertEqual(fields["used_plate"].label, "車牌")
@@ -62,7 +66,9 @@ class WebDocumentTests(TestCase):
         fields = {item.key: item for item in info_fields(self.used_order(identifier="", plate="")) if item.key}
         self.assertEqual(fields["used_identifier"].lines, ["—"])
         self.assertEqual(fields["used_plate"].lines, ["—"])
-        new_labels = [item.label for item in info_fields(self.make_order())]
+        new_fields = info_fields(self.make_order())
+        self.assertEqual(next(item for item in new_fields if item.key == "vehicle").lines, ["測試廠牌 通勤 125／白"])
+        new_labels = [item.label for item in new_fields]
         self.assertNotIn("引擎／車身號碼", new_labels)
         self.assertNotIn("車牌", new_labels)
 
@@ -82,7 +88,7 @@ class WebDocumentTests(TestCase):
         self.assertIn("個 人 資 料 使 用 同 意 書", text)
         self.assertIn("引擎／車身號碼 ENG-778／VIN-990", text)
         self.assertIn("車牌 ABC-1234", text)
-        self.assertIn("車型／車色 測試廠牌 通勤 125／白 ", text)
+        self.assertIn("車型／車色 SYM JET SL 125 2019 年／消光黑 ", text)
         self.assertIn("尾款", text)
         # 簽署頁不分聯；簽名欄先放預留位置，客人簽名後由畫面帶入預覽。
         self.assertNotIn("店家留存聯", text)
@@ -196,9 +202,11 @@ class WebDocumentTests(TestCase):
                 text = contract[index]
                 self.assertIn(label, text)
                 self.assertIn("車 輛 訂 購 單", text)
-                # 標籤在 A4 標籤欄內換行（「引擎／車身」「號碼」），號碼與車牌各自一格。
-                self.assertIn("ENG-778／VIN-990 車牌 ABC-1234", text)
-                self.assertIn("車型／車色 測試廠牌 通勤 125／白 交車方式", text)
+                # 格內換行位置隨字型而定，比對時去掉空白與換行：號碼與車牌各自一格，車型格只有車型與車色。
+                flat = "".join(text.split())
+                self.assertIn("引擎／車身號碼ENG-778／VIN-990車牌ABC-1234", flat)
+                self.assertIn("車型／車色SYMJETSL1252019年／消光黑交車方式", flat)
+                self.assertNotIn("中古車SYM", flat)
                 self.assertIn("電子簽署", text)
                 self.assertIn("簽署人 王小明", text)
                 # 康熙部首（例「⾞」）都換回一般漢字，抽出與複製的文字才搜尋得到。

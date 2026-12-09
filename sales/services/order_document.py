@@ -22,6 +22,7 @@ from django.utils import timezone
 from sales.services.money import fmt
 from sales.services.print_company import validate_header
 from sales.services.site_copy import print_copy
+from sales.services.used_vehicle import is_used_vehicle_model
 
 WEB_DOCUMENTS = ("contract", "privacy")
 ENGINE_HTML = "html"
@@ -89,6 +90,14 @@ def _copy_source():
     return SimpleNamespace()
 
 
+def vehicle_text(model):
+    """車型／車色格的車型：中古車開單時打字的車型掛在佔位廠牌「中古車」下，只印打的字（使用者 2026-12-09，
+    交易類型已寫「中古車交易」）；新車照舊「廠牌 車型」。"""
+    if is_used_vehicle_model(model):
+        return _text(model.name)
+    return f"{_text(model.brand)} {_text(model.name)}"
+
+
 def info_fields(order):
     """「訂單與車主資料」：A4 與寬畫面三組一列（順序同 reportlab 版），窄畫面一組一列。"""
     installment = "／".join(item for item in (
@@ -111,7 +120,7 @@ def info_fields(order):
         InfoField("付款方式", list(order.payment_split_lines)),
         InfoField("分期資訊", [_text(installment)]),
         InfoField("戶籍地址", [_text(order.owner_address)], "wide"),
-        InfoField("車型／車色", [f"{_text(model.brand)} {_text(model.name)}／{_text(order.color.label)}"], key="vehicle"),
+        InfoField("車型／車色", [f"{vehicle_text(model)}／{_text(order.color.label)}"], key="vehicle"),
         InfoField("交車方式", [_text(delivery)]),
         InfoField("選號需求", [_text(plate)]),
     ]

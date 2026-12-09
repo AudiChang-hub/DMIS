@@ -57,15 +57,18 @@ ORDER_PK_ROUTES = CUSTOMER_DOCUMENT_ROUTES | {
     "manufacturer_advance_exclude",  # T-337 原廠代墊／代轉「不適用」
     "used_vehicle_confirm",  # T-443 中古車確認車輛資料
     "subsidy_document_crop", "order_intake_attachment_crop",  # T-451 補助文件裁切
+    "order_signed_snapshot",  # T-506 簽署快照：範圍同列印客戶文件
 }
+# 列印頁內嵌的簽署快照跟列印頁用同一個訂單範圍（含單筆列印授權），否則能印的單快照卻 404。
+PRINT_SCOPE_ROUTES = CUSTOMER_DOCUMENT_ROUTES | {"order_signed_snapshot"}
 
 
 def guard_order_scope(request, name, kwargs):
     """資料範圍先於畫面授權判斷；不靠隱藏按鈕保護單筆資料。"""
     if name in ORDER_PK_ROUTES:
         from sales.services.order_customer_access import customer_orders
-        visible = (customer_orders(request.user, printing=name in CUSTOMER_DOCUMENT_ROUTES)
-                   if name in CUSTOMER_DOCUMENT_ROUTES | {"order_detail"} else scoped_orders(request.user))
+        visible = (customer_orders(request.user, printing=name in PRINT_SCOPE_ROUTES)
+                   if name in PRINT_SCOPE_ROUTES | {"order_detail"} else scoped_orders(request.user))
         if not visible.filter(pk=kwargs.get("pk")).exists():
             raise Http404
     if name == "positioned_template_order_print":

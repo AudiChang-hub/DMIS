@@ -30,7 +30,8 @@ from PIL import Image, ImageDraw
 from pypdf import PdfReader, PdfWriter
 
 from sales.access.models import ScreenAccessGrant, UserAccessState
-from sales.models import Notification, SalesOrder, SignatureMethod, SignedDocumentRender
+from sales.models import (Notification, OrderAccountProfile, PrintCompany, SalesOrder, SignatureMethod,
+                          SignedDocumentRender)
 from sales.services import signed_pdf
 from sales.services.document_signing import decode_signature, document_state, signature_scale
 from sales.services.html_pdf import HtmlPdfError
@@ -371,6 +372,17 @@ class SnapshotUrlTests(SignedPdfBase, TestCase):
         grant.save()
         self.assertEqual(self.client.get(self.url).status_code, 200)
 
+    def test_own_scope_cannot_open_other_accounts_snapshot(self):
+        """訂單範圍同列印：order_scope＝own 只能取本人開的單的快照，看不到的單一律 404。"""
+        clerk = get_user_model().objects.create_user("t506-own-clerk")
+        OrderAccountProfile.objects.create(user=clerk, order_scope="own")
+        UserAccessState.objects.create(user=clerk, configured=True)
+        ScreenAccessGrant.objects.create(user=clerk, screen_key="orders", view=True, operate=True, export=True)
+        self.client.force_login(clerk)
+        self.assertEqual(self.client.get(self.url).status_code, 404)
+        SalesOrder.objects.filter(pk=self.order.pk).update(submitted_by=clerk)
+        self.assertEqual(self.client.get(self.url).status_code, 200)
+
 
 class PrintRuleTests(SignedPdfBase, TestCase):
     """§3.2 表格每一列；判斷集中在 signed_pdf.print_source（§3.3）。"""
@@ -548,6 +560,13 @@ class SignedPdfImageTests(SignedPdfBase, TestCase):
 @skipUnlessDBFeature("has_select_for_update_skip_locked", "has_select_for_update_nowait", "has_select_for_update_of")
 class SignedPdfConcurrencyTests(SignedPdfBase, TransactionTestCase):
     """鎖與交易：只在 PostgreSQL 跑（CI 的 PostgreSQL job）。"""
+
+    def setUp(self):
+        super().setUp()
+        # TransactionTestCase 每個測試後清空資料表，migration 0148 種下的本店公司（key="home"）會被清掉，
+        # 簽署頁就回 409「請先確認開單公司」。這裡補回一筆（TestCase 的測試靠 migration 那筆，不受影響）。
+        PrintCompany.objects.update_or_create(key="home", defaults=dict(
+            legal_name="測試機車行", tax_id="12345678", address="測試地址", phone="02-1234"))
 
     def test_signing_is_fast_and_rendering_runs_outside_transaction_without_order_lock(self):
         order = self.make_order()

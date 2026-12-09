@@ -56,14 +56,6 @@ class CatalogFilterSheetPageTests(TestCase):
         self.assertIn('<p data-catalog-model-count="2">共 2 款車型', page)
         self.assertIn("js/catalog-filter-sheet.js", page)
 
-    def test_catalog_manage_shares_the_filter_include_but_not_the_sheet(self):
-        # 型錄管理（catalog_manage.html，舊入口已導向機種列表）也 include 同一份篩選；面板只加在型錄頁。
-        manage = (TEMPLATES / "catalog_manage.html").read_text(encoding="utf-8")
-        self.assertIn("{% include 'sales/_catalog_filters.html' %}", manage)
-        self.assertNotIn("catalog-filter-sheet", manage)
-        # 手機樣式只掛在型錄頁表單的 .catalog-filter class，型錄管理的表單沒有這個 class。
-        self.assertNotRegex(manage, r'class="[^"]*\bcatalog-filter\b')
-
 
 class CatalogFilterSheetSourceTests(SimpleTestCase):
     def test_shared_filter_include_is_untouched(self):

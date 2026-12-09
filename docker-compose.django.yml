@@ -134,7 +134,7 @@ services:
     restart: unless-stopped
 
   db:
-    image: postgres:16
+    image: postgres:19
     env_file:
       - path: .env.django
         required: false

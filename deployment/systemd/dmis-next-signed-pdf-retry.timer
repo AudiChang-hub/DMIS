@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily 03:55: retry signed document PDFs that failed (T-506)
+
+[Timer]
+OnCalendar=*-*-* 03:55:00
+Persistent=true
+Unit=dmis-next-signed-pdf-retry.service
+
+[Install]
+WantedBy=timers.target

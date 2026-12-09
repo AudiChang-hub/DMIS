@@ -2,6 +2,7 @@
 
 瀏覽器解析後逐條相同的檢查在 tools/ui_audit/css_minify_check.py（CI 瀏覽器檢查 job）；這裡測縮小規則與儲存層。
 """
+import importlib.util
 import tempfile
 from pathlib import Path
 
@@ -67,3 +68,51 @@ class MinifiedStorageTests(SimpleTestCase):
     def test_production_uses_minified_storage(self):
         source = (Path(settings.BASE_DIR) / "config" / "settings.py").read_text(encoding="utf-8")
         self.assertIn('"config.storage.MinifiedCompressedManifestStaticFilesStorage"', source)
+
+
+def _load_check_tool():
+    path = Path(settings.BASE_DIR) / "tools" / "ui_audit" / "css_minify_check.py"
+    spec = importlib.util.spec_from_file_location("css_minify_check_t478", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class CssMinifyCheckToolTests(SimpleTestCase):
+    """CI 比對工具的比較邏輯（不需瀏覽器）：宣告要真的比、空白只放寬「長短」。"""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.tool = _load_check_tool()
+
+    def test_normalize_ws_only_collapses_whitespace_runs_outside_strings(self):
+        normalize = self.tool.normalize_ws
+        self.assertEqual(normalize("a,\n    b"), normalize("a,\nb"))
+        self.assertEqual(normalize("a \t\f\r\n b"), "a b")
+        self.assertNotEqual(normalize("1px 2px"), normalize("1px2px"))
+        self.assertNotEqual(normalize('"a  b"'), normalize('"a b"'))
+        self.assertNotEqual(normalize("'x\\'  y'"), normalize("'x\\' y'"))
+        #   不是 CSS 空白，不可被縮掉
+        self.assertNotEqual(normalize("a b"), normalize("a b"))
+        # hex 跳脫後的一格空白屬於跳脫本身，後面還有空白時是另一個記號
+        self.assertNotEqual(normalize("\\31  .b"), normalize("\\31 .b"))
+        self.assertEqual(normalize("\\31 \n  .b"), "\\31  .b")
+
+    def test_compare_rules_reports_declaration_and_structure_differences(self):
+        compare = self.tool.compare_rules
+        rule = [0, "CSSStyleRule", ".a", "color: red;"]
+        self.assertEqual(compare([rule], [list(rule)]), (1, 0, []))
+        self.assertEqual(len(compare([rule], [[0, "CSSStyleRule", ".a", "color: blue;"]])[2]), 1)
+        self.assertEqual(len(compare([rule], [[1, "CSSStyleRule", ".a", "color: red;"]])[2]), 1)
+        self.assertEqual(len(compare([rule], [rule, rule])[2]), 1)
+        spaced = [0, "CSSStyleRule", ".a", "transition: a var(--x),\n    b;"]
+        tight = [0, "CSSStyleRule", ".a", "transition: a var(--x),\nb;"]
+        self.assertEqual(compare([spaced], [tight]), (0, 1, []))
+
+    def test_self_check_pairs_cover_required_cases(self):
+        lefts = " ".join(left for left, _ in self.tool.MUST_DIFFER)
+        for needle in ("color:red", "@media", "@supports", "@layer", "@keyframes", "--x:", "!important", "calc(", "content:"):
+            with self.subTest(needle):
+                self.assertIn(needle, lefts + " ".join(right for _, right in self.tool.MUST_DIFFER))
+        self.assertIn((".a{color:red}", ".a{color:blue}"), self.tool.MUST_DIFFER)

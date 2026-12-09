@@ -50,6 +50,7 @@ HINTS = {
     "plate_insurance_fee_expense": "自行填寫，系統不自動算；沒有就留 0",
 }
 LEGACY_GROUP = "歷史匯入欄位"
+USED_INCENTIVE_HINT = "中古車沒有原廠獎勵活動；強制險傭金照強制險年期帶入"
 
 
 def ledger_fields():
@@ -158,14 +159,17 @@ def _block(groups, profile, form, manual, overrides=({}, {}), titles=None):
             continue
         subtotal = sum((row["amount"] for row in rows), ZERO)
         rows_total += subtotal
+        # 中古車沒有原廠獎勵活動（T-481）：說明改寫、不列活動判斷那行；強制險傭金等列照常顯示。
+        used_incentive = title == "獎勵與補助" and profile.order.is_used_transaction
         built.append({
             "title": (titles or {}).get(title, title),
-            "hint": hint,
+            "hint": USED_INCENTIVE_HINT if used_incentive else hint,
             "rows": rows,
             "subtotal": subtotal,
             "legacy": title == LEGACY_GROUP,
             "has_value": any(row["amount"] for row in rows),
             "incentive": title == "獎勵與補助",
+            "used_incentive": used_incentive,
         })
     return {"groups": built, "total": rows_total}
 

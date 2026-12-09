@@ -15,7 +15,7 @@
     {# 車輛成本、傭金只有一列可編輯欄位：不再重複列標題、金額與說明（使用者 2026-10-21 T-45）。 #}
     {% if group.title != '車輛成本' and group.title != '傭金' %}<div class="ledger-group__head"><h3 class="ledger-group__title">{{ group.title }}{% if group.hint %}<small>{{ group.hint }}</small>{% endif %}</h3><span class="ledger-group__subtotal">$<output data-ledger-group-total>{{ group.subtotal|number_with_commas }}</output></span></div>{% endif %}
   {% endif %}
-    {% if group.incentive %}
+    {% if group.incentive and not group.used_incentive %}
       <p class="ledger-group__note">{% if profile.incentive_registration_date %}{% if not order.registration_completed_at %}依訂單成立日 {% endif %}{{ profile.incentive_registration_date|date:"Y/m/d" }}{% if not order.registration_completed_at %} 預先觸發（預估）{% endif %} · {% for application in profile.incentive_applications.all %}{{ application.campaign_name }}{% if not forloop.last %}＋{% endif %}{% empty %}{{ profile.incentive_rule.vehicle_model.brand }} {{ profile.incentive_rule.vehicle_model.name }}{% endfor %} · {% if profile.incentive_locked_at %}已固定，不受後續活動異動影響{% else %}確認領牌後固定{% endif %}{% elif order.registration_completed_at %}沒有符合領牌日期的版本 · {% site_text 'order_operations.3eb12d00a468' %}{% else %}訂單成立日沒有符合的活動；確認領牌時依實際領牌日重新判斷{% endif %}</p>
     {% endif %}
     <div class="ledger-rows">

@@ -10,9 +10,10 @@ from rq.worker import SimpleWorker
 
 
 class DjangoSimpleWorker(SimpleWorker):
-    def perform_job(self, job, queue):
+    # rq 3 起多傳 execution（perform_job(job, queue, execution)）；其餘參數原樣轉傳，避免版本差異讓每個 job 都 TypeError。
+    def perform_job(self, job, queue, *args, **kwargs):
         close_old_connections()
         try:
-            return super().perform_job(job, queue)
+            return super().perform_job(job, queue, *args, **kwargs)
         finally:
             close_old_connections()

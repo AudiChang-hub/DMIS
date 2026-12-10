@@ -1,0 +1,20 @@
+# T-406：Ubuntu 備份主機上的「每月自動清理」容器。常駐執行，內建 crond，每月 1 日 03:30 跑一次。
+#
+# 由 deployment/offsite/backup-host/setup_backup_host.sh 安裝並啟動。
+#   /srv/dmis-backup/repo  → 加密碟上的倉庫資料夾（rest-server 也掛同一個，倉庫在裡面的 dmis-prod/）
+#   /srv/dmis-backup/maint → 只給維護用：nas_maintenance.sh、維護金鑰、清理紀錄。不要掛進 rest-server 容器。
+#
+# - network_mode: none：容器不接任何網路，直接讀寫本機的倉庫資料夾，不經過 rest-server。
+# - 第一次設定：`docker exec -it <這個容器> sh /maint/nas_maintenance.sh enroll`，輸入救援密碼。
+# - TZ=CST-8 讓排程用台灣時間（POSIX 時區字串，不需要 tzdata）。
+services:
+  dmis-backup-maintenance:
+    image: restic/restic:0.17.3
+    restart: unless-stopped
+    network_mode: none
+    entrypoint: ["/bin/sh", "/maint/nas_maintenance.sh", "daemon"]
+    environment:
+      TZ: CST-8
+    volumes:
+      - /srv/dmis-backup/repo:/data
+      - /srv/dmis-backup/maint:/maint

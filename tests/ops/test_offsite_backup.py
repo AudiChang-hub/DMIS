@@ -1,4 +1,4 @@
-"""T-406：每小時異地備份、QNAP 自動維護、設定與安裝腳本的行為（以假的 restic 與假的本機備份腳本執行）。"""
+"""T-406：每小時異地備份、備份主機自動維護、設定與安裝腳本的行為（以假的 restic 與假的本機備份腳本執行）。"""
 import json
 import os
 from pathlib import Path
@@ -22,7 +22,7 @@ FAKE_RESTIC = textwrap.dedent("""\
     printf '%s\\n' "$*" >>"$FAKE_RESTIC_LOG"
     env | grep '^RESTIC_' >>"$FAKE_RESTIC_ENV" || true
     if [[ " $* " == *" snapshots "* ]]; then
-        # 讀 QNAP 維護紀錄快照。
+        # 讀備份主機的維護紀錄快照。
         if [[ "${FAKE_SNAPSHOTS_MODE:-ok}" == "fail" ]]; then exit 1; fi
         printf '%s\\n' "${FAKE_MAINT_JSON:-[]}"
         exit 0
@@ -297,7 +297,7 @@ class OffsiteBackupScriptTests(unittest.TestCase):
         self.assertIn("open <設定包>: permission denied", result.stdout)
         self.assertNotIn(str(self.project), result.stdout + result.stderr)
 
-    # ---- QNAP 維護紀錄 ----
+    # ---- 備份主機維護紀錄 ----
 
     def maintenance_json(self, *, hours_ago=2, failed=False):
         from datetime import datetime, timedelta, timezone
@@ -343,7 +343,7 @@ class OffsiteBackupScriptTests(unittest.TestCase):
 
 FAKE_NAS_RESTIC = textwrap.dedent("""\
     #!/usr/bin/env bash
-    # 假 restic（NAS 維護容器用）：記錄參數；FAKE_FAIL_ON 指定的子指令失敗。
+    # 假 restic（備份主機維護容器用）：記錄參數；FAKE_FAIL_ON 指定的子指令失敗。
     printf '%s\\n' "$*" >>"$FAKE_RESTIC_LOG"
     for word in "$@"; do
         if [[ -n "${FAKE_FAIL_ON:-}" && "$word" == "$FAKE_FAIL_ON" ]]; then
@@ -601,18 +601,23 @@ class OffsiteUnitTemplateTests(unittest.TestCase):
                 self.assertNotRegex(text.lower(), r"password=|restic_password|repository=")
 
     def test_rest_server_is_append_only_private_and_tailnet_bound(self):
-        compose = (ROOT / "deployment/offsite/qnap-rest-server.compose.yml").read_text(encoding="utf-8")
+        compose = (ROOT / "deployment/offsite/backup-host-rest-server.compose.yml").read_text(encoding="utf-8")
         self.assertIn("--append-only", compose)
         self.assertIn("--private-repos", compose)
         self.assertIn("--max-size", compose)
-        self.assertIn('"QNAP_TAILSCALE_IP:8000:8000"', compose)
+        self.assertIn('"${BACKUP_HOST_TAILSCALE_IP:?', compose)
+        self.assertIn('}:8000:8000"', compose)
         self.assertRegex(compose, r"image: restic/rest-server:\d+\.\d+\.\d+")
-        # 清理改由 QNAP 本機的維護容器執行：不接網路、直接讀本機倉庫，不再有不加 append-only 的第二個 rest-server。
-        maintenance = (ROOT / "deployment/offsite/qnap-maintenance.compose.yml").read_text(encoding="utf-8")
+        # 清理由備份主機本機的維護容器執行：不接網路、直接讀本機倉庫，不再有不加 append-only 的第二個 rest-server。
+        maintenance = (ROOT / "deployment/offsite/backup-host-maintenance.compose.yml").read_text(encoding="utf-8")
         self.assertIn("network_mode: none", maintenance)
         self.assertIn("nas_maintenance.sh", maintenance)
         self.assertRegex(maintenance, r"image: restic/restic:\d+\.\d+\.\d+")
         self.assertFalse((ROOT / "deployment/offsite/qnap-rest-server-maintenance.compose.yml").exists())
+        # 兩個容器都掛加密碟上的資料夾，維護資料夾不掛進 rest-server。
+        self.assertIn("/srv/dmis-backup/repo:/data", compose)
+        self.assertNotIn("/srv/dmis-backup/maint", compose)
+        self.assertIn("/srv/dmis-backup/maint:/maint", maintenance)
 
     def test_scripts_do_not_pass_secrets_on_command_line(self):
         for path in (SCRIPTS / "offsite_backup.sh", SCRIPTS / "offsite_backup_setup.sh",

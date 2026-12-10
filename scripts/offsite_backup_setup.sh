@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# T-406：正式主機接上 QNAP 異地倉庫、換主機時用的一次性步驟（要 sudo）。
+# T-406：正式主機接上異地備份主機的倉庫、換主機時用的一次性步驟（要 sudo）。
 #
 # 標「使用者」的步驟由使用者本人在自己 Windows 電腦的終端機用 `ssh -t` 連進正式主機執行：
 # PM 先開好終端機分頁、填好指令，密碼只由使用者自己在那個終端機輸入，不經過 PM。
 # 密碼一律從 /dev/tty 讀，關閉回顯（ssh -t 的遠端虛擬終端機也一樣不顯示）；顯示給使用者看的內容也只寫到終端機。
 #
-#   connect          使用者：輸入在 QNAP 上設定的 rest-server 密碼，寫成 root 專用的倉庫位址檔。
+#   connect          使用者：輸入在備份主機上設定的 rest-server 密碼，寫成 root 專用的倉庫位址檔。
 #                    需要 DMIS_OFFSITE_REST_URL、DMIS_OFFSITE_REST_USER。
 #   init             PM：產生本機專用的 restic 主機金鑰（不顯示、只存 root 專用檔），並初始化倉庫。
 #   recovery-key     使用者：產生救援密碼，只顯示在使用者的終端機上，確認抄好後加進倉庫；主機上不保存。
 #   verify-recovery  使用者：輸入救援密碼列出快照清單，確認這組密碼打得開備份。
 #   export-config    使用者：輸入「隨身碟密碼」，把設定包加密打包（保留權限），供救援隨身碟保存。
 #   restore-latest   使用者（換主機時）：輸入救援密碼，把最新快照還原到指定的空資料夾。
-#   adopt            使用者（換主機時）：輸入救援密碼，替新主機產生新的主機金鑰；舊主機金鑰到 QNAP 作廢。
+#   adopt            使用者（換主機時）：輸入救援密碼，替新主機產生新的主機金鑰；舊主機金鑰到備份主機作廢。
 #
 # 任何 secret 都不放在指令列參數或環境變數，也不寫進 log。
 set -Eeuo pipefail
@@ -36,7 +36,7 @@ TAG=${DMIS_OFFSITE_TAG:-dmis-next}
 usage() {
     echo "用法：sudo $0 connect|init|recovery-key|verify-recovery|export-config|adopt" >&2
     echo "      sudo $0 restore-latest <空的資料夾絕對路徑>" >&2
-    echo "connect 需要 DMIS_OFFSITE_REST_URL=http://<QNAP 的 Tailscale 位址>:8000 DMIS_OFFSITE_REST_USER=<帳號>" >&2
+    echo "connect 需要 DMIS_OFFSITE_REST_URL=http://<備份主機的 Tailscale 位址>:8000 DMIS_OFFSITE_REST_USER=<帳號>" >&2
 }
 
 command_name=${1:-}
@@ -53,7 +53,7 @@ clear_restic_env
 if [[ "$command_name" == "connect" ]]; then
     # 只接受 scheme://主機[:埠]，帳密另外輸入，避免出現在指令列或 shell 歷史。
     if [[ ! "$REST_URL" =~ ^(https?)://([A-Za-z0-9.-]+(:[0-9]{1,5})?)/?$ ]]; then
-        log "ERROR: DMIS_OFFSITE_REST_URL 格式要像 http://<QNAP 的 Tailscale 位址>:8000，不可包含帳號密碼或路徑"
+        log "ERROR: DMIS_OFFSITE_REST_URL 格式要像 http://<備份主機的 Tailscale 位址>:8000，不可包含帳號密碼或路徑"
         exit 2
     fi
     scheme=${BASH_REMATCH[1]}
@@ -121,14 +121,14 @@ case "$command_name" in
             exit 1
         fi
         require_tty
-        read_secret "請輸入在 QNAP 為「$REST_USER」設定的 rest-server 密碼（畫面不會顯示）：" first
+        read_secret "請輸入在備份主機為「$REST_USER」設定的 rest-server 密碼（畫面不會顯示）：" first
         read_secret "再輸入一次確認：" second
         if [[ -z "$first" || "$first" != "$second" ]]; then
             log "ERROR: 兩次輸入不同或是空的，沒有寫入任何檔案"
             exit 1
         fi
         if [[ "$first" =~ [[:space:]@/:%] ]]; then
-            log "ERROR: 密碼不可包含空白、@、/、:、%，請在 QNAP 重設後再執行"
+            log "ERROR: 密碼不可包含空白、@、/、:、%，請在備份主機重設後再執行"
             exit 1
         fi
         write_secret "$REPOSITORY_FILE" "rest:${scheme}://${REST_USER}:${first}@${host_port}/${REST_USER}/"
@@ -263,9 +263,9 @@ case "$command_name" in
         log "新主機金鑰已加入。目前倉庫裡的金鑰（不含密碼）："
         restic_with_host_key key list
         {
-            echo "保留：使用者 recovery（救援密碼）、maintenance（QNAP 維護）、以及剛加入的 dmis-prod-$(date +%Y%m%d)。"
-            echo "其他（使用者 root 或較舊日期的 host-key）是舊主機金鑰：請到 QNAP 維護容器的終端機執行"
-            echo "    sh /maint/nas_maintenance.sh revoke-key <那一列的 ID>"
+            echo "保留：使用者 recovery（救援密碼）、maintenance（備份主機維護）、以及剛加入的 dmis-prod-$(date +%Y%m%d)。"
+            echo "其他（使用者 root 或較舊日期的 host-key）是舊主機金鑰：請在備份主機上執行"
+            echo "    sudo docker exec -it <維護容器> sh /maint/nas_maintenance.sh revoke-key <那一列的 ID>"
         } >/dev/tty
         ;;
 esac

@@ -1,17 +1,18 @@
 #!/bin/sh
-# T-406：QNAP 上的異地倉庫自動維護（在 Container Station 的 restic 容器裡執行，POSIX sh／BusyBox）。
+# T-406：Ubuntu 備份主機上的異地倉庫自動維護（在 restic 容器裡執行，POSIX sh／BusyBox）。
+# 原本為 QNAP 寫的，容器內容與主機系統無關，所以原樣沿用（檔名保留）。
 #
-# 直接讀寫 NAS 本機的倉庫資料夾（不經過 rest-server、容器不接網路），用 QNAP 專用的維護金鑰：
+# 直接讀寫備份主機本機的倉庫資料夾（不經過 rest-server、容器不接網路），用備份主機專用的維護金鑰：
 #   run          依保留策略 forget --prune，再 check --read-data-subset。結果另存一份「維護紀錄快照」
 #                （host=dmis-nas-maintenance、tag=dmis-maintenance，失敗時多一個 failed 標籤），
-#                正式主機每小時備份時只讀這份紀錄，就知道最後清理時間與成敗；NAS 不寫正式主機任何檔案。
+#                正式主機每小時備份時只讀這份紀錄，就知道最後清理時間與成敗；備份主機不寫正式主機任何檔案。
 #   daemon       容器常駐：寫入 crontab，每月自動執行 run（預設每月 1 日 03:30），再交給 crond。
-#   enroll       第一次設定：產生維護金鑰（只存在 NAS 的維護資料夾），由使用者在容器終端機輸入救援密碼授權加入，
+#   enroll       第一次設定：產生維護金鑰（只存在備份主機的維護資料夾），由使用者在容器終端機輸入救援密碼授權加入，
 #                接著馬上跑一次 run。
 #   list-keys    列出倉庫的所有金鑰（只有編號、建立時間、使用者／主機標記，沒有密碼）。
 #   revoke-key   作廢一把金鑰（例如換新主機後的舊主機金鑰）。正式主機連的服務是 append-only，只能在這裡作廢。
 #
-# 正式主機仍然只能新增、不能刪除：清理只在 NAS 本機執行。
+# 正式主機仍然只能新增、不能刪除：清理只在備份主機本機執行。
 set -eu
 umask 077
 
@@ -160,7 +161,7 @@ case "$command_name" in
         # 64 個十六進位字元（256 bits），只存檔、不顯示。
         head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' >"$temporary"
         chmod 600 "$temporary"
-        log "請輸入「救援密碼」授權 QNAP 維護金鑰（畫面不會顯示）"
+        log "請輸入「救援密碼」授權備份主機的維護金鑰（畫面不會顯示）"
         # 不帶 --password-file：restic 會從終端機讀救援密碼並關閉回顯。
         if ! "$RESTIC" --repo "$REPOSITORY" --cache-dir "$CACHE_DIR" key add \
             --user maintenance --host "$MAINT_HOST" --new-password-file "$temporary"; then
@@ -168,7 +169,7 @@ case "$command_name" in
             die "加入維護金鑰失敗，沒有留下任何檔案"
         fi
         mv -f "$temporary" "$KEY_FILE"
-        log "已加入 QNAP 維護金鑰，先執行一次清理"
+        log "已加入備份主機的維護金鑰，先執行一次清理"
         run_maintenance
         ;;
     list-keys)

@@ -121,6 +121,7 @@
   - 辨識前在伺服器自動偵測四角並轉正（`services/id_card_crop.py`，移植自使用者的身分證排版工具），裁切後看不出證件特徵就退回整張四角度辨識；國民身分證依大頭照／條碼判斷上下，居留證只轉橫式、上下由 OCR 判斷。
   - 照片更換或移除時參數作廢；訂單頁調整寫 `OrderEvent` `id_crop_adjusted`，不進異動明細。
   - 套表「身分證影本（每頁 5 組）」（2.13.0；2.20.0 T-208 改照身分證排版工具 A4Layout）：本國自然人與居留者、有照片才可選；每列一組（左正面、右反面、最右備註），卡寬 82.7 mm 等比、上下邊界 6 mm、每頁 5 組，多張依序併頁；只印卡片、裁切線與備註，缺照片的一面留白；備註預設車行／平台名稱＋車主電話（本店只放電話），列印時當場改、不保存（16→12 pt 自動縮字，`services/id_copy_note.py`）；單張訂單從「列印與簽署文件」進 `order_id_copy`；不加浮水印；沒有參數時列印當下自動偵測、不寫回；預覽點證件調整走 `form_print_id_crop`（存回訂單、`revision`＋1、記 `id_crop_adjusted`），列印記 `identity_copy_printed`。
+  - 影本卡片印黑白並清晰化（2026-12-10 T-517）：灰階（BT.601，256 階，不做 1-bit）→ 自動色階（增益 ≤ 1.5）→ 夾限銳化（unsharp mask 強度 0.3、結果不超出鄰近像素明暗範圍，不產生光暈／假邊緣），`services/id_copy_image.py`；PDF 與預覽共用同一張（預覽由同一份 PDF 轉圖，影本頁每 pt 4 px，其他套表照舊 2 px）；卡片解析度照舊 1012–2024 px，訂單原圖與裁切參數不動。**禁止用 AI、學習式或生成式方法（超解析、AI 還原、去模糊模型等）或反卷積處理證件影像**：證件影像經變造違法，只能調整亮度、對比、銳利度，不得新增或改變文字、數字、圖案。
   - 參數另存 `needs_review`（低信心門檻見 `id_card_crop.REVIEW_*`；手動／套用後清除，辨識強特徵也清除），三處顯示共用 `stored_or_auto_params`（沒存參數時偵測結果放快取、不寫回）；附件與唯讀訂單明細用 `protected_media?card=1`（權限同原圖）。
   - 測試 `test_id_card_crop.py`、`test_id_crop_flow.py`、`test_form_print_id_copy.py`、`test_id_crop_review.py`。
 - 補助文件裁切（2026-12-08 T-451 方案 B）：補助區圖片可「調整裁切／旋轉」，只存參數（`SubsidyDocument.crop`、`OrderIntakeAttachment.crop`，NULL＝沒調整，替換檔案時作廢），原檔不改；權限同補助文件上傳（訂單作業 operate），取消、中古車不能改。

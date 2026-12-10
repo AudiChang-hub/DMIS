@@ -22,6 +22,10 @@ from sales.services import form_print
 
 MAX_PAGES = 24  # 每一區（A4、信封）最多預覽的頁數；列印仍包含全部。
 RENDER_SCALE = 2  # 每 pt 2 px：A4 與信封寬都是 21 cm，1191 px 寬，高解析螢幕也清楚。
+# T-517：身分證影本頁卡片只佔頁寬 39%，每 pt 2 px 時卡片只剩約 470 px、細字糊掉；影本頁改每 pt 4 px（2382 px 寬，
+# 卡片約 938 px）。其他套表與信封照舊。像素是 4 倍，WebP 改用較快的 method 2（檔案只大約 3%），轉圖時間和原本差不多。
+ID_COPY_RENDER_SCALE = 4
+WEBP_METHOD, ID_COPY_WEBP_METHOD = 4, 2
 PASSWORD_PLACEHOLDER = "（下載 Word 檔時帶入）"
 
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
@@ -191,8 +195,8 @@ def _envelope_pdf(orders, values_for, title):
     return output.getvalue()
 
 
-def render_pages(pdf_bytes, limit=MAX_PAGES):
-    """PDF 逐頁轉成 WebP data URI；回傳 [{src, width, height}]。"""
+def render_pages(pdf_bytes, limit=MAX_PAGES, scales=None):
+    """PDF 逐頁轉成 WebP data URI；回傳 [{src, width, height}]。scales：{頁序: 倍率}，沒列的頁用 RENDER_SCALE。"""
     import pypdfium2 as pdfium
 
     pages = []
@@ -200,10 +204,11 @@ def render_pages(pdf_bytes, limit=MAX_PAGES):
     try:
         for index in range(min(len(document), limit)):
             page = document[index]
-            image = page.render(scale=RENDER_SCALE).to_pil().convert("RGB")
+            scale = (scales or {}).get(index, RENDER_SCALE)
+            image = page.render(scale=scale).to_pil().convert("RGB")
             page.close()
             buffer = BytesIO()
-            image.save(buffer, format="WEBP", quality=80, method=4)
+            image.save(buffer, format="WEBP", quality=80, method=WEBP_METHOD if scale == RENDER_SCALE else ID_COPY_WEBP_METHOD)
             pages.append({
                 "src": "data:image/webp;base64," + base64.b64encode(buffer.getvalue()).decode("ascii"),
                 "width": image.width,
@@ -246,6 +251,11 @@ def id_card_hotspots(job):
     return hotspots
 
 
+def id_copy_scales(groups):
+    """身分證影本頁用較高倍率轉圖（T-517）：{頁序: ID_COPY_RENDER_SCALE}。"""
+    return {index: ID_COPY_RENDER_SCALE for index, group in enumerate(groups) if group[0].form == "id_copy"}
+
+
 def build_preview(jobs, *, group_by_form=True):
     """jobs：form_print.PrintJob（含信封）。依實際輸出的順序回傳 A4 與信封兩區的頁面。"""
     a4_jobs = [job for job in jobs if job.form != "envelope"]
@@ -254,7 +264,7 @@ def build_preview(jobs, *, group_by_form=True):
     if a4_jobs:
         # 身分證影本每 5 組併成一頁（T-208），頁數以實際輸出的頁為準。
         groups = form_print.page_groups(a4_jobs, group_by_form=group_by_form)
-        pages = render_pages(form_print.build_forms_pdf(a4_jobs, group_by_form=group_by_form))
+        pages = render_pages(form_print.build_forms_pdf(a4_jobs, group_by_form=group_by_form), scales=id_copy_scales(groups))
         for page, group in zip(pages, groups):
             job = group[0]
             label = form_print.FORM_BY_KEY[job.form].label

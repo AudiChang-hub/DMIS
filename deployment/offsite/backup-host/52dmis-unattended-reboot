@@ -1,0 +1,7 @@
+// T-406：Ubuntu 備份主機的自動更新重開機設定（安裝到 /etc/apt/apt.conf.d/52dmis-unattended-reboot）。
+// 安全更新照 Ubuntu 預設自動安裝；需要重開機時固定在 04:40：
+// 避開正式主機每小時 :15～:20 的備份，以及每月 1 日 03:30 的自動清理。
+// 少收一次每小時備份不會誤報：首頁要 2 小時沒更新才提示。
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-WithUsers "true";
+Unattended-Upgrade::Automatic-Reboot-Time "04:40";

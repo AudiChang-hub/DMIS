@@ -1,0 +1,18 @@
+# T-406：由 scripts/install_django_offsite_backup_timer.sh 把 @PROJECT_DIR@ 換成實際專案路徑後安裝。
+[Unit]
+Description=DMIS Next hourly encrypted offsite backup (restic to QNAP rest-server)
+After=docker.service network-online.target tailscaled.service
+Wants=network-online.target
+RequiresMountsFor=/srv/dmis-data
+
+[Service]
+Type=oneshot
+WorkingDirectory=@PROJECT_DIR@
+Environment=DMIS_NEXT_PROJECT_DIR=@PROJECT_DIR@
+Environment=DJANGO_MEDIA_PATH=/srv/dmis-data/dmis-next/media
+Environment=DMIS_DATA_ROOT=/srv/dmis-data/dmis-next
+ExecStart=@PROJECT_DIR@/scripts/offsite_backup.sh
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=50min
+UMask=0077

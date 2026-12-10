@@ -215,6 +215,16 @@ journalctl -u dmis-next-backup.service -n 100 --no-pager
 只有備份檔存在不代表可還原；重大 migration 或儲存異動前應在隔離環境演練還原。
 舊的 `dmis-next_django_media` volume 是遷移回復點，確認新儲存與還原流程前不得刪除。
 
+### 異地備份到 Ubuntu 備份主機（T-406，尚未安裝）
+
+- `dmis-next-offsite-backup.timer` 每小時 15 分執行 `scripts/offsite_backup.sh`：用 `backup_django_data.sh`（只做每日、不清理）在 `offsite-staging/` 產生 dump 與媒體鏡像，連同設定包（`.env`、`.env.django`、`secrets/`、`deployed-sha`；主機另有的設定用 systemd drop-in 加進 `DMIS_OFFSITE_CONFIG_PATHS`）以 restic 加密送到另一地點的專用備份主機（Ubuntu Server 24.04）上的 rest-server（`--append-only --private-repos`，只綁 Tailscale 位址）。設定包從原位置備份、保留權限，另附權限清單；log 與狀態檔不出現設定包路徑或內容。不動本機每日備份資料夾與 `backup-latest.json`。
+- secret 只放 root 專用檔 `/etc/dmis-next/offsite/{repository,password}`（0600），以 `--repository-file`／`--password-file` 傳給 restic；腳本會檢查擁有者與權限，輸出遮掉網址帳密。主機金鑰在主機上；使用者的救援密碼不存主機。設定步驟 `scripts/offsite_backup_setup.sh`：`connect`、`recovery-key`、`verify-recovery`、`export-config`、`restore-latest`、`adopt` 由使用者用自己的終端機 `ssh -t` 執行、自己輸入密碼（從 /dev/tty 讀、不回顯）；`init` 由 PM 執行。
+- 備份主機：`deployment/offsite/backup-host/setup_backup_host.sh` 安裝。Docker 要等 LUKS 加密碟（TPM 自動解鎖）掛在 `/srv/dmis-backup`、Tailscale 位址出現才啟動；自動更新需要重開機時固定 04:40；SSH 只允許金鑰、不允許 root；ufw 只開 SSH 給指定網段。兩個容器：`backup-host-rest-server.compose.yml`、`backup-host-maintenance.compose.yml`。
+- 正式主機只新增快照、不 forget／prune。過期清理由備份主機的維護容器（`nas_maintenance.sh`，不接網路、直接讀本機倉庫、用備份主機專用維護金鑰）每月 1 日 03:30 執行 forget --prune（每小時 48／每日 14／每週 8／每月 12）與 check --read-data-subset=5%，結果另存「維護紀錄快照」；每小時備份讀這份紀錄寫進狀態檔。換主機後的舊主機金鑰也在這個容器 `revoke-key` 作廢。
+- `dmis-next-offsite-restore-drill.timer` 每月 1 日 06:30 執行 `scripts/offsite_restore_drill.py`：取回最新快照（超過 3 小時算失敗），核對設定包權限與備份當下相同，沿用 `restore_drill.py` 的隔離還原與 Django 檢查。
+- 結果寫 `restore-drills/offsite-backup-latest.json`、`offsite-drill-latest.json`；superuser 首頁在異地備份失敗、超過 2 小時沒成功、備份主機自動清理失敗／找不到／超過 40 天，或異地演練失敗／超過 40 天時提示。檔案不存在（尚未安裝）不提示。
+- 安裝：`sudo scripts/install_django_offsite_backup_timer.sh`（先確認 restic 已裝、secret 檔已建立）。
+
 ### 工作日行事曆
 
 `dmis-next-calendar-sync.timer` 每月 1 日同步當年與次年的政府辦公日曆。下載、網域、

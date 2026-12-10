@@ -1,0 +1,23 @@
+# T-406：Ubuntu 備份主機上的異地備份接收服務（rest-server，只可新增）。
+#
+# 由 deployment/offsite/backup-host/setup_backup_host.sh 安裝到備份主機並啟動。
+#   BACKUP_HOST_TAILSCALE_IP → 備份主機在 Tailscale 上的 100.x.x.x 位址，setup 腳本自動偵測後寫進同目錄的 .env
+#                              （只在 Tailscale 網路上開埠，區網與網際網路都連不到；Docker 發布的埠會繞過 ufw，所以不能綁 0.0.0.0）
+#   /srv/dmis-backup         → LUKS 加密碟的掛載點；Docker 要等它掛好才會啟動（docker 的 systemd drop-in）
+#
+# - --append-only：正式主機只能新增快照，刪不掉也改不了舊的（lock 檔除外）。
+# - --private-repos：每個帳號只能存取自己名下的倉庫（/<帳號>/）。
+# - --max-size：倉庫總量上限 50 GiB（53687091200 bytes）。
+# - 帳號用 `docker exec -it <容器> create_user <帳號>` 建立，密碼只存在加密碟上的 .htpasswd（bcrypt 雜湊）。
+services:
+  dmis-backup-server:
+    image: restic/rest-server:0.13.0
+    restart: unless-stopped
+    ports:
+      - "${BACKUP_HOST_TAILSCALE_IP:?請在 .env 設定 BACKUP_HOST_TAILSCALE_IP}:8000:8000"
+    environment:
+      DATA_DIRECTORY: /data
+      PASSWORD_FILE: /data/.htpasswd
+      OPTIONS: "--append-only --private-repos --max-size 53687091200"
+    volumes:
+      - /srv/dmis-backup/repo:/data

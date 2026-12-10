@@ -123,6 +123,10 @@
   - 套表「身分證影本（每頁 5 組）」（2.13.0；2.20.0 T-208 改照身分證排版工具 A4Layout）：本國自然人與居留者、有照片才可選；每列一組（左正面、右反面、最右備註），卡寬 82.7 mm 等比、上下邊界 6 mm、每頁 5 組，多張依序併頁；只印卡片、裁切線與備註，缺照片的一面留白；備註預設車行／平台名稱＋車主電話（本店只放電話），列印時當場改、不保存（16→12 pt 自動縮字，`services/id_copy_note.py`）；單張訂單從「列印與簽署文件」進 `order_id_copy`；不加浮水印；沒有參數時列印當下自動偵測、不寫回；預覽點證件調整走 `form_print_id_crop`（存回訂單、`revision`＋1、記 `id_crop_adjusted`），列印記 `identity_copy_printed`。
   - 參數另存 `needs_review`（低信心門檻見 `id_card_crop.REVIEW_*`；手動／套用後清除，辨識強特徵也清除），三處顯示共用 `stored_or_auto_params`（沒存參數時偵測結果放快取、不寫回）；附件與唯讀訂單明細用 `protected_media?card=1`（權限同原圖）。
   - 測試 `test_id_card_crop.py`、`test_id_crop_flow.py`、`test_form_print_id_copy.py`、`test_id_crop_review.py`。
+- 證件辨識暫存的保存期限（2026-12-10 T-498 方案 A）：辨識時把照片另存一份到 `ocr_jobs/`（`IdOcrJob`），訂單／草稿的證件照片與客戶欄位不受影響。成功的工作照舊辨識完立即刪照片；其餘由每日排程清理（`purge_id_ocr_jobs`，排在每日備份之前）：
+  - 建立超過 1 天：還在排隊中／辨識中的改成已作廢（worker 跑到會跳過）；任何狀態都刪照片（只刪 `ocr_jobs/` 開頭、實際存在的檔），並清空 `result`、`front`、`back`。
+  - 建立超過 7 天：刪資料列；`ocr_jobs/` 底下超過 7 天、沒有資料列引用的檔案也刪除。
+  - 刪檔失敗時保留路徑、下次再試。入口 `sales/services/id_ocr_retention.py`，測試 `test_id_ocr_retention.py`；排程安裝見 OPERATIONS〈證件辨識暫存清理〉。
 - 補助文件裁切（2026-12-08 T-451 方案 B）：補助區圖片可「調整裁切／旋轉」，只存參數（`SubsidyDocument.crop`、`OrderIntakeAttachment.crop`，NULL＝沒調整，替換檔案時作廢），原檔不改；權限同補助文件上傳（訂單作業 operate），取消、中古車不能改。
   - 舊車主身分證正反面（含沿用的下訂附件）用身分證比例，沒存參數時自動偵測（不寫回）；補助文件的正反面可「套用並重新辨識」，結果照舊車主 OCR 規則（空白才帶入，不同時進確認框）。
   - 存摺、行照、報廢證明、回收管制聯、聲明書、其他補助文件用自由比例的文件模式，不自動偵測，沒存參數照舊顯示原檔；裁過的縮圖與放大用 `?card=1`。補助區「新車主」身分證顯示「車主與證件」裁好的卡片（唯讀）。入口 `services/document_crop.py`、`static/js/subsidy-doc-crop.js`，測試 `test_subsidy_doc_crop_t451.py`。

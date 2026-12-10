@@ -805,7 +805,7 @@ def default_id_copy_note(order):
 
 def id_copy_slots(order, row=0):
     """第 row 列的正反面各一格：位置（mm）、裁切參數（saved＝訂單已存的，否則為當場自動偵測）、卡片圖；讀不到照片時 card 為 None。"""
-    from sales.services import id_card_crop
+    from sales.services import id_card_crop, id_copy_image
 
     slots = []
     for index, (field, side, label) in enumerate(ID_SIDES):
@@ -825,7 +825,8 @@ def id_copy_slots(order, row=0):
                 params, _image = id_card_crop.stored_or_auto_params(
                     file_field, saved, id_card_crop.card_side_for(order.owner_type, side), image=image)
                 slot["crop"] = params
-                slot["card"] = id_card_crop.apply_crop(image, params, *id_print_size(params))
+                # T-517：灰階＋清晰化（只調亮度、對比、銳利度，不用 AI）；PDF 與預覽（由同一份 PDF 轉圖）共用這張。
+                slot["card"] = id_copy_image.enhance(id_card_crop.apply_crop(image, params, *id_print_size(params)))
             except Exception:  # noqa: BLE001  照片缺檔或損壞：該格留白，不擋其他組。
                 slot["card"] = None
         slots.append(slot)

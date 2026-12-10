@@ -6181,8 +6181,8 @@ class SignedDocumentRender(models.Model):
     """T-506：2.62.x 電子簽署當下凍結的 HTML 快照（含 SHA-256）。
 
     快照永久保留、唯讀（sales/services/signed_pdf.py）。同一張單同一份文件以最新一筆為準，舊的標成 superseded。
-    T-516 收掉背景轉檔：嘗試次數、錯誤、PDF 雜湊、起訖時間、PDF 標題／作者先從程式狀態移除（0242），
-    資料庫欄位下一版才刪；pending／running／done／failed 只剩歷史值。
+    T-516 收掉背景轉檔：嘗試次數、錯誤、PDF 雜湊、起訖時間、PDF 標題／作者 0242 從程式狀態移除、
+    0243 刪除資料庫欄位與狀態索引；pending／running／done／failed 只剩歷史值。
     """
 
     class Status(models.TextChoices):
@@ -6207,7 +6207,6 @@ class SignedDocumentRender(models.Model):
 
     class Meta:
         indexes = [
-            models.Index(fields=["status", "created_at"], name="signed_render_status_idx"),
             models.Index(fields=["order", "document", "-created_at"], name="signed_render_order_idx"),
         ]
         verbose_name = "簽署快照與存檔 PDF"

@@ -4,7 +4,7 @@
 - 快照網址：單號與編號要對得上、必須是目前有效的那份、雜湊不符回 409 不回內容；只讀；權限同列印（export）。
 - 列印規則（§3.2／§3.3，判斷集中在 signed_pdf.print_source）。
 - 簽名畫布倍率與「簽名太短」門檻換算（§5.3）。
-（背景轉檔與其鎖、交易的測試已隨 T-516 移除。）
+（背景轉檔與其鎖、交易的測試已隨 T-516 移除；SignedPdfConcurrencyTests 只留 T-514 簽署 1 秒內完成的案例，只在 PostgreSQL 跑。）
 
 T-514（使用者 2026-12-09 選 A，PM 同意改測試）：新簽的單在簽名當下就用 reportlab 產生 PDF，不再凍結快照、不排背景。
 背景轉檔、快照網址、快照列印只剩 2.62.x 已簽、PDF 還沒產生的舊單在用；這裡改用 order_document_page.legacy_signed_snapshot
@@ -16,8 +16,11 @@ legacy_signed_snapshot 直接建資料（固定的 HTML 原件），快照網址
 """
 import base64
 import hashlib
+import importlib.util
 import json
 import re
+import sys
+import time
 from io import BytesIO, StringIO
 
 from django.contrib.auth import get_user_model
@@ -25,14 +28,14 @@ from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.core.management import CommandError, call_command
 from django.db import connection
-from django.test import TestCase
+from django.test import TestCase, TransactionTestCase, skipUnlessDBFeature
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from PIL import Image, ImageDraw
 from pypdf import PdfReader, PdfWriter
 
 from sales.access.models import ScreenAccessGrant, UserAccessState
-from sales.models import (Notification, OrderAccountProfile, SalesOrder, SignatureMethod,
+from sales.models import (Notification, OrderAccountProfile, PrintCompany, SalesOrder, SignatureMethod,
                           SignedDocumentRender)
 from sales.services import signed_pdf
 from sales.services.document_signing import decode_signature, document_state, signature_scale
@@ -366,3 +369,35 @@ class SignatureClarityTests(TestCase):
         self.assertEqual(signature_scale("0.5"), 1)
         self.assertEqual(signature_scale("3"), 3)
         self.assertEqual(signature_scale("9"), 4)
+
+
+@skipUnlessDBFeature("has_select_for_update_skip_locked", "has_select_for_update_nowait", "has_select_for_update_of")
+class SignedPdfConcurrencyTests(SignedPdfBase, TransactionTestCase):
+    """鎖與交易：只在 PostgreSQL 跑（CI 的 PostgreSQL job）。"""
+
+    def setUp(self):
+        super().setUp()
+        # TransactionTestCase 每個測試後清空資料表，migration 0148 種下的本店公司（key="home"）會被清掉，
+        # 簽署頁就回 409「請先確認開單公司」。這裡補回一筆（TestCase 的測試靠 migration 那筆，不受影響）。
+        PrintCompany.objects.update_or_create(key="home", defaults=dict(
+            legal_name="測試機車行", tax_id="12345678", address="測試地址", phone="02-1234"))
+
+    def test_signing_is_fast_without_snapshot_or_chromium(self):
+        # T-514 的簽署：當場產生 reportlab PDF，不建快照、不呼叫 Chromium，仍在 1 秒內完成。
+        # T-516 補回（原本在 test_signing_is_fast_and_rendering_runs_outside_transaction_without_order_lock）：
+        # html_pdf 已移除，改成確認它不存在、簽署期間也沒有載入 playwright。
+        self.assertIsNone(importlib.util.find_spec("sales.services.html_pdf"))
+        self.client.force_login(self.user)
+        signed_now = self.make_order()
+        # 先開一次簽署頁（同一組模板），量的是按下簽署後的時間，不含第一次載入模板。
+        self.assertEqual(self.client.get(reverse("order_sign", args=[signed_now.pk])).status_code, 200)
+        loaded_before = set(sys.modules)
+        started = time.monotonic()
+        response = self.sign(signed_now)
+        elapsed = time.monotonic() - started
+        loaded = set(sys.modules) - loaded_before
+        self.assertEqual(response.status_code, 302)
+        self.assertLess(elapsed, 1)
+        self.assertFalse(SignedDocumentRender.objects.filter(order=signed_now).exists())
+        self.assertFalse([name for name in loaded if name == "playwright" or name.startswith("playwright.")])
+        self.assertNotIn("sales.services.html_pdf", sys.modules)

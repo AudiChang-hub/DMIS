@@ -1,0 +1,12 @@
+[Unit]
+Description=DMIS Next daily purge of expired ID card OCR temporary photos and results
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/audi/project/DMIS-next
+ExecStart=/usr/bin/flock -n /tmp/dmis-next-id-ocr-purge.lock /usr/bin/docker compose -f docker-compose.django.yml -f docker-compose.django.prod.yml exec -T web python manage.py purge_id_ocr_jobs
+TimeoutStartSec=600
+Nice=10
+IOSchedulingClass=idle

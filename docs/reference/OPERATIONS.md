@@ -276,6 +276,40 @@ sudo bash scripts/install_django_order_archive_timer.sh
 systemctl list-timers dmis-next-order-archive-sync.timer --all
 ```
 
+### 證件辨識暫存清理
+
+`dmis-next-id-ocr-purge.timer` 每天 02:10（排在 02:30 備份之前）在 `web` 容器跑 `purge_id_ocr_jobs`，
+清掉過期的證件辨識暫存照片、辨識結果與資料列；保存期限與範圍見 BUSINESS_RULES〈證件裁切與草稿範圍〉。
+已進每週／每月備份封存的照片照封存期限到期。
+刪檔失敗時指令結束碼非 0（`journalctl` 看得到），路徑保留、隔天再試。
+
+部署含 T-498 的版本後，依序（在專案目錄）：
+
+1. 先只計算、不變更，核對數字：
+
+   ```bash
+   docker compose -f docker-compose.django.yml -f docker-compose.django.prod.yml \
+     exec -T web python manage.py purge_id_ocr_jobs --dry-run
+   ```
+
+2. 數字合理就正式跑一次：
+
+   ```bash
+   docker compose -f docker-compose.django.yml -f docker-compose.django.prod.yml \
+     exec -T web python manage.py purge_id_ocr_jobs
+   ```
+
+3. 安裝每日排程（sudo 一次）並確認：
+
+   ```bash
+   sudo bash scripts/install_django_id_ocr_purge_timer.sh
+   systemctl list-timers dmis-next-id-ocr-purge.timer --all
+   journalctl -u dmis-next-id-ocr-purge.service -n 50 --no-pager
+   ```
+
+回切：先 `sudo systemctl disable --now dmis-next-id-ocr-purge.timer`，再用部署腳本 `--rollback`（沒有 migration）。
+先回切程式而 timer 沒關，排程每天會因找不到指令而失敗，但不會造成損害。已刪的照片與資料列不還原。
+
 
 ## 正式備份自動還原演練
 

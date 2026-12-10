@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily 02:10: purge expired ID card OCR temporary data before the 02:30 backup (T-498)
+
+[Timer]
+OnCalendar=*-*-* 02:10:00
+Persistent=true
+Unit=dmis-next-id-ocr-purge.service
+
+[Install]
+WantedBy=timers.target

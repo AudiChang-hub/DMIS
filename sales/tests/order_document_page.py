@@ -91,39 +91,55 @@ def print_pages(client, response):
     return pages
 
 
+_LEGACY_SNAPSHOT = (
+    '<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>{title}</title>'
+    '<style>.order-doc{{font-family:"DMIS Doc Sans",sans-serif}}</style></head><body>{articles}</body></html>'
+)
+_LEGACY_ARTICLE = (
+    '<article class="order-doc order-doc--{kind}" data-order-doc="{document}"><h1>{label}</h1>'
+    '<p>電子簽署　簽署人 {signer_name}　簽署時間 {signed_at:%Y/%m/%d %H:%M}　內容指紋 {fingerprint}</p>'
+    '<img alt="客戶簽名" src="{signature}"></article>'
+)
+
+
 def legacy_signed_snapshot(order, document, *, signature=None, signer_name="王小明", staff_name="tester", version="ledger"):
     """建立 2.62.x（T-506）電子簽署留下的資料，回傳 SignedDocumentRender。
 
-    T-514 起簽名當下就用 reportlab 產生 PDF，不再凍結快照；2.62.x 已簽、PDF 還沒產生的舊單仍要能看、能印、能背景轉檔，
-    所以這裡照當時的簽署交易建資料：鎖訂單、凍結快照（signed_pdf.freeze_snapshot）、PDF 欄位留空、寫方式與指紋、
-    記 _esigned 事件（簽署快照 SHA-256、存檔 PDF：背景產生中）。不排背景 job（同當時「已提交、job 還沒跑」）。
-    signature 是畫布輸出的 data URL（3 倍畫布）；沒給時用 test_document_signing 的 1 倍簽名。"""
+    T-514 起簽名當下就用 reportlab 產生 PDF，不再凍結快照；T-516 收掉背景轉檔與產生快照 HTML 的程式，
+    2.62.x 已簽、沒有 PDF 的舊單仍要能看、能印、能刪。這裡照當時的簽署交易直接建資料：鎖訂單、把同一份文件之前的快照標成
+    superseded、存一份固定的 HTML 原件並記 SHA-256、PDF 欄位留空、寫方式與指紋、記 _esigned 事件（簽署快照 SHA-256、
+    存檔 PDF：背景產生中）。signature 是畫布輸出的 data URL；沒給時用 test_document_signing 的簽名。"""
+    from django.core.files.base import ContentFile
     from django.db import transaction
     from django.utils import timezone
 
-    from sales.models import OrderEvent, SalesOrder, SignatureMethod
-    from sales.services import signed_pdf
-    from sales.services.document_signing import DOCUMENTS, decode_signature
+    from sales.models import OrderEvent, SalesOrder, SignatureMethod, SignedDocumentRender
+    from sales.services.document_signing import DOCUMENTS
     from sales.services.order_contract_pdf import VERSIONS
-    from sales.services.order_document import render_archive_html
-    from sales.services.pdf_signature import DocumentSignature
-    from sales.services.print_company import validate_header
+    from sales.services.signed_pdf import sha256
     from sales.tests.test_document_signing import signature_data_url
 
     field = DOCUMENTS[document]["field"]
+    label = DOCUMENTS[document]["label"]
     with transaction.atomic():
         order = (SalesOrder.objects.select_for_update(of=("self",)).select_related("source", "vehicle_model", "color")
                  .get(pk=order.pk))
         fingerprint = order.document_fingerprint(document)
         signed_at = timezone.localtime()
-        image = decode_signature(signature or signature_data_url(), 3 if signature else 1)
-        mark = DocumentSignature(image=image, signer_name=signer_name, signed_at=signed_at, fingerprint=fingerprint,
-                                 staff_name=staff_name)
-        render = signed_pdf.freeze_snapshot(
-            order, document, html=render_archive_html(order, document, mark, version), fingerprint=fingerprint,
-            signed_at=signed_at, version=version, title=f"{order.number} {DOCUMENTS[document]['label']}",
-            author=validate_header(order.print_company_snapshot)["legal_name"],
+        kinds = ("store", "customer") if document == "contract" else ("privacy",)
+        content = _LEGACY_SNAPSHOT.format(title=f"{order.number} {label}", articles="".join(
+            _LEGACY_ARTICLE.format(kind=kind, document=document, label=label, signer_name=signer_name,
+                                   signed_at=signed_at, fingerprint=fingerprint[:12].upper(),
+                                   signature=signature or signature_data_url())
+            for kind in kinds)).encode("utf-8")
+        SignedDocumentRender.objects.filter(order=order, document=document).exclude(
+            status=SignedDocumentRender.Status.SUPERSEDED).update(status=SignedDocumentRender.Status.SUPERSEDED)
+        render = SignedDocumentRender(
+            order=order, document=document, contract_version=version if document == "contract" else "",
+            layout="html", snapshot_sha256=sha256(content), fingerprint=fingerprint, signed_at=signed_at,
         )
+        render.snapshot.save(f"{order.number}-{document}-{signed_at:%Y%m%d%H%M%S}.html", ContentFile(content), save=False)
+        render.save()
         setattr(order, field, None)
         setattr(order, f"{field}_uploaded_at", timezone.now())
         setattr(order, f"{field}_method", SignatureMethod.ELECTRONIC)
@@ -131,7 +147,7 @@ def legacy_signed_snapshot(order, document, *, signature=None, signer_name="王�
         order.save(update_fields=[field, f"{field}_uploaded_at", f"{field}_method", f"{field}_fingerprint", "updated_at"])
         OrderEvent.objects.create(
             order=order, event_type=f"{document}_esigned", actor_name=staff_name,
-            description=(f"客戶於店內行動裝置電子簽署{DOCUMENTS[document]['label']}。簽署人：{signer_name}；"
+            description=(f"客戶於店內行動裝置電子簽署{label}。簽署人：{signer_name}；"
                          f"內容指紋：{fingerprint}；簽署快照 SHA-256：{render.snapshot_sha256}"
                          + (f"；訂購單版本：{VERSIONS[version]}" if document == "contract" else "")
                          + "；版面：網頁版；存檔 PDF：背景產生中"),

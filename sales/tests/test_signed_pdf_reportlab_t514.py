@@ -28,12 +28,12 @@ from pypdf import PdfReader
 from sales.models import AccessoryLine, OrderEvent, SalesOrder, SignatureMethod, SignedDocumentRender
 from sales.services import document_pdf_fonts, signed_pdf
 from sales.services.contract_ledger import contract_ledger
-from sales.services.order_document import contract_context, display_digest, render_archive_html
+from sales.services.order_document import contract_context, display_digest
 from sales.services.pdf_signature import MIN_SIGNATURE_DPI, DocumentSignature
 from sales.tests import test_document_signing as signing
 from sales.tests import test_installment_receivable as receivable
 from sales.tests import test_order_flow as flow
-from sales.tests.order_document_page import document_texts, pdf_pages, visible_text
+from sales.tests.order_document_page import document_texts, legacy_signed_snapshot, pdf_pages, visible_text
 
 
 def signature_url(width, height, stroke):
@@ -97,10 +97,9 @@ class Base(TestCase):
 
 class SigningGeneratesPdfTests(Base):
     def test_signing_writes_reportlab_pdf_right_away_without_snapshot_or_chromium(self):
+        # T-516：html_pdf 與 signed_pdf.schedule 已移除，拿掉這兩個 patch，斷言不變。
         order = self.make_order()
-        with mock.patch("sales.services.html_pdf.html_to_pdf", side_effect=AssertionError("不應呼叫 Chromium")), \
-                mock.patch("sales.services.signed_pdf.schedule", side_effect=AssertionError("不應排背景")):
-            response = self.sign_page(order)
+        response = self.sign_page(order)
         self.assertEqual(response.status_code, 302)
         order.refresh_from_db()
         self.assertFalse(SignedDocumentRender.objects.filter(order=order).exists())
@@ -223,11 +222,11 @@ class PrintAlwaysPdfTests(Base):
         return getattr(self.client, method)(reverse("order_documents_print", args=[order.pk]), {"part": parts})
 
     def test_unsigned_prints_reportlab_blank_pdf(self):
+        # T-516：html_pdf 已移除，拿掉這個 patch，斷言不變。
         order = self.make_order()
-        with mock.patch("sales.services.html_pdf.html_to_pdf", side_effect=AssertionError("不應呼叫 Chromium")):
-            response = self.print_parts(order, ["contract_store", "contract_customer", "privacy"])
-            contract = self.client.get(reverse("contract_print", args=[order.pk]))
-            privacy = self.client.get(reverse("privacy_consent_print", args=[order.pk]))
+        response = self.print_parts(order, ["contract_store", "contract_customer", "privacy"])
+        contract = self.client.get(reverse("contract_print", args=[order.pk]))
+        privacy = self.client.get(reverse("privacy_consent_print", args=[order.pk]))
         for item in (response, contract, privacy):
             self.assertEqual(item["Content-Type"], "application/pdf")
         pages = pdf_pages(b"".join(response.streaming_content))
@@ -266,18 +265,8 @@ class LegacySnapshotTests(Base):
     """2.62.x 只有簽署快照、存檔 PDF 沒產生的舊單：照舊能看、能印，總覽／打包、NAS、刪除補上。"""
 
     def legacy(self, order, document="contract"):
-        order = SalesOrder.objects.get(pk=order.pk)
-        field = {"contract": "signed_contract", "privacy": "privacy_consent"}[document]
-        fingerprint = order.document_fingerprint(document)
-        signed_at = timezone.localtime()
-        signature = DocumentSignature(image=signing.decode_signature(signing.signature_data_url()), signer_name="王小明",
-                                      signed_at=signed_at, fingerprint=fingerprint, staff_name="經手")
-        render = signed_pdf.freeze_snapshot(
-            order, document, html=render_archive_html(order, document, signature), fingerprint=fingerprint,
-            signed_at=signed_at, version="ledger", title=f"{order.number} 文件", author="合成公司")
-        SalesOrder.objects.filter(pk=order.pk).update(**{
-            f"{field}_method": SignatureMethod.ELECTRONIC, f"{field}_fingerprint": fingerprint,
-            f"{field}_uploaded_at": timezone.now()})
+        # T-516：freeze_snapshot／render_archive_html 已移除，改用 order_document_page.legacy_signed_snapshot 建同樣的舊單。
+        render = legacy_signed_snapshot(order, document, staff_name="經手")
         return SalesOrder.objects.get(pk=order.pk), render
 
     def test_snapshot_only_order_still_prints_and_opens(self):

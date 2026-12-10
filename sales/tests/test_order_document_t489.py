@@ -9,10 +9,12 @@
 T-514（使用者 2026-12-09 選 A，PM 同意改測試）：簽署頁照舊嵌入網頁版；存檔改成簽名當下用 reportlab 產生，
 列印一律印 PDF（未簽印 reportlab 空白文件、退稅同意書接在同一份），DMIS_DOCUMENT_PDF_ENGINE 不再有作用。
 這裡的列印、存檔、失敗處理測試照新行為改寫，斷言的內容不變。
+
+T-516（PM 同意改測試）：存檔 HTML（render_archive_html）與 Chromium 轉檔（html_pdf）移除，測它們的案例一併刪除；
+「簽署不必等 Chromium」由 test_signed_pdf_reportlab_t514 的簽署測試涵蓋。
 """
 import re
 import unicodedata
-import time
 from decimal import Decimal
 from io import BytesIO
 from unittest import mock
@@ -22,8 +24,7 @@ from django.urls import reverse
 from pypdf import PdfReader
 
 from sales.models import AccessoryLine, SalesOrder
-from sales.services import html_pdf
-from sales.services.order_document import contract_detail_rows, info_fields, render_archive_html
+from sales.services.order_document import contract_detail_rows, info_fields
 from sales.services.used_vehicle import resolve_used_vehicle
 from sales.tests import test_order_flow as flow
 from sales.tests import test_document_signing as signing
@@ -198,16 +199,6 @@ class WebDocumentTests(TestCase):
         self.assertNotIn("申請退稅同意書", "".join(without))
 
     # ── 存檔 ──────────────────────────────────────
-    def test_archive_html_has_no_external_resources(self):
-        order = self.used_order()
-        html = render_archive_html(order, "contract")
-        self.assertNotRegex(html, r"<(link|script|iframe)\b")
-        self.assertNotRegex(html, r"(src|href)=\"(?!data:)")
-        self.assertNotRegex(html, r"url\((?!\"?data:)")
-        self.assertNotIn("@import", html)
-        self.assertIn("<style>", html)
-        self.assertEqual(html.count('data-order-doc="contract"'), 2)
-
     def test_signing_archives_reportlab_pdf_and_records_confirmation_layout(self):
         import hashlib
 
@@ -290,46 +281,6 @@ class WebDocumentTests(TestCase):
         self.assertFalse(order.signed_contract)
         self.assertFalse(order.privacy_consent)
         self.assertFalse(order.events.filter(event_type__endswith="_esigned").exists())
-
-    def test_timeout_stays_within_budget_and_signing_no_longer_waits_for_chromium(self):
-        """Chromium 轉檔（只剩 2.62.x 舊單的背景轉檔在用）每份最多 15 秒、等鎖也算在內，逾時回報錯誤；
-        T-514 起簽署不呼叫 Chromium，Chromium 再慢也不影響簽署。"""
-        with override_settings(DMIS_HTML_PDF_TIMEOUT=30):
-            self.assertEqual(html_pdf.timeout_seconds(), 15)
-        self.assertLess(html_pdf.MAX_TIMEOUT * 2, 40)
-        order = self.make_order()
-        self.client.force_login(self.user)
-
-        def slow_render(html, timeout_ms):
-            time.sleep(1.5)
-            return b""
-
-        try:
-            with override_settings(DMIS_HTML_PDF_TIMEOUT=0.3), \
-                    mock.patch("sales.services.html_pdf._render", side_effect=slow_render):
-                started = time.monotonic()
-                with self.assertRaisesMessage(html_pdf.HtmlPdfError, "文件產生逾時"):
-                    html_pdf.html_to_pdf("<p>x</p>")
-                elapsed = time.monotonic() - started
-                response = self.sign(order)
-        finally:
-            # 背景轉檔執行緒睡完才放鎖；等它結束，不影響後面的測試。
-            self.assertTrue(html_pdf._lock.acquire(timeout=5))
-            html_pdf._lock.release()
-        self.assertLess(elapsed, 1.5)
-        self.assertEqual(response.status_code, 302)
-        order.refresh_from_db()
-        self.assertTrue(order.signed_contract)
-        self.assertTrue(order.privacy_consent)
-
-    def test_only_one_conversion_at_a_time(self):
-        with override_settings(DMIS_HTML_PDF_TIMEOUT=0.2):
-            self.assertTrue(html_pdf._lock.acquire(timeout=1))
-            try:
-                with self.assertRaisesMessage(html_pdf.HtmlPdfError, "其他文件正在產生"):
-                    html_pdf.html_to_pdf("<p>x</p>")
-            finally:
-                html_pdf._lock.release()
 
     # ── 原本的過渡期退路：T-514 起 DMIS_DOCUMENT_PDF_ENGINE 不再切換任何東西 ─────────────
     @override_settings(DMIS_DOCUMENT_PDF_ENGINE="reportlab")

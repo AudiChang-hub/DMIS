@@ -20,9 +20,6 @@ rq==3.0.1
 reportlab==4.4.3
 pypdf==6.21.4
 pypdfium2==5.13.0
-# T-489：訂購單、個資同意書簽完用 headless Chromium 把網頁版面轉成 PDF（sales/services/html_pdf.py）；
-# 瀏覽器由 Dockerfile.django 以 `playwright install --only-shell chromium` 安裝，版本與 CI 的瀏覽器檢查相同。
-playwright==1.58.0
 cryptography==50.0.0
 defusedxml==0.7.1
 openpyxl==3.1.5

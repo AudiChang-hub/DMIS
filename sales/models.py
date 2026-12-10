@@ -6178,10 +6178,11 @@ class IdOcrJob(TimeStampedModel):
 
 
 class SignedDocumentRender(models.Model):
-    """T-506：電子簽署當下凍結的 HTML 快照（含 SHA-256）與背景轉存檔 PDF 的進度。
+    """T-506：2.62.x 電子簽署當下凍結的 HTML 快照（含 SHA-256）。
 
-    快照永久保留；簽完的列印直接印快照，存檔 PDF 由 documents 佇列在背景產生後寫回訂單原附件欄位
-    （sales/services/signed_pdf.py）。同一張單同一份文件以最新一筆為準，舊的標成 superseded。
+    快照永久保留、唯讀（sales/services/signed_pdf.py）。同一張單同一份文件以最新一筆為準，舊的標成 superseded。
+    T-516 收掉背景轉檔：嘗試次數、錯誤、PDF 雜湊、起訖時間、PDF 標題／作者先從程式狀態移除（0242），
+    資料庫欄位下一版才刪；pending／running／done／failed 只剩歷史值。
     """
 
     class Status(models.TextChoices):
@@ -6199,16 +6200,9 @@ class SignedDocumentRender(models.Model):
     snapshot_sha256 = models.CharField("快照 SHA-256", max_length=64)
     fingerprint = models.CharField("內容指紋", max_length=64)
     signed_at = models.DateTimeField("簽署時間")
-    pdf_title = models.CharField("PDF 標題", max_length=200)
-    pdf_author = models.CharField("PDF 作者", max_length=200)
     status = models.CharField(
         "狀態", max_length=12, choices=Status.choices, default=Status.PENDING, db_default=Status.PENDING,
     )
-    attempts = models.PositiveSmallIntegerField("嘗試次數", default=0, db_default=0)
-    last_error = models.CharField("最後錯誤", max_length=500, blank=True, default="", db_default="")
-    pdf_sha256 = models.CharField("PDF SHA-256", max_length=64, blank=True, default="", db_default="")
-    started_at = models.DateTimeField("開始時間", null=True, blank=True)
-    finished_at = models.DateTimeField("完成時間", null=True, blank=True)
     created_at = models.DateTimeField("建立時間", null=True, blank=True, default=timezone.now)
 
     class Meta:

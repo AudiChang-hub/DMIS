@@ -24,7 +24,7 @@ from django.urls import reverse
 from pypdf import PdfReader
 
 from sales.models import SalesOrder, SignedDocumentRender
-from sales.services.order_document import PRIVACY_CLAUSES, render_archive_html
+from sales.services.order_document import PRIVACY_CLAUSES
 from sales.tests import test_document_signing as signing
 from sales.tests import test_order_flow as flow
 from sales.tests.order_document_page import legacy_signed_snapshot
@@ -163,11 +163,7 @@ class DocumentFontPagesTests(TestCase):
     def test_snapshot_keeps_family_names_only_and_print_frame_links_font_faces(self):
         order = self.make_order()
         self.client.force_login(self.user)
-        archive = render_archive_html(order, "privacy")
-        self.assertIn(SANS, archive)
-        self.assertIn(KAI, archive)
-        self.assertNotRegex(archive, r"@font-face\s*\{")
-        self.assertNotRegex(archive, r"url\((?!\"?data:)")
+        # T-516：產生快照 HTML 的 render_archive_html 已移除，拿掉對它的斷言；舊單快照與列印框的斷言照留。
         # T-514：新簽的單不再凍結快照；2.62.x 舊單的快照（背景 job 還沒跑）直接建。
         for document in ("contract", "privacy"):
             legacy_signed_snapshot(order, document)

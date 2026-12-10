@@ -49,17 +49,6 @@
   {% endif %}
 </section>
 
-{% with pdf=integrity_report.signed_pdf %}<section class="integrity-summary-card{% if pdf.failed_count or pdf.waiting_count %} integrity-restore--attention{% endif %}" aria-labelledby="signed-pdf-title">
-  <h2 id="signed-pdf-title">簽署文件存檔 PDF</h2>
-  {% if pdf.failed_count or pdf.waiting_count %}
-  <p><strong>{% if pdf.failed_count %}{{ pdf.failed_count }} 份產生失敗{% endif %}{% if pdf.failed_count and pdf.waiting_count %}；{% endif %}{% if pdf.waiting_count %}{{ pdf.waiting_count }} 份等超過 15 分鐘{% endif %}</strong></p>
-  <p>簽名都已存好，列印用簽署當下的快照不受影響；系統每 10 分鐘補排、每天 03:55 重試失敗的。持續失敗請執行 <code>render_signed_documents --retry</code>。</p>
-  {% if pdf.failed %}<ul class="integrity-signed-pdf-list">{% for item in pdf.failed %}<li><a href="{% url 'order_detail' item.order_id %}">{{ item.number }}</a> {{ item.document }}（{{ item.attempts }} 次）：{{ item.error|default:"未知錯誤" }}</li>{% endfor %}</ul>{% endif %}
-  {% else %}
-  <p><strong>所有已簽署文件的存檔 PDF 都已產生</strong></p>
-  {% endif %}
-</section>{% endwith %}
-
 <section class="integrity-summary-grid" aria-label="稽核摘要">
   {% for item in integrity_report.summary %}
   <article class="integrity-summary-card integrity-tone--{{ item.tone }}">

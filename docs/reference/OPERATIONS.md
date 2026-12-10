@@ -172,23 +172,21 @@ chmod +x scripts/deploy_django.sh scripts/deploy_web_bluegreen.sh scripts/backup
 - 訂購單、個資同意書在客人按「確認簽署」時，由 web 在同一個交易內用 reportlab 產生含簽名的 PDF，寫回原附件欄位（一份約 0.1 秒），不跑 Chromium、不排背景佇列。失敗整筆不存，簽署頁請客人重簽；daphne log 關鍵字 `簽署存檔 PDF 產生失敗`。
 - 字型：reportlab 讀 T-508 的文件字型 TTF（映像 `/usr/local/share/fonts/dmis-doc`，CI `~/.local/share/fonts/dmis-doc`，其他環境用環境變數 `DMIS_DOC_FONT_DIR` 指定 `tools/document_fonts/build.py ttf` 的輸出）。找不到時退回文泉驛／AR PL，PDF 照樣產生，只是字形和網頁不同；部署後簽一張測試單，唯讀看 PDF 內嵌的字型名稱是 `DMISDocSans`／`DMISDocKai`。
 - 列印一律回 PDF（已簽讀存檔、未簽產生空白、退稅同意書接在同一份）；只有 2.62.x 留下、PDF 還沒產生的舊單才會走快照列印頁。
-- 部署 T-514 前：在舊版先跑 `render_signed_documents --sweep`、`--retry`、`--verify`，唯讀確認 `SignedDocumentRender` 沒有 pending／running／failed（完整性報告的數字是 0）。佇列、timer、Chromium 這版都保留，部署後還在排隊的 job 照常轉完。
+- 部署 T-514 前：在舊版先跑 `render_signed_documents --sweep`、`--retry`、`--verify`，唯讀確認 `SignedDocumentRender` 沒有 pending／running／failed（完整性報告的數字是 0）。
 - 退版（`deploy_django.sh --rollback` 回 2.62.1）：T-514 簽的單已有 PDF、方式是電子簽署，舊版直接印 PDF，資料相容；沒有 migration。
 
-### 2.62.x 舊單的簽署快照與背景存檔 PDF（T-506）
+### 2.62.x 舊單的簽署快照（T-506；T-516 收掉背景轉檔）
 
-- T-514 起新簽的單不再建立快照、不排背景轉檔；以下只適用 2.62.x 已簽、PDF 還沒產生的舊單，以及下一版收掉之前的佇列與 timer。
-- 2.62.x 簽署時 web 只凍結 HTML 快照（`media/orders/signing-snapshots/`，永久保留）與 SHA-256，存檔 PDF 由 `ocr-worker` 的 `documents` 佇列從快照轉出（每份最多 45 秒，一次一份），寫回原附件欄位後照舊同步到 NAS。PDF 沒產生的舊單列印走快照列印頁。
-  - 狀態在 `SignedDocumentRender`（pending／running／done／failed／superseded）；失敗重試 3 次，仍失敗通知接單人、下單人、admin，完整性報告列出。daphne／worker log 關鍵字：`存檔 PDF 產生失敗`、`簽署快照 SHA-256 與紀錄不符`。
-  - 補排與重試的 timer（部署後用 sudo 安裝一次）：每 10 分鐘 `render_signed_documents --sweep`（pending 超過 2 分鐘而佇列裡沒有、running 超過 5 分鐘的重新排），每天 03:55 `--retry`（失敗的再試，不重發通知）。
-
-```bash
-sudo bash scripts/install_django_signed_pdf_timer.sh
-systemctl list-timers dmis-next-signed-pdf-sweep.timer dmis-next-signed-pdf-retry.timer --all
-```
-
-  - 手動：`docker compose -f docker-compose.django.yml -f docker-compose.django.prod.yml exec -T ocr-worker python manage.py render_signed_documents --sweep`（或 `--retry`）；`--verify` 只讀核對每份快照（目前有效且已產生的另核對 PDF）的 SHA-256，不符時 exit code 1。
-  - 資源：轉檔在 ocr-worker（1 CPU、768m），不佔 web；剛好碰上時 OCR 最多多等一份轉檔。部署後唯讀看 `docker stats --no-stream dmis-next-ocr-worker-1`。
+- 2.62.0–2.62.1 簽署時 web 只凍結 HTML 快照（`media/orders/signing-snapshots/`，永久保留，部署前備份涵蓋 media）與 SHA-256（`SignedDocumentRender`）。T-514 起新簽的單不再建立快照。
+- T-516（使用者 2026-12-10 選 A）移除背景轉檔：`documents` 佇列、`render_signed_documents --sweep／--retry`、補排／重試 timer 的 unit 檔與安裝腳本、`html_pdf.py`、正式映像的 Playwright／Chromium 都拿掉；ocr-worker 只聽 `ocr`。
+  - 正式主機從來沒有安裝過這兩個 timer，部署時不需要停用或刪除任何 systemd unit。
+  - 部署前 PM 唯讀查過：`SignedDocumentRender`、只有快照的舊單、快照事件、快照檔、`documents` 佇列都是 0。
+- 只有快照、沒有存檔 PDF 的舊單（`signed_pdf.print_source`＝snapshot）照舊能看（`order_signed_snapshot`）、能印（快照列印頁，瀏覽器端組合，不需要 Chromium）、能刪除簽署；檔案總覽、打包下載、NAS 列快照原件（.html）。訂單頁標示「只有簽署快照（無存檔 PDF）」。
+- 核對：`docker compose -f docker-compose.django.yml -f docker-compose.django.prod.yml exec -T web python manage.py render_signed_documents --verify` 只讀重算每份快照的 SHA-256，不符或讀不到時 exit code 1。daphne log 關鍵字：`簽署快照 SHA-256 與紀錄不符`。
+- 先擴充後收斂：0242 只從程式狀態移除背景轉檔用的 7 個欄位（資料庫替 `pdf_title`／`pdf_author` 補 `db_default=""`，不寫資料），下一版的 0243 才刪資料庫欄位。
+- 退版：
+  - T-516 第一版 → 2.62.2：`--rollback` 安全，資料庫欄位都還在，2.62.2 的 web 不會把工作排進 `documents` 佇列。`--rollback` 只切換 web，worker 和管理指令容器仍是新版，所以回切後沒有背景轉檔；在 0 筆的前提下沒有影響。
+  - 刪除欄位的第二版之後：只能退回第一版；要回 2.62.2 得先 `migrate sales 0242` 再重新部署那個標籤，否則完整性報告會 500。
 
 ## 各版退版注意
 

@@ -2863,7 +2863,7 @@ def order_detail(request, pk, *, commission_form=None, workspace_context_only=Fa
             "registration_document_rows": registration_document_rows,
             "order_file_groups": collect_order_file_groups(order, request),
             "document_slot_groups": slot_groups,
-            # T-506：已電子簽署、存檔 PDF 還在背景產生（或失敗）時的狀態與快照。
+            # T-506／T-516：2.62.x 已電子簽署、只有簽署快照（沒有存檔 PDF）時的狀態與快照。
             "signed_pdf_states": signed_pdf_states(order),
             "other_attachments": other_attachments,
             "order_attachment_limit": OrderAttachment.MAX_PER_ORDER,
@@ -3625,7 +3625,7 @@ def privacy_consent_print(request, pk):
     return _protect_private_response(response)
 
 
-SIGNED_PRINT_HINT = "客人簽署當下保存的內容（含簽名、簽署時間、內容指紋），不需等存檔 PDF。列印時紙張選 A4，並取消勾選「頁首和頁尾」。"
+SIGNED_PRINT_HINT = "客人簽署當下保存的內容（含簽名、簽署時間、內容指紋）。列印時紙張選 A4，並取消勾選「頁首和頁尾」。"
 
 
 def _signed_snapshot_print_response(request, order, parts, version, with_tax_consent):
@@ -3747,7 +3747,7 @@ def order_documents_print(request, pk):
     from sales.services import signed_pdf
     sources = {document: signed_pdf.print_source(order, document) for document in selected_documents}
     if signed_pdf.SNAPSHOT in sources.values():
-        # 只剩 2.62.x 的舊單會走到：已電子簽署但存檔 PDF 沒產生好（T-506 背景轉檔中或失敗）→ 快照列印頁。
+        # 只剩 2.62.x 的舊單會走到：已電子簽署但沒有存檔 PDF（T-516 起不再補產生）→ 快照列印頁。
         return _signed_snapshot_print_response(request, order, parts, version, with_tax_consent)
     # T-514：一律合併成一份 PDF：已簽的印存檔 PDF，未簽的印 reportlab 空白文件，退稅同意書接在後面，一次印完。
     pdf = build_selected_pdf(order, parts, version=version) if parts else None

@@ -15,8 +15,7 @@ ARG DJANGO_GID=1000
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1 \
-    PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
+    PIP_DISABLE_PIP_VERSION_CHECK=1
 
 WORKDIR /app
 
@@ -27,13 +26,11 @@ RUN apt-get update \
     && useradd --uid "${DJANGO_UID}" --gid dmis --no-create-home --home-dir /app --shell /usr/sbin/nologin dmis
 
 COPY requirements-django.txt .
-# T-489：簽署存檔用 headless Chromium 轉 PDF；只裝 headless shell（不含完整瀏覽器），系統函式庫由 --with-deps 補齊。
-# 瀏覽器放在 /opt（root 擁有、所有人可讀），執行時的 dmis 使用者不能改動它。
 RUN pip install --no-cache-dir -r requirements-django.txt \
-    && python -m playwright install --with-deps --only-shell chromium \
-    && rm -rf /var/lib/apt/lists/* /root/.cache
+    && rm -rf /root/.cache
 
-# T-508：伺服器轉 PDF 的 headless Chromium 用系統字型；裝上和網頁同一份的文件字型（含 OFL 授權檔）。
+# T-508：和網頁同一份的文件字型（含 OFL 授權檔），簽署存檔與列印的 reportlab PDF 從這個目錄讀 TTF
+# （sales/services/document_pdf_fonts.py）。T-516 移除 Chromium 後保留 fc-cache／fc-list，當作建置時的字型檔檢查。
 # 文泉驛、AR PL 保留：缺字退回與 reportlab 的退稅同意書還要用。
 COPY --from=document-fonts /fonts/ /usr/local/share/fonts/dmis-doc/
 RUN fc-cache -f /usr/local/share/fonts/dmis-doc \

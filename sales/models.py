@@ -4106,8 +4106,8 @@ class SalesOrder(TimeStampedModel):
             return "行照照片"
         return RegistrationDocument.DocumentType(document_type).label
 
-    # T-506：電子簽署後存檔 PDF 在背景產生，產生前沒有檔但已經簽好；「有檔，或方式是電子簽署」都算已簽。
-    # 刪除簽署檔會一併清掉方式，所以「電子簽署但沒檔」只出現在 PDF 產生中（或失敗待重試）的期間。
+    # T-506／T-516：「有檔，或方式是電子簽署」都算已簽。2.62.2 起簽名當下就產存檔 PDF（T-514）；
+    # 「電子簽署但沒檔」只剩更早只有簽署快照的舊單（刪除簽署檔會一併清掉方式）。
     @property
     def has_signed_contract(self):
         return (bool(self.signed_contract) or self.signed_contract_method == SignatureMethod.ELECTRONIC)             and not self.signed_contract_stale

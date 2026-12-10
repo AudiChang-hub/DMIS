@@ -313,9 +313,9 @@ def return_after_delivery(*, user, order_id, reason, expected_updated_at, refund
         "closed_at": order.closed_at.isoformat() if order.closed_at else "",
         "closed_by": order.closed_by,
         "status": order.status,
-        # T-506：電子簽署後存檔 PDF 在背景產生，產生前沒有檔但已經簽好。
+        # T-506／T-516：2.62.x 電子簽署的舊單可能只有簽署快照、沒有存檔 PDF，但已經簽好。
         "signed_contract": (f"{order.get_signed_contract_method_display() or '未簽署'}"
-                            f"{'' if order.signed_contract else '（存檔 PDF 產生中）'} {order.signed_contract_fingerprint}").strip()
+                            f"{'' if order.signed_contract else '（只有簽署快照）'} {order.signed_contract_fingerprint}").strip()
         if order.has_signed_contract else "未上傳",
     }
     allocation_ids = list(order.dealer_volume_bonus_allocations.values_list("pk", flat=True))

@@ -114,7 +114,7 @@ _NO_MAINTENANCE_INFO = {"maintenance_problem": None, "maintenance_at": None}
 
 
 def _maintenance_info(raw):
-    """QNAP 每月自動清理（T-406）：正式主機每小時從異地倉庫讀到的維護紀錄。
+    """備份主機每月自動清理（T-406）：正式主機每小時從異地倉庫讀到的維護紀錄。
 
     舊格式沒有這兩個欄位時不判斷；有欄位時，失敗、找不到紀錄或超過 40 天都算問題。
     """

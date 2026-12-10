@@ -52,20 +52,20 @@ def offsite_backup_alerts():
         problem, when = backup["problem"], backup["backup_at"]
         last = f"最近一次成功在 {_local_time(when)}" if when else "還沒有成功紀錄"
         if problem == "failed":
-            alerts.append(f"異地備份（QNAP）最近一次執行失敗，{last}。")
+            alerts.append(f"異地備份最近一次執行失敗，{last}。")
         elif problem == "stale":
-            alerts.append(f"異地備份（QNAP）{last}，已超過 2 小時沒有更新。")
+            alerts.append(f"異地備份{last}，已超過 2 小時沒有更新。")
         elif problem == "invalid":
-            alerts.append("異地備份（QNAP）狀態紀錄無法讀取，請管理者檢查。")
+            alerts.append("異地備份狀態紀錄無法讀取，請管理者檢查。")
         maintenance, cleaned_at = backup["maintenance_problem"], backup["maintenance_at"]
         if maintenance == "failed":
-            alerts.append("QNAP 每月自動清理最近一次失敗，請檢查 QNAP 上的維護容器。")
+            alerts.append("備份主機每月自動清理最近一次失敗，請檢查備份主機上的維護容器。")
         elif maintenance == "stale":
-            alerts.append(f"QNAP 每月自動清理最近一次在 {_local_time(cleaned_at)}，已超過 40 天沒有執行。")
+            alerts.append(f"備份主機每月自動清理最近一次在 {_local_time(cleaned_at)}，已超過 40 天沒有執行。")
         elif maintenance == "missing":
-            alerts.append("找不到 QNAP 每月自動清理紀錄，請確認 QNAP 上的維護容器已設定。")
+            alerts.append("找不到備份主機每月自動清理紀錄，請確認備份主機上的維護容器已設定。")
         elif maintenance == "invalid":
-            alerts.append("QNAP 每月自動清理紀錄無法讀取，請管理者檢查。")
+            alerts.append("備份主機每月自動清理紀錄無法讀取，請管理者檢查。")
     drill = offsite_drill_status()
     if drill is not None:
         messages = {

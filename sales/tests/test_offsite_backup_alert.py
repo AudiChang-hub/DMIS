@@ -1,4 +1,4 @@
-"""T-406：異地備份（QNAP）失敗或超過 2 小時沒成功、異地還原演練失敗／逾期時，admin 首頁提示。"""
+"""T-406：異地備份失敗或超過 2 小時沒成功、異地還原演練失敗／逾期時，admin 首頁提示。"""
 
 import json
 import shutil
@@ -60,21 +60,21 @@ class OffsiteBackupAlertTests(_OffsiteFolderMixin, SimpleTestCase):
         with self.status_folder(backup=self.backup(backup_at=_iso(minutes=130))):
             alerts = backup_health_alerts()
         self.assertEqual(len(alerts), 1)
-        self.assertRegex(alerts[0], r"^異地備份（QNAP）最近一次成功在 \d{4}/\d{2}/\d{2} \d{2}:\d{2}，已超過 2 小時沒有更新。$")
+        self.assertRegex(alerts[0], r"^異地備份最近一次成功在 \d{4}/\d{2}/\d{2} \d{2}:\d{2}，已超過 2 小時沒有更新。$")
 
     def test_failure_is_reported_immediately_with_last_success(self):
         with self.status_folder(backup=self.backup(status="failed", failed_stage="upload")):
             alerts = backup_health_alerts()
         self.assertEqual(len(alerts), 1)
-        self.assertRegex(alerts[0], r"^異地備份（QNAP）最近一次執行失敗，最近一次成功在 .+。$")
+        self.assertRegex(alerts[0], r"^異地備份最近一次執行失敗，最近一次成功在 .+。$")
         with self.status_folder(backup=self.backup(status="failed", backup_at=None)):
-            self.assertEqual(backup_health_alerts(), ["異地備份（QNAP）最近一次執行失敗，還沒有成功紀錄。"])
+            self.assertEqual(backup_health_alerts(), ["異地備份最近一次執行失敗，還沒有成功紀錄。"])
 
     def test_malformed_record_is_reported(self):
         cases = ("not json", "[]", json.dumps({"status": "odd"}), json.dumps(self.backup(backup_at="2026-12-01T10:00:00")))
         for raw in cases:
             with self.subTest(raw=raw), self.status_folder(raw_backup=raw):
-                self.assertEqual(backup_health_alerts(), ["異地備份（QNAP）狀態紀錄無法讀取，請管理者檢查。"])
+                self.assertEqual(backup_health_alerts(), ["異地備份狀態紀錄無法讀取，請管理者檢查。"])
 
     def test_offsite_drill_failed_overdue_or_running(self):
         cases = (
@@ -96,11 +96,11 @@ class OffsiteBackupAlertTests(_OffsiteFolderMixin, SimpleTestCase):
         with override_settings(RESTORE_DRILL_STATUS_PATH=str(folder / "latest.json")):
             alerts = backup_health_alerts()
         self.assertEqual(len(alerts), 3)
-        self.assertIn("異地備份（QNAP）最近一次執行失敗", alerts[2])
+        self.assertIn("異地備份最近一次執行失敗", alerts[2])
 
 
-class QnapMaintenanceAlertTests(_OffsiteFolderMixin, SimpleTestCase):
-    """QNAP 每月自動清理：正式主機每小時從異地倉庫讀到的維護紀錄寫在異地備份狀態檔裡。"""
+class BackupHostMaintenanceAlertTests(_OffsiteFolderMixin, SimpleTestCase):
+    """備份主機每月自動清理：正式主機每小時從異地倉庫讀到的維護紀錄寫在異地備份狀態檔裡。"""
 
     def test_recent_successful_maintenance_has_no_alert(self):
         backup = self.backup(maintenance_at=_iso(days=39), maintenance_status="success")
@@ -115,13 +115,13 @@ class QnapMaintenanceAlertTests(_OffsiteFolderMixin, SimpleTestCase):
     def test_failed_stale_missing_or_invalid_maintenance_is_reported(self):
         cases = (
             ({"maintenance_at": _iso(days=2), "maintenance_status": "failed"},
-             r"^QNAP 每月自動清理最近一次失敗，請檢查 QNAP 上的維護容器。$"),
+             r"^備份主機每月自動清理最近一次失敗，請檢查備份主機上的維護容器。$"),
             ({"maintenance_at": _iso(days=41), "maintenance_status": "success"},
-             r"^QNAP 每月自動清理最近一次在 \d{4}/\d{2}/\d{2} \d{2}:\d{2}，已超過 40 天沒有執行。$"),
+             r"^備份主機每月自動清理最近一次在 \d{4}/\d{2}/\d{2} \d{2}:\d{2}，已超過 40 天沒有執行。$"),
             ({"maintenance_at": None, "maintenance_status": None},
-             r"^找不到 QNAP 每月自動清理紀錄，請確認 QNAP 上的維護容器已設定。$"),
+             r"^找不到備份主機每月自動清理紀錄，請確認備份主機上的維護容器已設定。$"),
             ({"maintenance_at": "2026-12-01T10:00:00", "maintenance_status": "success"},
-             r"^QNAP 每月自動清理紀錄無法讀取，請管理者檢查。$"),
+             r"^備份主機每月自動清理紀錄無法讀取，請管理者檢查。$"),
         )
         for fields, pattern in cases:
             with self.subTest(fields=fields), self.status_folder(backup=self.backup(**fields)):
@@ -134,8 +134,8 @@ class QnapMaintenanceAlertTests(_OffsiteFolderMixin, SimpleTestCase):
         with self.status_folder(backup=backup):
             alerts = backup_health_alerts()
         self.assertEqual(len(alerts), 2)
-        self.assertIn("異地備份（QNAP）最近一次執行失敗", alerts[0])
-        self.assertIn("QNAP 每月自動清理最近一次失敗", alerts[1])
+        self.assertIn("異地備份最近一次執行失敗", alerts[0])
+        self.assertIn("備份主機每月自動清理最近一次失敗", alerts[1])
 
 
 class DashboardOffsiteAlertTests(_OffsiteFolderMixin, TestCase):
@@ -148,7 +148,7 @@ class DashboardOffsiteAlertTests(_OffsiteFolderMixin, TestCase):
             self.client.force_login(self.admin)
             response = self.client.get(reverse("dashboard"))
             self.assertContains(response, "data-backup-alert")
-            self.assertContains(response, "異地備份（QNAP）最近一次執行失敗")
+            self.assertContains(response, "異地備份最近一次執行失敗")
             self.client.force_login(self.staff)
             response = self.client.get(reverse("dashboard"))
             self.assertEqual(response.status_code, 200)

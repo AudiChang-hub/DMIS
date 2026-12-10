@@ -23,7 +23,10 @@ from sales.jobs import run_id_ocr_job
 from sales.models import IdOcrJob, OrderDraft, SalesOrder, SalesSource, VehicleColor, VehicleModel
 from sales.services.id_ocr_retention import purge_id_ocr_jobs
 
+# 每個測試類別各用一個目錄：CI 以 --parallel（Linux fork）跑時，兩個類別可能在不同行程同時執行，
+# 共用目錄會被另一個類別 setUp／tearDownClass 的 rmtree 刪掉照片（T-519）。
 MEDIA = tempfile.mkdtemp(prefix="t498-media-")
+KEEPER_MEDIA = tempfile.mkdtemp(prefix="t498-keeper-media-")
 
 
 def png_bytes(color="white"):
@@ -245,18 +248,18 @@ class IdOcrRetentionTests(TestCase):
                 call_command("purge_id_ocr_jobs", stdout=StringIO())
 
 
-@override_settings(MEDIA_ROOT=MEDIA)
+@override_settings(MEDIA_ROOT=KEEPER_MEDIA)
 class IdOcrRetentionKeepsOrderAndDraftTests(TestCase):
     """使用者 2026-12-10 的條件：清理不能影響訂單與客戶資料。"""
 
     @classmethod
     def tearDownClass(cls):
         super().tearDownClass()
-        shutil.rmtree(MEDIA, ignore_errors=True)
+        shutil.rmtree(KEEPER_MEDIA, ignore_errors=True)
 
     def setUp(self):
-        shutil.rmtree(MEDIA, ignore_errors=True)
-        os.makedirs(MEDIA, exist_ok=True)
+        shutil.rmtree(KEEPER_MEDIA, ignore_errors=True)
+        os.makedirs(KEEPER_MEDIA, exist_ok=True)
         self.user = get_user_model().objects.create_superuser("t498-keeper", password="test-only")
         self.client.force_login(self.user)
         model = VehicleModel.objects.create(brand="QA", name="清理車型", energy_type="gas")

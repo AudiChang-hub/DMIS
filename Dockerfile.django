@@ -1,6 +1,6 @@
 # T-508：文件字型（訂購單、個資同意書）。從官方來源下載並比對 SHA-256，產生和網頁 woff2 同一份的 TTF；
 # fontTools 只在這個建置階段用，執行期映像不多裝套件。產生的字型雜湊和 manifest 不同就建置失敗。
-FROM python:3.12-slim AS document-fonts
+FROM python:3.13-slim AS document-fonts
 WORKDIR /build
 COPY tools/document_fonts/ ./tools/document_fonts/
 COPY static/fonts/document/OFL-*.txt ./static/fonts/document/
@@ -8,7 +8,7 @@ RUN pip install --no-cache-dir -r tools/document_fonts/requirements.txt \
     && python tools/document_fonts/build.py ttf --out /fonts --cache /tmp/document-fonts \
     && rm -rf /tmp/document-fonts /root/.cache
 
-FROM python:3.12-slim
+FROM python:3.13-slim
 
 ARG DJANGO_UID=1000
 ARG DJANGO_GID=1000

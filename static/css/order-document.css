@@ -1,6 +1,6 @@
 /* T-489（使用者 2026-12-09）：車輛訂購單與個資同意書的網頁版面。
-   簽署頁嵌入、瀏覽器列印（@media print，A4）、伺服器 headless Chromium 轉 PDF 存檔共用這一份；
-   存檔時整份內嵌進 HTML（templates/sales/documents/archive.html），讀不到 app.css，所以參數在這裡自己定義
+   簽署頁嵌入、瀏覽器列印（@media print，A4）共用這一份；
+   2.62.x 舊單的快照列印頁把整份內嵌進列印框（templates/sales/documents/signed_print.html），讀不到 app.css，所以參數在這裡自己定義
    （間距、圓角刻度與 app.css 相同），也不引用任何外部資源（字型、圖片）。
    文件是「紙」：不跟著站台深色主題變色，深色模式下仍是白底深字。
    版面依文件本身的寬度（container query）重排：窄於 560px 一組一列，A4 與寬畫面三組一列。 */

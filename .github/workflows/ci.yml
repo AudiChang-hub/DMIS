@@ -221,7 +221,7 @@ jobs:
     name: Django PostgreSQL 檢查
     needs: basics
     if: needs.basics.outputs.app == 'true'
-    # Playwright 不支援在 ubuntu 26.04（ubuntu-latest）安裝 chromium-headless-shell；與瀏覽器檢查 job 相同固定 24.04。
+    # 與瀏覽器檢查 job 相同固定 24.04。T-489 起為了 Chromium 固定；T-516 移除 Chromium 後沿用，不換 OS，避免字型與套件差異。
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     services:
@@ -266,10 +266,6 @@ jobs:
         run: |
           python -m pip install --disable-pip-version-check -r requirements-django.txt
           python -m pip install --disable-pip-version-check tblib
-
-      # T-489：簽署存檔把網頁版文件用 headless Chromium 轉成 PDF，簽署相關測試會真的轉檔；與正式映像一樣只裝 headless shell。
-      - name: Install Chromium headless shell for document PDFs
-        run: python -m playwright install --with-deps --only-shell chromium
 
       # T-508：訂購單、個資同意書的文件字型，和網頁、正式映像同一份（官方來源、比對 SHA-256）；fontTools 裝在獨立 venv。
       - name: Cache document fonts

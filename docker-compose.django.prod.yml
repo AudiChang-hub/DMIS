@@ -21,9 +21,8 @@ x-web-color: &web_color
   env_file:
     - path: .env.django
       required: true
-  # T-489：簽署後在 web 內用 headless Chromium 轉 PDF（一次只轉一份）。開發機量到一次轉檔
-  # Chromium 私有記憶體峰值約 160 MB、5 個程序、約 130 條執行緒（pids_limit 也算執行緒），
-  # 所以由 768m／256 加到 1g／512 留餘裕；部署後以 docker stats 實測再校正。
+  # T-489 為了 web 內的 headless Chromium 轉 PDF，由 768m／256 加到 1g／512。T-514 起簽署改用 reportlab、
+  # T-516 已移除 Chromium；要不要調降另開工作項目，依部署後 docker stats 實測決定。
   mem_limit: 1g
   cpus: 0.75
   pids_limit: 512

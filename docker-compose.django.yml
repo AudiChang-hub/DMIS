@@ -48,7 +48,7 @@ services:
       args:
         DJANGO_UID: "${DJANGO_UID:-1000}"
         DJANGO_GID: "${DJANGO_GID:-1000}"
-    command: python manage.py rqworker ocr documents --worker-class sales.rq_worker.DjangoSimpleWorker --with-scheduler
+    command: python manage.py rqworker ocr --worker-class sales.rq_worker.DjangoSimpleWorker --with-scheduler
     env_file:
       - path: .env.django
         required: false

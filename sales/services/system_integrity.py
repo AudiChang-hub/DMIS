@@ -40,13 +40,10 @@ def build_system_integrity_report():
     """Return the immutable content for the latest completed audit."""
 
     from sales.access.services import unconfigured_accounts
-    from sales.services.signed_pdf import integrity_summary as signed_pdf_integrity_summary
     return {
         "restore_drill": restore_drill_status(),
         # 即時檢查：沒有畫面權限紀錄的啟用帳號（UAT U-09 方案 B）。
         "unconfigured_accounts": list(unconfigured_accounts().filter(is_active=True).order_by("username")),
-        # T-506：簽署後背景產生的存檔 PDF，失敗與等太久的。
-        "signed_pdf": signed_pdf_integrity_summary(),
         "audit_date": AUDIT_COMPLETED_ON,
         "revision": AUDIT_REVISION,
         "conclusion": (

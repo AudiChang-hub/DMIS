@@ -52,6 +52,7 @@ python manage.py test <受影響測試> --noinput
 桌機 1440×900、平板 820×1180、手機 390×844；網址加 `?ui_audit=1` 時檢查根元素 `data-ui-layout-issues=0`。
 檢查鍵盤焦點、選單、彈窗、固定操作列、拖拉替代操作與放大；驗收見 [026 tasks](../../specs/026-django-order-mvp/04-tasks.md)。
 模板字串與 CSS 靜態測試不等於瀏覽器／實體手機、相機、分享、印表機驗收。
+`requirements-django.txt` 不含 Playwright（T-516 起正式映像不裝）；本機跑 `tests/browser`、`tools/ui_audit`、`tools/help_screens`、`tools/tutorials` 前另外 `pip install playwright==1.58.0` 與 `python -m playwright install chromium`（版本同 CI 瀏覽器檢查 job）。
 
 ## 規格與發布
 

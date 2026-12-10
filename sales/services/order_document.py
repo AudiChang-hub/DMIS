@@ -9,7 +9,8 @@ T-514（使用者 2026-12-09 選 A）起，按下簽名時用 reportlab 產生�
 - 內容指紋（`document_signing.contract_terms`、`privacy_terms`）不變。
 
 `display_digest` 是「確認畫面資料摘要」：簽署頁顯示的資料（不含時間、簽名）的 SHA-256，送出時重算比對、記進簽署事件。
-`render_archive_html`／`build_web_pdf`（headless Chromium）只剩 2.62.x 舊單的背景轉檔在用，下一版收掉。
+T-516 收掉 Chromium 背景轉檔（`render_archive_html`／`build_web_pdf`）；2.62.x 舊單的快照列印頁仍用 `document_parts`、
+`inline_stylesheet` 組空白文件。
 欣鈴退稅同意書不在範圍，維持 reportlab PDF。
 """
 import base64
@@ -19,7 +20,6 @@ from dataclasses import dataclass, field
 from types import SimpleNamespace
 
 from django.contrib.staticfiles import finders
-from django.template.loader import render_to_string
 from django.utils import timezone
 
 from sales.services.money import fmt
@@ -365,31 +365,4 @@ def inline_stylesheet():
     path = finders.find(STYLESHEET)
     with open(path, encoding="utf-8") as handle:
         return handle.read()
-
-
-def render_archive_html(order, document, signature=None, version=None):
-    """存檔用的完整 HTML：樣式內嵌、簽名用 data URL，不引用任何外部資源（轉檔時不連網）。"""
-    from sales.services.document_signing import DOCUMENTS
-
-    parts = ["contract_store", "contract_customer"] if document == "contract" else [document]
-    return render_to_string("sales/documents/archive.html", {
-        "order": order,
-        "title": f"{order.number} {DOCUMENTS[document]['label']}",
-        "parts": document_parts(order, parts, version, signature),
-        "stylesheet": inline_stylesheet(),
-    })
-
-
-def build_web_pdf(order, document, signature=None, version=None):
-    """網頁版轉成 PDF（headless Chromium）；訂購單兩聯各自分頁，依頁數切聯的 build_selected_pdf 不用改。"""
-    from sales.services.html_pdf import html_to_pdf
-
-    company = validate_header(order.print_company_snapshot)
-    from sales.services.document_signing import DOCUMENTS
-
-    return html_to_pdf(
-        render_archive_html(order, document, signature, version),
-        title=f"{order.number} {DOCUMENTS[document]['label']}",
-        author=company["legal_name"],
-    )
 

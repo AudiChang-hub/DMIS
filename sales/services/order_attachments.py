@@ -246,19 +246,19 @@ class DocumentSlot:
     view_url: str | None = None
     view_name: str = ""
     delete_url: str | None = None
-    note: str = ""  # T-506：已電子簽署而存檔 PDF 產生中或失敗時，名稱下方的小字
+    note: str = ""  # T-506／T-516：2.62.x 已電子簽署、只有簽署快照時，名稱下方的小字
 
     def accepts(self, filename):
         return Path(filename).suffix.lower() in self.extensions
 
 
 def _signing_slot(order, policy, key, label, field_name, route):
-    from sales.services.signed_pdf import PDF_STATE_TEXT, pdf_state
+    from sales.services.signed_pdf import SNAPSHOT_ONLY_TEXT, pdf_state
 
     stored = getattr(order, field_name)
-    # T-506：存檔 PDF 在背景產生中或失敗時，狀態加註，「查看」改連到簽署快照（只讀）。
+    # T-506／T-516：2.62.x 只有簽署快照、沒有存檔 PDF 時，狀態加註，「查看」改連到簽署快照（只讀）。
     pdf = pdf_state(order, key) if key in ("contract", "privacy") else None
-    note = PDF_STATE_TEXT[pdf["state"]] if pdf else ""
+    note = SNAPSHOT_ONLY_TEXT if pdf else ""
     if getattr(order, f"{field_name}_is_electronic"):
         status, done = "已電子簽署", True
     elif getattr(order, f"has_{field_name}"):

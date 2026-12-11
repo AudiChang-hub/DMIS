@@ -2429,6 +2429,12 @@ class OrderOperationsForm(forms.ModelForm):
             for name in self.OLD_OWNER_BANK_FIELDS:
                 if name in self.fields and self.add_prefix(name) not in self.data:
                     self.fields.pop(name)
+            # 微電車沒有車控與電池合約（T-522），畫面不顯示這組欄位；送出時沒帶到的不寫入，既有資料與確認紀錄保留。
+            order = getattr(self.instance, "order", None)
+            if order is not None and order.is_electric_vehicle and not order.needs_vehicle_control_contract:
+                for name in self.FULFILLMENT_SECTION_FIELDS:
+                    if name in self.fields and self.add_prefix(name) not in self.data:
+                        self.fields.pop(name)
         # 畫面上已有小標「舊車主銀行與帳號」，欄名跟撥款帳戶那組一樣叫「銀行」「匯款帳戶」。
         for name, label in zip(self.OLD_OWNER_BANK_FIELDS, ("銀行", "匯款帳戶")):
             if name in self.fields:
@@ -4103,7 +4109,8 @@ class DeliveryCompletionForm(forms.Form):
             field.widget.attrs.setdefault("class", "form-control")
         self.fields["recipient_phone"].widget.attrs["inputmode"] = "tel"
         # 電動車交車前仍須確認車控與電池合約（2026-10-14 併入交車表單）；交付核對四項拿掉後單獨保留這一勾。
-        if order.is_electric_vehicle:
+        # 微電車沒有車控與電池合約，不出現這一勾（T-522）。
+        if order.needs_vehicle_control_contract:
             profile = getattr(order, "operations", None)
             self.fields["vehicle_control_checked"] = forms.BooleanField(
                 label="已確認車控與電池合約",
@@ -4135,7 +4142,7 @@ class DeliveryCompletionForm(forms.Form):
         now = timezone.now()
         changed = []
         checks = []
-        if order.is_electric_vehicle:
+        if order.needs_vehicle_control_contract:
             checks.append(("vehicle_control", self.cleaned_data.get("vehicle_control_checked")))
         for prefix, checked in checks:
             if checked and not getattr(profile, f"{prefix}_confirmed_at"):

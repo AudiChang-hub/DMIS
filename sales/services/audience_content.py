@@ -5,6 +5,7 @@ from config.release_notes import RELEASES, LEGACY_UPDATES
 # 每個 tuple 內全部權限皆需成立；空 tuple 表示所有已登入人員。
 RELEASE_RULES = {
     ("2.64.0", "新增"): [("order_edit", "internal")],
+    ("2.64.0", "修正"): [("order_list", "internal")],
     ("2.63.2", "改善"): [("form_print", "internal")],
     ("2.63.1", "改善"): [("order_list", "internal")],
     ("2.63.0", "新增"): [("root",)],

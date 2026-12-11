@@ -3132,8 +3132,8 @@ def order_operations(request, pk):
             **order_workspace.payment_ledger_context(order),
             **order_workspace.finance_overview_context(form, profile, order),
             "manual_financial_fields": profile.manual_financial_fields or [],
-            "is_electric": order.vehicle_model.energy_type
-            != VehicleModel.EnergyType.GAS,
+            # 只給車控與電池合約區塊用；微電車沒有車控與電池合約（T-522）。
+            "is_electric": order.needs_vehicle_control_contract,
             "discount_request_form": DiscountRequestForm(
                 initial={"amount": order.discount_requested_amount or None}
             ),

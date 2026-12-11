@@ -51,6 +51,8 @@ class OrderPolishTests(TestCase):
         self.assertIn("已完成", bar)
 
     def test_attachment_cards_pad_their_contents(self):
-        css = (Path(settings.BASE_DIR) / "static/css/app.css").read_text(encoding="utf-8")
+        # T-478 第 4 批：附件區樣式搬到 order-detail.css（只搬不改內容），和 app.css 一起讀。
+        css = "".join((Path(settings.BASE_DIR) / "static/css" / name).read_text(encoding="utf-8")
+                      for name in ("app.css", "order-detail.css"))
         self.assertIn(".section-block.order-files>:not(.section-title){margin-inline:var(--card-pad)}", css)
         self.assertIn(".section-block.order-files{padding-bottom:var(--card-pad)}", css)

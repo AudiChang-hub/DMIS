@@ -113,6 +113,26 @@ BATCHES = {
          "keep": (".dealer-program-directory-table", ".dealer-program-directory-table .inventory-row-action .button",
                   ".dealer-program-directory-table tr", ".dealer-program-directory-table td")},
     ],
+    # 第四批（T-478 方案 A）：訂單頁只在 order_detail.html 用到的步驟——配車、交車、結案、附件、文件、歷程。
+    # 這些 class 只出現在 order_detail.html 與只被它 include 的片段（建單頁、營運資料頁、側邊明細都不會出現），
+    # 所以只有訂單頁要載入 order-detail.css。補助與汰舊、領牌、收入與支出、訂購單留待後續批次。
+    # .slot-row 本身也出現在 inplace-regions.js（公告、型錄編輯等頁也載入），只搬 slot-row__*，.slot-row 留在 app.css。
+    # 注意：template_closure 把 order_detail.html include 的共用片段（_page_back、_side_nav、_order_form_content…）也算成本頁，
+    # 前綴只挑不在這些共用片段裡的 class；PageStylesheetSplitTests 另外檢查每條規則可能符合的頁面都有載入 order-detail.css。
+    "4": [
+        {"css": "order-detail.css", "title": "訂單頁配車、交車、結案、附件、文件、歷程（T-478 自 app.css 搬出）",
+         "prefixes": ("allocation-overview", "allocation-summary", "allocation-lock-note", "allocation-priority-hint",
+                      "allocation-priority-rule", "reallocation-panel", "used-vehicle-confirm",
+                      "delivery-complete", "delivery-completion-actions", "delivery-gate", "delivery-pending",
+                      "delivery-short", "delivery-accessories",
+                      "cancellation-disclosure", "cancellation-panel", "close-panel", "urgent-panel",
+                      "order-file", "slot-group", "slot-list", "slot-row__",
+                      "document-archive-", "document-template-actions", "signed-documents-panel",
+                      "change-", "timeline"),
+         "pages": ("sales/order_detail.html",),
+         # 手機版 .section-title 的 padding-block（app.css 後段同特異度）原本蓋過這兩條的 padding，搬出去會反過來（style_diff 375）。
+         "keep": (".signed-documents-panel__title", ".cancellation-disclosure__form")},
+    ],
 }
 
 

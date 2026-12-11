@@ -74,6 +74,7 @@ IGNORED_READONLY = "只能看，已忽略"
 IGNORED_ORDER_PAGE = "不可修改，已忽略（請到訂單頁修改）"
 IGNORED_NEXT_VERSION = "這一欄還不能匯回，已忽略"
 IGNORED_MULTI_PAYMENT = "這張有多種付款方式，不能用匯回改付款方式或車價，已忽略；請到訂單頁修改"
+IGNORED_MICRO_INSTALLMENT = "這張微電車分期的分期金額大於車價，不能用匯回改付款方式或車價，已忽略；請到訂單頁修改"
 IGNORED_COMMISSION_LOCKED = "已結算台數獎金，歸屬車行已鎖定，已忽略"
 IGNORED_LOCKED = "這張訂單的這一欄已鎖定（由收款、對帳或系統同步），已忽略；請到訂單頁確認"
 
@@ -462,6 +463,9 @@ def _money_lock(order, key, cache):
     """這張訂單的這一欄能不能用回匯改；不能時回傳原因（列在「已忽略」）。依據是訂單頁同一份表單的停用狀態。"""
     if key in SPLIT_KEYS and len(order.payment_splits or []) > 1:
         return IGNORED_MULTI_PAYMENT
+    if key in SPLIT_KEYS and order.installment_beyond_vehicle_price:
+        # 微電車分期金額大於車價（T-521）：車價與分期那筆不相等，改車價不能照單一付款改那一筆，請到訂單頁改。
+        return IGNORED_MICRO_INSTALLMENT
     if FIELD_SECTION[key] == FINANCE:
         field = _finance_form(order, cache).fields.get(key)
         return IGNORED_LOCKED if field is None or field.disabled else ""

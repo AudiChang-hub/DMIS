@@ -165,6 +165,33 @@ def validate_intake_deposit(form, formset, fee_formset):
     form.add_error("deposit_amount", message)
 
 
+def validate_intake_installment_cap(form, formset, fee_formset):
+    """微電車分期金額不可超過總價（T-521）：建單時配件、其他費用還在明細表單裡，跨表單算總價（同確認頁）。
+
+    只檢查付款只有分期、分期金額大於車價的微電車單；影響總價的欄位或明細有錯時先不判斷。"""
+    instance = form.instance
+    if "payment_splits" in form.errors or TOTAL_FIELDS & set(form.errors):
+        return
+    if any(formset.errors) or any(fee_formset.errors) or formset.non_form_errors() or fee_formset.non_form_errors():
+        return
+    data = getattr(form, "cleaned_data", None) or {}
+    model = data.get("vehicle_model")
+    if not (model and model.energy_type == "micro_electric" and instance.payment_type == "installment"):
+        return
+    split = instance.installment_split_amount
+    if split <= _money(instance.vehicle_price):
+        return
+    total = intake_pre_discount_total(form, formset, fee_formset)
+    if total is None:
+        return
+    preview = intake_discount_preview(form, formset, fee_formset)
+    if preview is not None and not discount_error(preview["amount"], preview["before"]):
+        total = preview["after"]
+    if split > total:
+        from sales.forms import micro_installment_cap_error
+        form.add_error("payment_splits", micro_installment_cap_error(split, total, instance.plate_insurance_auto))
+
+
 def apply_intake_discount(order, form, actor_name):
     """建立訂單後以實際明細重新換算並直接核定；超過總價時回傳錯誤訊息、不寫入。"""
     if not intake_discount_requested(form):

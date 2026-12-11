@@ -367,6 +367,12 @@ NON_PERFORMANCE_KEEP_RECIPIENT_ERROR = (
     "這張單已指定台數與傭金歸屬車行，請先在頁首「變更車行」取消指定，才能改成代交車或中獎車。")
 
 
+def micro_installment_cap_error(split, total, hide_total=False):
+    """微電車分期金額超過總價的錯誤（T-521）；牌險照系統試算時不寫總價（客人推算不出試算的牌險，使用者 2026-10-20）。"""
+    head = f"分期金額 ${split:,.0f} 超過這張單的總價" + ("" if hide_total else f" ${total:,.0f}")
+    return head + "。分期金額請填分期公司撥給本店的金額，不是客人向分期公司共還的金額（含利息）。"
+
+
 class SalesOrderForm(forms.ModelForm):
     old_owner_different = old_owner_different_field()
     # 中古車（T-443，使用者 2026-12-07 選方案 A）：車型、車色直接打字，原車牌選填（存進最終車牌，過戶步驟預帶）。
@@ -816,9 +822,35 @@ class SalesOrderForm(forms.ModelForm):
                 and not instance.registration_completed_at):
             instance.final_plate_number = plate
 
+    @staticmethod
+    def _micro_installment_only(model, payment_type, payment_splits):
+        """微電車、付款只有分期（T-521）：這種單的分期金額可以大於車價。"""
+        return bool(
+            model and model.energy_type == VehicleModel.EnergyType.MICRO_ELECTRIC
+            and payment_type == SalesOrder.PaymentType.INSTALLMENT and payment_splits
+            and all(row["method"] == SalesOrder.PaymentSplitMethod.INSTALLMENT for row in payment_splits)
+        )
+
     def _post_clean(self):
         apply_old_owner_different(self)
         super()._post_clean()
+        self._check_micro_installment_cap()
+
+    def _check_micro_installment_cap(self):
+        """微電車分期金額不可超過總價（T-521）：避免把客人向分期公司共還的金額（含利息）誤填成分期金額。
+
+        既有訂單用存好的其他費用與配件算；建單時配件、其他費用還在明細表單裡，由
+        `order_discount.validate_intake_installment_cap` 跨表單檢查。"""
+        order = self.instance
+        if not order.pk or "payment_splits" in self.errors or not order.installment_beyond_vehicle_price:
+            return
+        from sales.services.customer_receivable import installment_customer_part
+
+        part = installment_customer_part(order)
+        if part >= 0:
+            return
+        split = order.installment_split_amount
+        self.add_error("payment_splits", micro_installment_cap_error(split, split + part, order.plate_insurance_auto))
 
     def clean(self):
         data = super().clean()
@@ -924,7 +956,14 @@ class SalesOrderForm(forms.ModelForm):
             data["payment_type"] = self.cleaned_data["payment_type"] = payment_type
             self.errors.pop("payment_type", None)
             amounts = [row["amount"] for row in payment_splits]
-            if not self.fields["vehicle_price"].disabled:
+            # 微電車分期（T-521）：付款只有分期、且分期金額大於送來的車價時，車價維持送來的值（售價），
+            # 超出部分是分期公司代付的其他費用（例：牌險）；其餘（一般車、含現金等多筆）照舊「車價＝明細合計」。
+            submitted = data.get("vehicle_price")
+            keep_price = bool(
+                self._micro_installment_only(model, payment_type, payment_splits) and None not in amounts
+                and submitted is not None and submitted > 0 and sum(amounts) > submitted
+            )
+            if not self.fields["vehicle_price"].disabled and not keep_price:
                 total = Decimal(sum(amounts)) if None not in amounts else None
                 data["vehicle_price"] = self.cleaned_data["vehicle_price"] = total
         elif not data.get("payment_type"):
@@ -998,7 +1037,14 @@ class SalesOrderForm(forms.ModelForm):
                 )
         final_price = data.get("vehicle_price")
         if payment_splits and final_price is not None:
-            if len(payment_splits) == 1:
+            micro_over = (
+                len(payment_splits) == 1
+                and self._micro_installment_only(model, data.get("payment_type"), payment_splits)
+                and payment_splits[0]["amount"] is not None and payment_splits[0]["amount"] > final_price
+            )
+            if micro_over:
+                pass  # 微電車分期金額大於車價（T-521）：分期那筆照填的金額，不改回車價
+            elif len(payment_splits) == 1:
                 payment_splits[0]["amount"] = int(final_price)
             elif sum(row["amount"] for row in payment_splits) != final_price:
                 self.add_error(

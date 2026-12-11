@@ -4785,11 +4785,30 @@ class SalesOrder(TimeStampedModel):
         )
 
     @property
+    def is_micro_installment(self):
+        """微電車分期單（T-521）：分期金額可大於車價，分期列只寫「分期」。"""
+        return bool(
+            self.payment_type == self.PaymentType.INSTALLMENT and self.vehicle_model_id
+            and self.vehicle_model.energy_type == VehicleModel.EnergyType.MICRO_ELECTRIC
+        )
+
+    @property
     def customer_vehicle_split_amount(self):
-        """分期單裡由客人自付的車款（現金／刷卡／匯款各筆）。"""
+        """分期單裡由客人自付的車款（現金／刷卡／匯款各筆）。
+
+        微電車分期單（T-521）的分期金額可大於車價：超出部分是分期公司代付的其他費用（例：牌險），這時為負數，
+        分期外應收＝總價－分期金額、實際車價收入＝撥款＋這個值；其他分期單照舊不小於 0。"""
         if self.payment_type != self.PaymentType.INSTALLMENT:
             return self.vehicle_price or Decimal("0")
-        return max((self.vehicle_price or Decimal("0")) - self.installment_split_amount, Decimal("0"))
+        part = (self.vehicle_price or Decimal("0")) - self.installment_split_amount
+        if part < 0 and self.is_micro_installment:
+            return part
+        return max(part, Decimal("0"))
+
+    @property
+    def installment_beyond_vehicle_price(self):
+        """微電車分期金額超過車價的部分（分期公司代付的其他費用）；其他單為 0。"""
+        return max(-self.customer_vehicle_split_amount, Decimal("0")) if self.is_micro_installment else Decimal("0")
 
     def clear_installment_details(self):
         self.installment_company = ""

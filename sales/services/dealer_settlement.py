@@ -29,7 +29,9 @@ def _installment_fee_terms(order, accessories):
 
     extra = _money(order.registration_extra_fee_total)
     candidates = [
-        ("customer_vehicle", "分期外車款", 1, _money(order.customer_vehicle_split_amount)),
+        # 微電車分期金額大於車價（T-521）：分期外車款是負數＝分期代付的其他費用，換名稱列成減項。
+        ("customer_vehicle", "分期代付其他費用" if order.customer_vehicle_split_amount < 0 else "分期外車款", 1,
+         _money(order.customer_vehicle_split_amount)),
         ("plate_insurance", "牌險費", 1, _money(plate_insurance_charged(order)) - extra),
         ("plate_selection", "選號費", 1, extra),
         ("other_fees", "其他費用", 1, _money(order.other_fee_total)),

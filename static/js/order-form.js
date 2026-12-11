@@ -707,6 +707,13 @@
     const methods = JSON.parse(store.dataset.splitMethods || "[]");
     const labelOf = value => methods.find(method => method.value === value)?.label || value;
     const priceLocked = root.hasAttribute("data-price-locked");
+    const hint = root.querySelector("[data-payment-splits-hint]");
+    if (hint) hint.dataset.defaultHint = hint.textContent;
+    // 微電車分期（T-521）：付款只有分期、金額大於售價時，車價維持售價，超出部分是分期公司代付的其他費用（例：牌險）。
+    // 比對基準：既有訂單用開頁時存的車價（改過的成交價不會被開頁改掉），換車型或付款方式重新帶售價後改用售價；
+    // 新單用售價版本，售價還沒讀到前先用頁面上的車價。
+    const savedVehiclePrice = Number(vehiclePrice.value || 0) || 0;
+    let microBase = editingOrderId && savedVehiclePrice > 0 ? savedVehiclePrice : null;
     let rows = [];
     try {
       rows = JSON.parse(store.value || "[]");
@@ -741,9 +748,15 @@
       if (noVehiclePrice()) return;
       const amounts = rows.map(amountOf);
       const total = amounts.includes(null) ? null : amounts.reduce((sum, value) => sum + value, 0);
-      totalOutput.textContent = total === null ? "—" : formatMoney(total);
+      const micro = vehicleEnergyType?.value === "micro_electric";
+      if (hint) hint.textContent = micro ? hint.dataset.microHint : hint.dataset.defaultHint;
+      const systemPrice = microBase ?? (savedVehiclePrice > 0 ? savedVehiclePrice : null);
+      const microOver = micro && rows.every(row => row.method === "installment")
+        && total !== null && systemPrice !== null && total > systemPrice;
+      totalOutput.textContent = total === null ? "—"
+        : microOver ? `${formatMoney(systemPrice)}（分期另含車價以外費用 ${formatMoney(total - systemPrice)}）` : formatMoney(total);
       root.classList.toggle("payment-splits--multiple", rows.length > 1);
-      const nextPrice = total === null ? "" : String(total);
+      const nextPrice = total === null ? "" : String(microOver ? systemPrice : total);
       if (vehiclePrice.value !== nextPrice) {
         vehiclePrice.value = nextPrice;
         if (notify) vehiclePrice.dispatchEvent(new Event("input", {bubbles: true}));
@@ -824,6 +837,7 @@
     write({notify: false});
     return {
       applyRecommended(price, force) {
+        if (force || !editingOrderId || microBase === null) microBase = Number(price);
         // 只有一筆時跟著售價走（預設現金帶現金價、改成分期帶分期價）；多筆由人工分配，不覆蓋。
         if (rows.length === 1 && (force || rows[0].amount === "")) {
           rows[0].amount = String(price);
@@ -2617,9 +2631,13 @@
     const typedPlate = amountOf("id_plate_insurance_fee");
     const platePending = typedPlate == null && !installment;
     const vehicle = amountOf("id_vehicle_price");
-    const financed = installment ? Math.min(installmentFinancedAmount(), vehicle || 0) : 0;
+    // 微電車分期（T-521）：分期金額可大於車價，超出部分抵掉其他費用（自付車款為負，列「分期代付其他費用」）。
+    const microInstallment = installment && vehicleEnergyType?.value === "micro_electric";
+    const financed = installment
+      ? (microInstallment ? installmentFinancedAmount() : Math.min(installmentFinancedAmount(), vehicle || 0)) : 0;
     const values = {
-      vehicle: installment ? Math.max((vehicle || 0) - financed, 0) : vehicle,
+      vehicle: installment
+        ? (microInstallment ? (vehicle || 0) - financed : Math.max((vehicle || 0) - financed, 0)) : vehicle,
       plate: typedPlate == null && installment ? 0 : typedPlate,
       accessories: accessoryPurchaseTotal(),
     };
@@ -2631,7 +2649,7 @@
     values.sum = Object.values(values).reduce((sum, value) => sum + (value || 0), 0);
     values.financed = financed;
     const shown = {
-      vehicle: !installment || values.vehicle > 0,
+      vehicle: !installment || values.vehicle !== 0,
       selection: showSelection,
       opening: installment,
       other: installment && values.other > 0,
@@ -2639,7 +2657,8 @@
     Object.entries(shown).forEach(([key, visible]) => {
       intakeTotals.querySelector(`[data-intake-total-cell="${key}"]`).hidden = !visible;
     });
-    intakeTotals.querySelector("[data-intake-total-vehicle-label]").textContent = installment ? "自付車款" : "車價";
+    intakeTotals.querySelector("[data-intake-total-vehicle-label]").textContent = installment
+      ? (values.vehicle < 0 ? "分期代付其他費用" : "自付車款") : "車價";
     // 第一個看得到的格子不放「＋」；欄數跟著格數走，超過三格時窄卡片改逐行明細（order-wizard.css）。
     const grid = intakeTotals.querySelector(".intake-totals__grid");
     const addends = [...grid.querySelectorAll(".intake-totals__cell:not(.intake-totals__cell--sum)")].filter(cell => !cell.hidden);
@@ -2647,6 +2666,17 @@
     grid.style.setProperty("--totals-cols", String(addends.length));
     grid.toggleAttribute("data-totals-wide", addends.length > 3);
     intakeTotals.querySelector("[data-intake-financed]").hidden = !installment;
+    // 微電車分期只寫「分期」與金額，不寫由誰支付（T-521，使用者 2026-12-10）；一般車照舊。
+    const financedLabel = intakeTotals.querySelector(".intake-totals__financed-label");
+    const financedNote = intakeTotals.querySelector(".intake-totals__financed-note");
+    if (financedLabel) {
+      financedLabel.dataset.defaultText ??= financedLabel.textContent;
+      financedLabel.textContent = microInstallment ? "分期" : financedLabel.dataset.defaultText;
+    }
+    if (financedNote) {
+      financedNote.dataset.defaultText ??= financedNote.textContent;
+      financedNote.textContent = microInstallment ? "不算在上面的合計" : financedNote.dataset.defaultText;
+    }
     const sumLabel = installment ? "分期外應收" : showSelection ? "四項合計" : "三項合計";
     intakeTotals.querySelector("[data-intake-total-label]").textContent = platePending ? "合計（牌險另計）" : sumLabel;
     intakeTotals.querySelector("[data-intake-total-note-text]").textContent = installment

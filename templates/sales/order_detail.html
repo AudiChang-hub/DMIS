@@ -83,7 +83,9 @@
 {# 存檔失敗提示列（T-130 第 2 層）：固定在頁面上方，重試成功或放棄修改後才消失。 #}
 <div class="save-alert" data-save-alert role="alert" hidden>
   <span class="save-alert__icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18"><path d="M10 3.2 18 17H2z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10 8v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="10" cy="14.4" r="1" fill="currentColor"/></svg></span>
-  <div class="save-alert__body"><strong data-save-alert-title></strong><p data-save-alert-text></p></div>
+  <div class="save-alert__body"><strong data-save-alert-title></strong><p data-save-alert-text></p>
+    {# 登入逾時才顯示（T-524）：另開分頁登入，本頁的輸入不丟；登入後回來按「重試」。 #}
+    <a class="save-alert__login" data-save-login href="{% url 'login' %}" target="_blank" rel="noopener" hidden>重新登入<span class="visually-hidden">（另開分頁）</span><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6.5 3.5H3.5v9h9v-3M9.5 2.5h4v4M13.5 2.5 7.5 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
   <div class="save-alert__actions">
     <button type="button" class="save-alert__retry" data-save-retry>重試</button>
     <button type="button" class="save-alert__link" data-save-goto>前往修正</button>

@@ -761,3 +761,78 @@ class PageStylesheetSplitTests(SimpleTestCase):
             self.assertEqual([rule for rule in moved if rule in app], [], css)
             for page in pages:
                 self.assert_split_files_lead_head(page)
+
+    # T-478 方案 A 第 4 批：訂單頁專用樣式搬到 order-detail.css（配車、交車、結案、附件、文件、歷程），只由訂單頁載入。
+    ORDER_DETAIL_PAGES = ("sales/order_detail.html",)
+
+    def test_order_detail_stylesheet_loads_first_and_rules_left_app_css(self):
+        app = (CSS_DIR / "app.css").read_text(encoding="utf-8").replace("\r\n", "\n")
+        module = (CSS_DIR / "order-detail.css").read_text(encoding="utf-8").replace("\r\n", "\n")
+        moved = [line.strip() for line in module.splitlines() if line.strip().endswith("}") and "{" in line]
+        self.assertTrue(moved)
+        self.assertEqual([rule for rule in moved if rule in app], [])
+        link = re.compile(r"{% block head %}<link rel=\"stylesheet\" href=\"{% static 'css/order-detail\.css' %}\">")
+        for page in self.ORDER_DETAIL_PAGES:
+            text = (TEMPLATES / page).read_text(encoding="utf-8")
+            self.assertRegex(text, link, page)
+            self.assertRegex(text[:text.index("{% block head %}")], r"{%\s*load\s[^%]*\bstatic\b", page)
+
+    def test_pages_using_order_detail_classes_load_it(self):
+        """order-detail.css 每條選擇器（逗號分開的每一段）可能符合的頁面，都要載入 order-detail.css。
+        一段選擇器要括號外的 class 全部到齊才會符合，所以可能符合的頁面＝這些 class 各自出現的頁面取交集。
+        class 出現在模板就往上追 include 到沒有被別人 include 的模板（入口頁，含由程式直接渲染、再用 JS 塞進別頁的片段）；
+        出現在 JS 就追到載入它的模板。"""
+        module = re.sub(r"/\*.*?\*/", "", (CSS_DIR / "order-detail.css").read_text(encoding="utf-8"), flags=re.S)
+        parts = []
+        for prelude in re.findall(r"([^{}]+)\{", module):
+            if prelude.strip().startswith("@"):
+                continue
+            depth, current = 0, ""
+            for char in prelude + ",":
+                depth += {"(": 1, ")": -1}.get(char, 0)
+                if char == "," and depth == 0:
+                    parts.append(current); current = ""
+                else:
+                    current += char
+        outside = [re.sub(r"\([^()]*(?:\([^()]*\)[^()]*)*\)", "", part) for part in parts]
+        required = [set(re.findall(r"\.([A-Za-z_][\w-]*)", part)) for part in outside]
+        self.assertTrue(required)
+        self.assertEqual([part.strip() for part, classes in zip(parts, required) if not classes], [])
+        templates = dict(template_files())
+        parents = {}
+        for name, text in templates.items():
+            for child in re.findall(r"{%\s*include\s+[\"']([^\"']+)[\"']", text):
+                parents.setdefault(child, set()).add(name)
+
+        def roots(name, seen=()):
+            if name in seen:
+                return set()
+            above = parents.get(name, set())
+            return {name} if not above else set().union(*(roots(parent, (*seen, name)) for parent in above))
+
+        def uses(text, cls):
+            return re.search(r"(?<![\w-])" + re.escape(cls) + r"(?![\w-])", text)
+
+        scripts = {path.name: path.read_text(encoding="utf-8") for path in Path("static/js").glob("*.js")}
+        cache = {}
+
+        def pages_using(cls):
+            if cls not in cache:
+                pages = set()
+                for name, text in templates.items():
+                    if uses(text, cls):
+                        pages |= roots(name)
+                for script, text in scripts.items():
+                    if uses(text, cls):
+                        for name, page_text in templates.items():
+                            if re.search(r"static\s+'js/" + re.escape(script) + "'", page_text):
+                                pages |= roots(name)
+                cache[cls] = pages
+            return cache[cls]
+
+        missing = set()
+        for part, classes in zip(parts, required):
+            for page in set.intersection(*(pages_using(cls) for cls in classes)):
+                if "css/order-detail.css" not in templates.get(page, ""):
+                    missing.add(f"{' '.join(part.split())}: {page}")
+        self.assertEqual(sorted(missing), [])

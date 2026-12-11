@@ -5102,10 +5102,10 @@ class OrderFlowTests(TestCase):
         self.assertIn('"暫時無法檢查更新，請稍後再試。", "error"', script)
 
     def test_allocation_summary_uses_responsive_overview_spacing(self):
-        css = (
-            __import__("pathlib").Path("static/css/app.css").read_text(
-                encoding="utf-8"
-            )
+        # T-478 第 4 批：配車摘要樣式搬到 order-detail.css（只搬不改內容），和 app.css 一起讀。
+        css = "".join(
+            __import__("pathlib").Path("static/css", name).read_text(encoding="utf-8")
+            for name in ("app.css", "order-detail.css")
         )
 
         self.assertIn(

@@ -249,7 +249,7 @@
 .save-alert__body p { margin: 2px 0 0; color: var(--save-alert-ink-soft); font-size: var(--text-sm); line-height: 1.45; }
 /* 登入逾時的「重新登入」連結（T-524）：放在說明文字下方，另開分頁，不佔操作鍵的位置。 */
 .save-alert__login {
-  display: inline-flex; align-items: center; gap: 4px; min-height: 28px; margin-top: 2px; border-radius: 4px;
+  display: inline-flex; align-items: center; gap: var(--space-1); min-height: 28px; margin-top: 2px; border-radius: var(--radius-xs);
   color: var(--save-alert-ink); font-size: var(--text-sm); font-weight: 700; text-decoration: underline; text-underline-offset: 3px;
 }
 .save-alert__login:hover { text-decoration-thickness: 2px; }

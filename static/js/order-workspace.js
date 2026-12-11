@@ -39,6 +39,17 @@
   // 只有我方寫好的中文說明（known）才原樣顯示，其他都換成白話說明。
   const failureKind = (error, online = true) => error?.name === 'AbortError' ? 'timeout'
     : error?.network || !online ? 'network' : error?.known ? 'known' : 'other';
+  // 存檔回應不是 JSON（T-524）：@login_required 回 302 導到登入頁，fetch 自動跟隨後拿到登入頁 HTML。
+  // 只有「被導到」登入頁路徑才說登入逾時；403（權限或 CSRF）、404 等無法確定原因，維持原句。登入頁路徑由頁面的登入連結提供，不猜。
+  const nonJsonText = '登入狀態或權限可能已變更。您的輸入仍保留，請另開頁面確認後再試。';
+  const loginExpiredText = '登入已逾時，請重新登入後再試。您的輸入仍保留。';
+  const loginExpired = (response, loginPath) => {
+    if (!loginPath || !response?.redirected || !response.url) return false;
+    try { return new URL(response.url).pathname === loginPath; } catch { return false; }
+  };
+  const saveNonJsonText = (response, loginPath) => (loginExpired(response, loginPath) ? loginExpiredText : nonJsonText);
+  // 重新登入會換新 CSRF 安全碼（Django rotate_token），頁面上表單的舊安全碼再送會被擋（403）；重試時改用目前 cookie 的。
+  const csrfCookie = cookie => (String(cookie || '').split(/;\s*/).find(part => part.startsWith('csrftoken=')) || '').slice('csrftoken='.length);
   const listFields = labels => labels.length ? labels.map(label => `「${label}」`).join('、') : '這一區的修改';
   const offlineText = labels => `網路中斷，${listFields(labels)}還沒存。恢復連線後會自動補存，請先不要關閉或重新整理頁面。`;
   // 存檔回 5xx（T-461）：Django 有回應就帶 X-Request-ID，代表程式錯誤，重試或等待都不會好，附查修編號與時間供對照 log；
@@ -88,7 +99,7 @@
       node.querySelectorAll('.is-due > span:not(.is-refund)').forEach(item => { item.hidden = overpaid; });
     });
   };
-  if (typeof module !== 'undefined') module.exports = {canonical, decision, snapshot, rowPlan, identity, remoteValues, failureKind, listFields, offlineText, unavailableText, serverFailureText, serverFailure, shownError, swapVehicleCostCard, saveNowState, saveNowAction, waitsForInput, showReceiptRefund};
+  if (typeof module !== 'undefined') module.exports = {canonical, decision, snapshot, rowPlan, identity, remoteValues, failureKind, loginExpired, saveNonJsonText, csrfCookie, listFields, offlineText, unavailableText, serverFailureText, serverFailure, shownError, swapVehicleCostCard, saveNowState, saveNowAction, waitsForInput, showReceiptRefund};
   if (typeof document === 'undefined') return;
   const root = document.querySelector('[data-order-workspace]');
   if (!root) return;
@@ -637,6 +648,10 @@
   let leaveTarget = '';
   const chips = [...document.querySelectorAll('[data-save-chip]')];
   const alertBar = document.querySelector('[data-save-alert]');
+  // 登入逾時（T-524）：提示列的「重新登入」連結另開分頁；登入後回來按重試，送出前換用新的安全碼。
+  const loginLink = alertBar?.querySelector('[data-save-login]');
+  const loginPath = loginLink ? new URL(loginLink.href, location.href).pathname : '';
+  let sessionLost = false;
   const stepTitle = form => {
     const step = form.closest('[data-step-key]');
     const title = step?.querySelector('.order-step__header h2, .order-step__header strong')?.textContent
@@ -667,6 +682,7 @@
     alertBar.querySelector('[data-save-alert-title]').textContent = sections.length === 1
       ? `「${sections[0]}」有修改沒存到` : `${sections.length} 個地方有修改沒存到`;
     alertBar.querySelector('[data-save-alert-text]').textContent = [...new Set(entries.map(([, reason]) => reason))].join(' ');
+    if (loginLink) loginLink.hidden = !entries.some(([, reason]) => reason === loginExpiredText);
     alertBar.hidden = false;
   }
   // ---- 「儲存配件」鍵（T-468）：只作用在 [data-workspace-save-now]，其他區塊的自動存行為不變 ----
@@ -910,12 +926,20 @@
       renderSaveState();
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 45000);
+      if (sessionLost) {
+        const token = csrfCookie(document.cookie);
+        const csrf = form.querySelector('input[name="csrfmiddlewaretoken"]');
+        if (token && csrf) csrf.value = token;
+      }
       try {
         const response = await fetch(form.action || location.href, {method: 'POST', body: new FormData(form), headers: {'X-Order-Workspace': '1', 'Accept': 'application/json'}, signal: controller.signal})
           .catch(error => { if (error.name !== 'AbortError') error.network = true; throw error; });
         const known = text => Object.assign(new Error(text), {known: true});
         if (response.status >= 500) throw serverFailure(response.status, response.headers.get('X-Request-ID'), clock());
-        if (!response.headers.get('Content-Type')?.includes('application/json')) throw known('登入狀態或權限可能已變更。您的輸入仍保留，請另開頁面確認後再試。');
+        if (!response.headers.get('Content-Type')?.includes('application/json')) {
+          if (loginExpired(response, loginPath)) sessionLost = true;
+          throw known(saveNonJsonText(response, loginPath));
+        }
         const payload = await response.json().catch(() => { throw known('系統回應不完整，這一區可能還沒存。請重新整理頁面核對。'); });
         if (!response.ok || !payload.ok) {
           const entries = Object.entries(payload.errors || {});

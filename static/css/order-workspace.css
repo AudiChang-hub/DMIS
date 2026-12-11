@@ -247,6 +247,14 @@
 .save-alert__icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--save-alert-veil); }
 .save-alert__body strong { display: block; font-size: var(--text-sm-plus); line-height: 1.35; }
 .save-alert__body p { margin: 2px 0 0; color: var(--save-alert-ink-soft); font-size: var(--text-sm); line-height: 1.45; }
+/* 登入逾時的「重新登入」連結（T-524）：放在說明文字下方，另開分頁，不佔操作鍵的位置。 */
+.save-alert__login {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 28px; margin-top: 2px; border-radius: 4px;
+  color: var(--save-alert-ink); font-size: var(--text-sm); font-weight: 700; text-decoration: underline; text-underline-offset: 3px;
+}
+.save-alert__login:hover { text-decoration-thickness: 2px; }
+.save-alert__login:focus-visible { outline: 2px solid var(--save-alert-ink); outline-offset: 2px; }
+.save-alert__login[hidden] { display: none; }
 .save-alert__actions { display: flex; align-items: center; gap: var(--space-1); }
 .save-alert__retry {
   min-height: 36px; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-pill);

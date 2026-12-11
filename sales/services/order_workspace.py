@@ -155,7 +155,8 @@ def finance_context(request, order):
         'payment_formset': payment_formset_for(order),
         'receipt_summary': summary,
         'manual_financial_fields': profile.manual_financial_fields or [],
-        'is_electric': order.vehicle_model.energy_type != 'gas',
+        # 只給車控與電池合約區塊用；微電車沒有車控與電池合約（T-522）。
+        'is_electric': order.needs_vehicle_control_contract,
         'discount_request_form': DiscountRequestForm(initial={'amount': order.discount_requested_amount or None}),
         'discount_decision_form': DiscountDecisionForm(initial={'decision': 'approve'}),
         'discount_note_form': DiscountNoteForm(initial={'discount_internal_note': order.discount_internal_note}),

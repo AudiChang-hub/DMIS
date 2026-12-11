@@ -4480,6 +4480,13 @@ class SalesOrder(TimeStampedModel):
         return bool(self.vehicle_model_id and self.vehicle_model.energy_type != VehicleModel.EnergyType.GAS)
 
     @property
+    def needs_vehicle_control_contract(self):
+        """有車控與電池合約：電動車但不含微型電動二輪車（使用者 2026-12-11 T-522：微電車沒有車控與電池合約）。
+
+        只用於交車前確認的車控與電池合約區塊與交車閘門；信封、車身號碼等其他電車用途照舊看 is_electric_vehicle。"""
+        return self.is_electric_vehicle and self.vehicle_model.energy_type != VehicleModel.EnergyType.MICRO_ELECTRIC
+
+    @property
     def imported_balance(self):
         """Excel 匯入、尚未完成的訂單：總應付、已收與尾款剩餘（畫面顯示用）。"""
         from sales.services.imported_balance import imported_due
@@ -4508,7 +4515,7 @@ class SalesOrder(TimeStampedModel):
         if self.discount_status == self.DiscountStatus.PENDING:
             blockers.append("折扣申請尚待確認，確認或退回後才能交車。")
         profile = getattr(self, "operations", None) if include_prep else None
-        if include_prep and self.is_electric_vehicle and not (profile and profile.vehicle_control_confirmed_at):
+        if include_prep and self.needs_vehicle_control_contract and not (profile and profile.vehicle_control_confirmed_at):
             blockers.append("電動車須先在「交車前確認」勾選「車控與電池合約已確認」。")
         # 「贈品與履約已確認」不再是交車條件（使用者 2026-10-21 T-57）；配件與贈品在交付核對一起勾選。
         from sales.services.payment_summary import payment_summary

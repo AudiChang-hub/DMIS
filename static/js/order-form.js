@@ -446,6 +446,7 @@
   const installmentPicker = DmisInstallmentPicker.create({
     endpoint: installmentPlanEndpoint, vehicleModel, paymentType,
     orderId: editingOrderId, hint: installmentPlanHint, installmentPrice,
+    monthlyRequired: () => vehicleEnergyType.value === "micro_electric",  // T-521：微電車自訂分期每期金額必填、不帶預設
   });
   const loadInstallmentPlanOptions = options => installmentPicker.load(options);
 

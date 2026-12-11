@@ -366,6 +366,8 @@ NON_PERFORMANCE_RECIPIENT_ERROR = "代交車、中獎車不能指定台數與傭
 NON_PERFORMANCE_KEEP_RECIPIENT_ERROR = (
     "這張單已指定台數與傭金歸屬車行，請先在頁首「變更車行」取消指定，才能改成代交車或中獎車。")
 
+MICRO_CUSTOM_MONTHLY_ERROR = "微電車自訂分期請填每期金額（照分期公司給的每期金額填）。"
+
 
 def micro_installment_cap_error(split, total, hide_total=False):
     """微電車分期金額超過總價的錯誤（T-521）；牌險照系統試算時不寫總價（客人推算不出試算的牌險，使用者 2026-10-20）。"""
@@ -984,11 +986,21 @@ class SalesOrderForm(forms.ModelForm):
                     if data.get(field_name) in (None, ""):
                         data[field_name] = value
                         self.cleaned_data[field_name] = value
+            # 微電車自訂分期（T-521，使用者 2026-12-11）：每期金額照分期公司給的填（含息，系統算不出來），留空或 0 都擋。
+            micro_custom_monthly = bool(
+                data.get("installment_custom") and model
+                and model.energy_type == VehicleModel.EnergyType.MICRO_ELECTRIC
+                and (data.get("installment_monthly") in (None, "") or data["installment_monthly"] <= 0)
+            )
+            if micro_custom_monthly:
+                self.add_error("installment_monthly", MICRO_CUSTOM_MONTHLY_ERROR)
             for field_name in installment_fields:
-                if data.get(field_name) in (None, ""):
+                if data.get(field_name) in (None, "") and not (micro_custom_monthly and field_name == "installment_monthly"):
                     self.add_error(field_name, "選擇分期付款時，此欄位為必填。")
             if data.get("installment_custom"):
                 for field_name in ("installment_periods", "installment_monthly"):
+                    if micro_custom_monthly and field_name == "installment_monthly":
+                        continue
                     if data.get(field_name) is not None and data[field_name] <= 0:
                         self.add_error(field_name, "自訂分期的期數與每期金額必須大於零。")
                 if data.get("installment_opening_fee") is not None and data["installment_opening_fee"] < 0:

@@ -120,10 +120,10 @@ def build_rows(parts):
         rows += deductions
     rows.append(LedgerRow("總價", "total", parts.total))
     if parts.financed:
-        # 微電車分期單（T-521，使用者 2026-12-10）：只寫「分期」與金額、不加說明；分期大於車價時分期外應收註明餘款。
+        # 微電車分期單（T-521，使用者 2026-12-10）：只寫「分期」與金額、不加說明；分期大於車價時分期外應收註明「餘款」（不寫付款方式，使用者 2026-12-11）。
         beyond = parts.micro and parts.financed > _money(parts.vehicle_price)
         rows.append(LedgerRow(MICRO_SPLIT_LABEL if parts.micro else SPLIT_LABEL, "minus", -parts.financed))
-        rows.append(LedgerRow("分期外應收", "total", parts.receivable, hint="餘款，現金付" if beyond else ""))
+        rows.append(LedgerRow("分期外應收", "total", parts.receivable, hint="餘款" if beyond else ""))
     if parts.deposit:
         rows.append(LedgerRow("已收訂金", "minus", -parts.deposit,
                               hint=parts.deposit_date.strftime("%Y-%m-%d") if parts.deposit_date else ""))

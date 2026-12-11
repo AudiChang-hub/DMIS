@@ -96,11 +96,11 @@ def vehicle_text(model):
 
 def payment_lines(order):
     """「付款方式」格。微電車分期金額大於車價時（T-521，使用者 2026-12-10）寫出分期金額與餘款（＝分期外應收），
-    例「分期 $50,000」「餘款現金 $2,100」；其他單照舊逐筆列。"""
+    例「分期 $50,000」「餘款 $2,100」（不寫付款方式，使用者 2026-12-11）；其他單照舊逐筆列。"""
     if order.installment_beyond_vehicle_price:
         from sales.services.customer_receivable import installment_customer_part
 
-        return [f"分期 ${money(order.installment_split_amount)}", f"餘款現金 ${money(installment_customer_part(order))}"]
+        return [f"分期 ${money(order.installment_split_amount)}", f"餘款 ${money(installment_customer_part(order))}"]
     return list(order.payment_split_lines)
 
 

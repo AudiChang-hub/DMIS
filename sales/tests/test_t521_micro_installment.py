@@ -12,7 +12,7 @@ from decimal import Decimal
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from sales.forms import OrderEditForm
+from sales.forms import MICRO_CUSTOM_MONTHLY_ERROR, OrderEditForm
 from sales.models import OrderOperationsProfile, PaymentRecord, SalesOrder, SalesSource, VehicleModel, VehiclePriceVersion
 from sales.services.contract_ledger import contract_ledger
 from sales.services.customer_receivable import installment_customer_part, installment_payable
@@ -78,7 +78,7 @@ class MicroInstallmentAmountsTests(MicroInstallmentFixtures):
         self.assertIn(("牌險費", "charge", Decimal("2300"), ""), rows)
         self.assertIn(("總價", "total", Decimal("52100"), ""), rows)
         self.assertIn(("分期", "minus", Decimal("-50000"), ""), rows)
-        self.assertIn(("分期外應收", "total", Decimal("2100"), "餘款，現金付"), rows)
+        self.assertIn(("分期外應收", "total", Decimal("2100"), "餘款"), rows)  # 2026-12-11：不寫付款方式
         self.assertEqual(rows[-1][:3], ("尾款", "due", Decimal("1000")))
         self.assertNotIn("應收調整", [row[0] for row in rows])
         self.assertFalse([row for row in rows if "分期公司" in row[0] or "分期公司" in row[3]])
@@ -115,7 +115,7 @@ class MicroInstallmentAmountsTests(MicroInstallmentFixtures):
         from sales.services.order_document import info_fields, payment_fields
         order = self.order()
         fields = {field.label: field.lines for field in info_fields(order)}
-        self.assertEqual(fields["付款方式"], ["分期 $50,000", "餘款現金 $2,100"])
+        self.assertEqual(fields["付款方式"], ["分期 $50,000", "餘款 $2,100"])  # 2026-12-11：不寫付款方式
         self.assertEqual(fields["分期資訊"], ["和潤／24 期／每期 $2,183／客人向分期公司共還 $52,392"])
         legacy = {field.label: field.lines for field in payment_fields(order)}
         self.assertEqual(legacy["分期金額"], ["$50,000"])
@@ -192,6 +192,41 @@ class MicroInstallmentAmountsTests(MicroInstallmentFixtures):
         self.assertEqual(sum(term["sign"] * term["amount"] for term in settlement["terms"]), settlement["total"])
 
 
+class MicroCustomMonthlyRequiredTests(MicroInstallmentFixtures):
+    """2026-12-11 使用者決定：微電車自訂分期的每期金額留空必填，不帶「分期金額÷期數」預設；留空或 0 都擋。"""
+
+    def test_blank_or_zero_monthly_is_blocked_with_micro_message(self):
+        for value in ("", "0"):
+            errors = self.errors(**custom_installment(installment_monthly=value))
+            self.assertEqual(errors["installment_monthly"], [MICRO_CUSTOM_MONTHLY_ERROR], value)
+        self.assertFalse(SalesOrder.objects.exists())
+
+    def test_filled_monthly_is_saved_as_typed(self):
+        order = self.order()
+        self.assertEqual(order.installment_monthly, Decimal("2183"))
+
+    def test_order_page_blocks_clearing_monthly(self):
+        from sales.order_exchange.reimport import _payload
+        order = self.order()
+        data = _payload(OrderEditForm(instance=order))
+        data["installment_monthly"] = ""
+        form = OrderEditForm(data=data, instance=SalesOrder.objects.get(pk=order.pk))
+        self.assertFalse(form.is_valid())
+        self.assertEqual(form.errors["installment_monthly"], [MICRO_CUSTOM_MONTHLY_ERROR])
+
+    def test_model_plan_option_still_fills_monthly(self):
+        self.plan()
+        order = self.order(installment_custom="", installment_monthly="", installment_company="和潤")
+        self.assertEqual(order.installment_monthly, Decimal("3000"))
+
+    def test_gas_custom_monthly_keeps_existing_messages(self):
+        VehicleModel.objects.filter(pk=self.model.pk).update(energy_type=VehicleModel.EnergyType.GAS)
+        errors = self.errors(**custom_installment(("installment", 49800), installment_monthly=""))
+        self.assertEqual(errors["installment_monthly"], ["選擇分期付款時，此欄位為必填。"])
+        errors = self.errors(**custom_installment(("installment", 49800), installment_monthly="0"))
+        self.assertEqual(errors["installment_monthly"], ["自訂分期的期數與每期金額必須大於零。"])
+
+
 class GasInstallmentUnchangedTests(TestCase):
     """一般車（油車）同樣輸入：照舊車價＝明細合計，分期列與預計撥款都不變。"""
     image = split_tests.PaymentSplitTests.image
@@ -244,13 +279,19 @@ class MicroWizardConfirmTests(TestCase):
         draft = self.walk_to("confirm", **changes)
         rows, summary = self.confirm_amounts(draft)
         self.assertIn(("minus", "分期", "−$50,000"), rows)
-        self.assertIn(("total", "分期外應收餘款，現金付", "$2,100"), rows)
+        self.assertIn(("total", "分期外應收餘款", "$2,100"), rows)
         self.assertNotIn("分期公司付", summary)
         self.post("confirm", action="submit", draft=draft, **changes)
         order = SalesOrder.objects.get()
         self.assertEqual(order.vehicle_price, Decimal("49800"))
         submitted, _html = self.submitted_rows(order)
         self.assertEqual(submitted, rows)
+
+    def test_blank_monthly_blocks_vehicle_step(self):
+        response = self.post("vehicle", **custom_installment(installment_monthly=""))
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(MICRO_CUSTOM_MONTHLY_ERROR, response.content.decode())
+        self.assertFalse(SalesOrder.objects.exists())
 
     def test_installment_above_total_returns_to_vehicle_step(self):
         # 每一步都驗整張單：第 1 步按「下一步」就擋下，錯誤顯示在付款方式旁。

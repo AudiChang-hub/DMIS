@@ -25,9 +25,12 @@ def _validate_draft(request, draft, reception):
     form.is_valid()
     formset.is_valid()
     fee_formset.is_valid()
-    from sales.services.order_discount import validate_intake_deposit, validate_intake_discount
+    from sales.services.order_discount import (
+        validate_intake_deposit, validate_intake_discount, validate_intake_installment_cap,
+    )
     validate_intake_discount(form, formset, fee_formset)
     validate_intake_deposit(form, formset, fee_formset)
+    validate_intake_installment_cap(form, formset, fee_formset)
     grouped = wizard.collect_step_errors(form, {"accessories": formset, "other_fees": fee_formset})
     return form, formset, fee_formset, grouped
 
@@ -287,7 +290,9 @@ def confirm_amounts(form, formset, fee_formset):
     yuan = lambda value: f"{value:,.0f} 元"
     rows = [(f"總價{note}", yuan(total), False)]
     if financed:
-        rows += [("車價分期金額", yuan(financed), False), (f"分期外應收{note}", yuan(receivable), False)]
+        model = form.cleaned_data.get("vehicle_model")
+        label = "分期金額" if model and model.energy_type == "micro_electric" else "車價分期金額"  # T-521
+        rows += [(label, yuan(financed), False), (f"分期外應收{note}", yuan(receivable), False)]
     rows += [("已收訂金", yuan(deposit), False), (f"尾款{note}", yuan(balance), True)]
     return "rows", rows
 

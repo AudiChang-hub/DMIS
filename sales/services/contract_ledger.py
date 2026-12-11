@@ -14,7 +14,7 @@ from datetime import date
 from decimal import Decimal
 
 from sales.services.money import or_default
-from sales.services.payment_summary import SPLIT_LABEL
+from sales.services.payment_summary import MICRO_SPLIT_LABEL, SPLIT_LABEL
 
 ZERO = Decimal("0")
 TITLE = "價款明細"
@@ -68,6 +68,7 @@ class LedgerParts:
     deposit_date: date | None = None
     balance: Decimal = ZERO
     hidden_plate: Decimal = ZERO
+    micro: bool = False  # 微電車分期單（T-521）：分期列只寫「分期」
 
 
 def _money(value):
@@ -119,8 +120,10 @@ def build_rows(parts):
         rows += deductions
     rows.append(LedgerRow("總價", "total", parts.total))
     if parts.financed:
-        rows.append(LedgerRow(SPLIT_LABEL, "minus", -parts.financed))
-        rows.append(LedgerRow("分期外應收", "total", parts.receivable))
+        # 微電車分期單（T-521，使用者 2026-12-10）：只寫「分期」與金額、不加說明；分期大於車價時分期外應收註明「餘款」（不寫付款方式，使用者 2026-12-11）。
+        beyond = parts.micro and parts.financed > _money(parts.vehicle_price)
+        rows.append(LedgerRow(MICRO_SPLIT_LABEL if parts.micro else SPLIT_LABEL, "minus", -parts.financed))
+        rows.append(LedgerRow("分期外應收", "total", parts.receivable, hint="餘款" if beyond else ""))
     if parts.deposit:
         rows.append(LedgerRow("已收訂金", "minus", -parts.deposit,
                               hint=parts.deposit_date.strftime("%Y-%m-%d") if parts.deposit_date else ""))
@@ -162,7 +165,7 @@ def contract_ledger(order):
         adjustment=amounts["total"] - printed_detail_total(order),
         total=amounts["total"], financed=amounts["financed"], receivable=amounts["receivable"],
         deposit=amounts["deposit"], deposit_date=order.deposit_date, balance=amounts["balance"],
-        hidden_plate=amounts["hidden_plate"],
+        hidden_plate=amounts["hidden_plate"], micro=order.is_micro_installment,
     )
     return build_rows(parts)
 
@@ -216,6 +219,8 @@ def intake_ledger(form, formset, fee_formset, amounts):
         total=amounts["total"], financed=amounts["financed"], receivable=amounts["receivable"],
         deposit=amounts["deposit"], deposit_date=data.get("deposit_date") if amounts["deposit"] else None,
         balance=amounts["balance"], hidden_plate=amounts["hidden_plate"],
+        micro=bool(instance.payment_type == "installment" and data.get("vehicle_model")
+                   and data["vehicle_model"].energy_type == "micro_electric"),
     )
     rows = build_rows(parts)
     visible = sum((row.amount for row in rows if row.kind == "charge" and row.amount is not None), ZERO)

@@ -194,7 +194,7 @@
       <div class="span-2 payment-splits" id="payment-splits" data-conditional="not-platform" {% if form.vehicle_price.field.disabled %} data-price-locked{% endif %}>
         <div class="field payment-splits__head">
           <label id="payment-splits-label">付款方式<em>必填</em></label>
-          <span class="payment-splits__hint">客人同時用多種方式付款時，逐筆新增並填各自金額；車價＝各筆合計。</span>
+          <span class="payment-splits__hint" data-payment-splits-hint data-micro-hint="客人同時用多種方式付款時，逐筆新增並填各自金額。微電車分期只填一筆時，金額照分期公司撥給本店的金額填，可以大於車價、多出的部分抵牌險等費用（不可超過總價），車價維持售價。">客人同時用多種方式付款時，逐筆新增並填各自金額；車價＝各筆合計。</span>
         </div>
         <ol class="payment-splits__list" data-payment-split-list aria-labelledby="payment-splits-label"></ol>
         <div class="payment-splits__foot">

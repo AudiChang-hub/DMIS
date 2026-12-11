@@ -9,6 +9,13 @@ CLOSED_SALE_STATUSES = {"cancelled", "cancel_refund_pending", "exception_closed"
 FINAL_CLOSED_STATUSES = {"cancelled", "exception_closed"}
 # 交車頁應收計算式的分期那一行（T-431 A-03，同建立訂單與訂購單「由分期公司支付」的車價分期）。
 SPLIT_LABEL = "車價分期（由分期公司付）"
+# 微電車分期單（T-521，使用者 2026-12-10）：分期列只寫「分期」、只顯示金額，不寫由誰付。
+MICRO_SPLIT_LABEL = "分期"
+
+
+def split_label(order):
+    """分期列名稱：微電車分期單寫「分期」，其他照舊。"""
+    return MICRO_SPLIT_LABEL if order.is_micro_installment else SPLIT_LABEL
 
 
 def is_settled_history(order):
@@ -166,10 +173,10 @@ def balance_breakdown(order, summary=None, records=None):
     # 多收時應收照舊取 max(…, 0)＝delivery_due，畫面另顯示負數應退（T-509）。舊單照舊倒推。
     split = order.installment_split_amount if order.payment_type == "installment" and order.cash_receivable_v2 else ZERO
     if split > 0:
-        deductions.append({"label": SPLIT_LABEL, "amount": split})
+        deductions.append({"label": split_label(order), "amount": split})
         lender = max(lender - split, ZERO)  # 餘數為正＝客人應收比分期外應收少（人工調整過）→ 走備援顯示
     elif order.payment_type == "installment" and lender > 0:
-        deductions.append({"label": SPLIT_LABEL, "amount": lender})
+        deductions.append({"label": split_label(order), "amount": lender})
         lender = ZERO
     if deposit_received:
         deductions.append({"label": "已收訂金", "amount": deposit_received})
@@ -219,7 +226,8 @@ def installment_disbursement_basis(order, records=None):
         return None
     rate = Decimal(str(rate))
     bonus = Decimal(str(snapshot.get("extra_disbursement_bonus") or 0))
-    formula = f"車價分期 ${order.installment_split_amount:,.0f} × 撥款比例 {rate.normalize():f}%"
+    prefix = MICRO_SPLIT_LABEL if order.is_micro_installment else "車價分期"
+    formula = f"{prefix} ${order.installment_split_amount:,.0f} × 撥款比例 {rate.normalize():f}%"
     if bonus:
         formula += f"＋額外撥款獎金 ${bonus:,.0f}"
     return {"expected": record.expected_amount or ZERO, "formula": formula}

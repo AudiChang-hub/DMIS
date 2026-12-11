@@ -32,6 +32,8 @@
       const enabled = config.paymentType.value === 'installment';
       company.required = periods.required = enabled && !manual;
       inputs.company.required = inputs.periods.required = enabled && manual;
+      // 微電車自訂分期（T-521，使用者 2026-12-11）：每期金額照分期公司給的填，必填、不帶預設。
+      inputs.monthly_amount.required = enabled && manual && Boolean(custom?.checked) && monthlyRequired();
     }
     function setManual(value) {
       manual = value;
@@ -56,6 +58,10 @@
     // 自訂分期的每期金額（使用者 2026-10-21 T-34）：分期價格（付款方式「分期」那筆）÷期數，四捨五入到整數。
     // 沒有手動改過就跟著期數與分期價格更新；改過就保留人工值，清空可恢復自動帶入。
     const CUSTOM_HINT = '自訂分期：請填公司、期數與開辦費；每期金額＝分期價格÷期數（四捨五入），可直接修改。';
+    // 微電車自訂分期（T-521，使用者 2026-12-11）：分期公司以含息總額算每期，系統算不出來，留空必填、不帶預設。
+    const MICRO_CUSTOM_HINT = '自訂分期：請填公司、期數、開辦費與每期金額；每期金額請照分期公司給的金額填（必填）。';
+    const monthlyRequired = () => Boolean(config.monthlyRequired?.());
+    const customHint = () => (monthlyRequired() ? MICRO_CUSTOM_HINT : CUSTOM_HINT);
     let autoMonthly = null;
     function suggestedMonthly() {
       const price = Number(config.installmentPrice?.() || 0);
@@ -64,6 +70,13 @@
     }
     function syncCustomMonthly({force = false} = {}) {
       if (!manual || !custom?.checked || inputs.monthly_amount.disabled) return;
+      if (monthlyRequired()) {
+        // 之前自動帶的值（例：剛從一般車改成微電車）清掉，人工填的保留。
+        if (autoMonthly !== null && inputs.monthly_amount.value === autoMonthly) emit(inputs.monthly_amount, '');
+        autoMonthly = null;
+        syncRequired();
+        return;
+      }
       const next = suggestedMonthly();
       if (next === null) return;
       const current = inputs.monthly_amount.value;
@@ -115,7 +128,7 @@
         periods.disabled = true;
         setManual(true);
         syncCustomMonthly({force: true});
-        config.hint.textContent = CUSTOM_HINT;
+        config.hint.textContent = customHint();
         inputs.company.focus?.();
         return;
       }
@@ -139,7 +152,7 @@
         if ([...company.children].some(option => option.value === '__custom__')) { company.value = '__custom__'; renderPeriods(); periods.disabled = true; }
         setManual(true);
         syncCustomMonthly({force: true});
-        config.hint.textContent = CUSTOM_HINT;
+        config.hint.textContent = customHint();
       }
     });
     async function load({force = false} = {}) {

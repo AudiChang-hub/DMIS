@@ -94,13 +94,31 @@ def vehicle_text(model):
     return f"{_text(model.brand)} {_text(model.name)}"
 
 
-def info_fields(order):
-    """「訂單與車主資料」：A4 與寬畫面三組一列（順序同 reportlab 版），窄畫面一組一列。"""
-    installment = "／".join(item for item in (
+def payment_lines(order):
+    """「付款方式」格。微電車分期金額大於車價時（T-521，使用者 2026-12-10）寫出分期金額與餘款（＝分期外應收），
+    例「分期 $50,000」「餘款 $2,100」（不寫付款方式，使用者 2026-12-11）；其他單照舊逐筆列。"""
+    if order.installment_beyond_vehicle_price:
+        from sales.services.customer_receivable import installment_customer_part
+
+        return [f"分期 ${money(order.installment_split_amount)}", f"餘款 ${money(installment_customer_part(order))}"]
+    return list(order.payment_split_lines)
+
+
+def installment_text(order):
+    """「分期資訊」格：分期公司／期數／每期。微電車分期單（T-521）再加「客人向分期公司共還」＝期數 × 每期，
+    這是客人與分期公司之間的條件（含利息），不進本店價款。"""
+    repaid = (order.installment_periods or 0) * (order.installment_monthly or 0)
+    return "／".join(item for item in (
         order.installment_company,
         f"{order.installment_periods} 期" if order.installment_periods else "",
         f"每期 ${money(order.installment_monthly)}" if order.installment_monthly else "",
+        f"客人向分期公司共還 ${money(repaid)}" if repaid and order.is_micro_installment else "",
     ) if item)
+
+
+def info_fields(order):
+    """「訂單與車主資料」：A4 與寬畫面三組一列（順序同 reportlab 版），窄畫面一組一列。"""
+    installment = installment_text(order)
     delivery = order.get_delivery_method_display() + (
         f"／{order.delivery_destination}" if order.delivery_destination else "")
     plate = "／".join(item for item in (
@@ -113,7 +131,7 @@ def info_fields(order):
         InfoField("交易類型", [order.get_transaction_type_display()]),
         InfoField("訂單來源", [_text(order.source.name if order.source_id else "馭盛")]),
         InfoField("行動電話", [_text(order.owner_phone)]),
-        InfoField("付款方式", list(order.payment_split_lines)),
+        InfoField("付款方式", payment_lines(order)),
         InfoField("分期資訊", [_text(installment)]),
         InfoField("戶籍地址", [_text(order.owner_address)], "wide"),
         InfoField("車型／車色", [f"{vehicle_text(model)}／{_text(order.color.label)}"], key="vehicle"),
@@ -205,7 +223,7 @@ def payment_fields(order):
     fields = [InfoField("總價", [f"${money(amounts['total'])}{plate_note}"])]
     if order.payment_type == order.PaymentType.INSTALLMENT:
         fields += [
-            InfoField("車價分期金額", [f"${money(amounts['financed'])}"]),
+            InfoField("分期金額" if order.is_micro_installment else "車價分期金額", [f"${money(amounts['financed'])}"]),
             InfoField("分期外應收", [f"${money(amounts['receivable'])}{plate_note}"]),
         ]
     fields += [

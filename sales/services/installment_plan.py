@@ -146,6 +146,12 @@ def apply_order_installment_snapshot(order):
     )
     if not option or order.installment_custom:
         rate = same_periods_disbursement_rate(order, option)
+        method_label = f"沿用同期數方案撥款 {rate.normalize():f}%" if rate is not None else "本單另填"
+        if order.is_micro_installment:
+            # 微電車分期（T-521 方案 A）：客人以含息總額向分期公司申請、分期成本自己付，本店實收＝分期金額全額，
+            # 自訂分期或車型沒有該期數方案時預計撥款＝分期金額 × 100%（不沿用同期數比例）。
+            rate = Decimal("100")
+            method_label = "微電車分期：撥款＝分期金額"
         expected = (
             (order.installment_split_amount * rate / Decimal("100")).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
             if rate is not None else None
@@ -159,7 +165,7 @@ def apply_order_installment_snapshot(order):
             "monthly_amount": int(order.installment_monthly or Decimal("0")),
             "opening_fee": int(order.installment_opening_fee or Decimal("0")),
             "expected_disbursement_method": "manual",
-            "expected_disbursement_method_label": f"沿用同期數方案撥款 {rate.normalize():f}%" if rate is not None else "本單另填",
+            "expected_disbursement_method_label": method_label,
             "expected_disbursement_rate": str(rate) if rate is not None else None,
             "base_expected_disbursement_amount": int(expected) if expected is not None else None,
             "extra_disbursement_bonus": 0,

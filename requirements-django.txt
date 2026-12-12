@@ -1,7 +1,7 @@
-Django==5.2.20
+Django==6.1.4
 Pillow==13.0.0
 # T-190: ID card corner detection and perspective crop (sales/services/id_card_crop.py); headless build needs no libGL.
-opencv-python-headless==4.13.0.92
+opencv-python-headless==5.1.0.95
 numpy==2.4.4
 psycopg[binary,pool]==3.2.9
 # T-477：Django 內建連線池（OPTIONS["pool"]）；固定版本，避免 extras 自動拉到新版。
@@ -13,13 +13,13 @@ channels-redis==4.3.0
 daphne==4.2.3
 # 26.10.0 fixes CVE-2026-115877 (twisted.web header smuggling) and GHSA-8pqf-f4m5-798g (twisted.mail IMAP ReDoS).
 twisted==26.10.0
-redis==6.4.0
-django-rq==3.1
+redis==8.2.0
+django-rq==4.2.0
 # 2.59.5：固定與正式映像相同的 rq；django-rq 未鎖 rq，本機 2.x 與正式 3.x 的 perform_job 簽章不同。
 rq==3.0.1
-reportlab==4.4.3
-pypdf==6.21.4
+reportlab==5.1.3
+pypdf==7.3.1
 pypdfium2==5.13.0
-cryptography==50.0.0
+cryptography==51.0.1
 defusedxml==0.7.1
 openpyxl==3.1.5

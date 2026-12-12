@@ -5125,7 +5125,11 @@ class OrderFlowTests(TestCase):
         template = Path("templates/sales/order_detail.html").read_text(
             encoding="utf-8"
         )
-        css = Path("static/css/app.css").read_text(encoding="utf-8")
+        # T-478 第 5 批：補助與領牌區的樣式搬到 order-detail.css（只搬不改內容），和 app.css 一起讀。
+        css = "".join(
+            Path("static/css", name).read_text(encoding="utf-8")
+            for name in ("app.css", "order-detail.css")
+        )
 
         # 其他補助文件（2026-10-22 T-83）、其他保險單（T-100）與其他領牌相關資料（T-101）都改成上傳區直接在標題下，
         # 不再用 content-section-heading。

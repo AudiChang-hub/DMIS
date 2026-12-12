@@ -10,9 +10,12 @@
 - @keyframes、@font-face 不搬（app.css 每頁都載入，動畫名稱照樣找得到）。
 搬出的規則保持原本先後順序，外層 @media／@supports 原樣包回；模組 CSS 的 <link> 放在該頁 {% block head %} 最前面，
 讓層疊順序維持「app.css → 搬出的規則 → 頁面原本的模組 CSS」。
+輸出檔已存在時，批次要寫 merge_base（輸出檔第一次建立前的 app.css 版本）：本批規則依 app.css 原本的先後順序併進既有檔（見 merge_module）。
 """
 import argparse
+import difflib
 import re
+import subprocess
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -133,6 +136,37 @@ BATCHES = {
          # 手機版 .section-title 的 padding-block（app.css 後段同特異度）原本蓋過這兩條的 padding，搬出去會反過來（style_diff 375）。
          "keep": (".signed-documents-panel__title", ".cancellation-disclosure__form")},
     ],
+    # 第五批（T-478 方案 A）：訂單頁的領牌、補助與汰舊（含證件裁切按鈕 doc-crop-controls、上傳佇列 upload-queue），
+    # 一樣只有 order_detail.html 用到。證件裁切視窗本體 id-crop-* 由 id-crop-editor.js 產生（列印頁等也載入），留在 app.css。
+    # 前綴同第 4 批，不挑共用片段裡的 class：payout-summary 本身也在撥款報表頁，只用 payout-summary__。
+    # order-detail.css 已由第 4 批建立：merge_base 是第 4 批搬移前的 app.css，本批規則依 app.css 原本的先後順序併進去。
+    "5": [
+        {"css": "order-detail.css",
+         "title": "訂單頁配車、交車、結案、附件、文件、歷程、領牌、補助與汰舊（T-478 自 app.css 搬出）",
+         "prefixes": ("registration-stage__", "registration-data-form", "registration-documents", "registration-document-",
+                      "registration-completion", "field-help", "other-insurance", "content-section-heading",
+                      "subsidy-stage", "subsidy-summary", "payout-summary__", "subsidy-document-list", "subsidy-documents-heading",
+                      "subsidy-edit-", "subsidy-toggle", "subsidy-owner-toggle", "subsidy-items", "subsidy-payout",
+                      "dynamic-detail-", "ocr-conflict-card", "other-subsidy-documents", "upload-queue",
+                      "tradein-", "owner-declaration-print", "doc-crop-controls"),
+         "pages": ("sales/order_detail.html",),
+         "merge_base": "6ae5a100",
+         # 共用、留在 app.css（不是層疊衝突）：template_closure 把共用片段與 JS 也算成本頁，這幾條要另外排除——
+         # .registration-document-row 本身也在 inplace-regions.js、document-upload-progress.js（其他頁也載入）；
+         # other-subsidy-documents__file* 也在 _intake_upload.html（建單頁的證件上傳）。
+         # 層疊衝突（靜態比對找出）：手機版 @media 600 的 .registration-data-form, …, .other-subsidy-documents__form 單欄規則
+         # 與減少動態的 .upload-queue__item, … { transition: none } 都還留在 app.css 後段，同特異度；這三條搬出去會反過來蓋掉它們。
+         # 補助項目列「刪除」勾選框的 .delete-detail-control input { width: auto } 也在後面（style_diff 找出，勾選框會被撐成整列寬）。
+         "keep": (".registration-data-form", ".other-subsidy-documents__form", ".upload-queue__item",
+                  ".dynamic-detail-row input, .dynamic-detail-row select",
+                  ".registration-document-row", ".registration-document-row:last-child",
+                  ".other-subsidy-documents__file", ".other-subsidy-documents__file:hover, .other-subsidy-documents__file:focus-within",
+                  ".other-subsidy-documents__file-icon", ".other-subsidy-documents__file-text",
+                  '.other-subsidy-documents__file input[type="file"]', ".other-subsidy-documents__file:focus-within",
+                  ".other-subsidy-documents__file.is-dragover",
+                  ".other-subsidy-documents__file.is-dragover .other-subsidy-documents__file-icon",
+                  ".upload-queue__item, .other-subsidy-documents__file-icon")},
+    ],
 }
 
 
@@ -224,9 +258,14 @@ def plan(batch):
 
 def render_module(text, title, rules):
     """依原順序輸出；相鄰而外層條件相同的規則放在同一個 @media 區塊裡。"""
+    return render_rules(title, [(text[start:end], conditions) for start, end, conditions in rules])
+
+
+def render_rules(title, rules):
+    """rules：依輸出順序排好的 (規則原文, 外層條件)。"""
     lines, current = [f"/* {title}：只搬、不改規則內容，規則之間保持原本的先後順序；本檔在該頁其他模組 CSS 之前載入。 */"], None
-    for start, end, conditions in rules:
-        rule = text[start:end].replace("\r\n", "\n")
+    for rule, conditions in rules:
+        rule = rule.replace("\r\n", "\n")
         if conditions != current:
             if current:
                 lines.append("}" * len(current))
@@ -237,6 +276,56 @@ def render_module(text, title, rules):
     if current:
         lines.append("}" * len(current))
     return "\n".join(lines) + "\n"
+
+
+def rule_key(text, start, end, conditions):
+    """比對同一條規則用：外層條件與規則原文，空白不計（搬出時單行 @media 會拆成多行、換行可能是 CRLF）。"""
+    return tuple(" ".join(c.split()) for c in conditions), " ".join(text[start:end].split())
+
+
+def original_positions(base_text, app_text, module_text):
+    """把「app.css 現在的規則」與「既有模組檔的規則」排回搬移前 app.css 的先後順序。
+    base_text 是模組檔第一次建立前的 app.css：拿它和現在的 app.css 逐條對齊，現在不在 app.css 的規則插回原位，
+    得到一份「沒搬過的 app.css」順序；之後才加進 app.css 的規則照它在現在 app.css 的位置排。
+    回傳兩個串列：app.css 第 i 條規則的位置、模組檔第 k 條規則的位置（數字越小越前面）。"""
+    base = [rule_key(base_text, s, e, c) for s, e, _, c in parse_rules(base_text)]
+    app = [rule_key(app_text, s, e, c) for s, e, _, c in parse_rules(app_text)]
+    order = []  # ("app", i)：現在 app.css 的規則；("base", j)：搬移前有、現在不在 app.css 的規則
+    for tag, b1, b2, a1, a2 in difflib.SequenceMatcher(None, base, app, autojunk=False).get_opcodes():
+        if tag in ("delete", "replace"):
+            order += [("base", j) for j in range(b1, b2)]
+        if tag != "delete":
+            order += [("app", i) for i in range(a1, a2)]
+    app_pos = [0] * len(app)
+    removed = []  # (位置, 搬移前 app.css 第幾條)
+    for position, (source, index) in enumerate(order):
+        if source == "app":
+            app_pos[index] = position
+        else:
+            removed.append((position, index))
+    module_pos, cursor = [], 0
+    for s, e, _, c in parse_rules(module_text):
+        key = rule_key(module_text, s, e, c)
+        while cursor < len(removed) and base[removed[cursor][1]] != key:
+            cursor += 1
+        if cursor == len(removed):
+            raise SystemExit("模組檔的規則在 merge_base 的 app.css 找不到（或順序不同）：" + key[1][:80])
+        module_pos.append(removed[cursor][0])
+        cursor += 1
+    return app_pos, module_pos
+
+
+def merge_module(text, module, rules, target):
+    """把本批 rules（現在 app.css 的 (開始, 結束, 外層條件)）依 app.css 原本的先後順序併進既有的模組檔 target。"""
+    base_text = subprocess.run(["git", "show", module["merge_base"] + ":static/css/app.css"], cwd=ROOT,
+                               capture_output=True, check=True).stdout.decode("utf-8")
+    module_text = target.read_text(encoding="utf-8")
+    app_pos, module_pos = original_positions(base_text, text, module_text)
+    app_index = {start: i for i, (start, _, _, _) in enumerate(parse_rules(text))}
+    items = [(position, module_text[s:e], c) for position, (s, e, _, c) in zip(module_pos, parse_rules(module_text))]
+    items += [(app_pos[app_index[start]], text[start:end], conditions) for start, end, conditions in rules]
+    items.sort(key=lambda item: item[0])
+    return render_rules(module["title"], [(rule, conditions) for _, rule, conditions in items])
 
 
 def remove_rules(text, spans):
@@ -304,9 +393,13 @@ def main():
         if not rules:
             continue
         target = ROOT / "static" / "css" / module["css"]
-        if target.exists():
+        if target.exists() and not module.get("merge_base"):
             raise SystemExit(f"{target} 已存在：請先確認要不要合併，再改 BATCHES")
-        target.write_text(render_module(text, module["title"], rules), encoding="utf-8")
+        if target.exists():
+            content = merge_module(text, module, rules, target)
+        else:
+            content = render_module(text, module["title"], rules)
+        target.write_text(content, encoding="utf-8")
         spans += [(s, e) for s, e, _ in rules]
     APP.write_text(remove_rules(text, spans), encoding="utf-8", newline="")
     link_pages(args.batch)

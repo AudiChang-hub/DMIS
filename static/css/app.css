@@ -4694,10 +4694,10 @@ html[aria-busy="true"], html[aria-busy="true"] body { cursor: progress; }
   }
 }
 /* 寬：一列排完，欄名改在表頭；欄位標籤保留給讀屏。
-   門檻 920px（T-153，使用者 2026-11-13 選方案 B）：其他欄固定約 690px，名稱格要放得下類別與名稱選單，不足就用上一段的兩行排法。 */
+   門檻 920px（T-153，使用者 2026-11-13 選方案 B）：其他欄固定約 730px（T-530 加寬數量、售價、工資），不足就用上一段的兩行排法。 */
 @container accessory (min-width: 920px) {
   .accessory-head, .accessory-section .accessory-row {
-    grid-template-columns: minmax(0, 1fr) 4rem 6rem 6rem 6rem 7.5rem 7.5rem;
+    grid-template-columns: minmax(0, 1fr) 5.5rem 6rem 6.5rem 6.5rem 7.5rem 7.5rem;
     column-gap: var(--space-3);
   }
   .accessory-head {
@@ -4713,14 +4713,11 @@ html[aria-busy="true"], html[aria-busy="true"] body { cursor: progress; }
   .accessory-section .accessory-row .field > label {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
   }
-  /* 類別、名稱、自填名稱依序排（T-153）：類別寬度固定為最長的類別名、名稱至少放得下選項文字，
-     名稱格不夠寬就換到下一行，不再把兩個選單擠進 7rem 而壓到自填欄。 */
-  .accessory-section .accessory-row__name { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-  .accessory-section .accessory-row__picker { display: contents; }
-  .accessory-section .accessory-row__picker > .field { flex: 1 0 auto; max-width: 100%; }
-  .accessory-section .accessory-row__picker > .field + .field { flex: 999 0 auto; }
-  .accessory-section .accessory-row__name > [data-custom-accessory] { flex: 1 1 10rem; }
-  .accessory-section .accessory-row [data-accessory-quantity-total] { white-space: nowrap; }
+  /* 類別在上、名稱在下、自填名稱再下（T-530，使用者 2026-12-12）：每列一致，不再依名稱長短換行；
+     名稱格吃掉其他欄以外的寬度，數量放得下 4 位數、售價與工資放得下 6 位數；「本列 ×數量＝小計」可換行，不再撐出單件總額欄壓到備註鈕。 */
+  .accessory-section .accessory-row__picker { grid-template-columns: minmax(0, 1fr); }
+  /* 配件區剛過 920px 時名稱格最窄，特別長的名稱仍放不下：沿用 T-250 的完整名稱行（JS 判斷放不下才出現）。 */
+  .accessory-section .accessory-row__fullname:not([hidden]) { display: block; }
   .accessory-section .accessory-row__note .field > label { position: static; width: auto; height: auto; overflow: visible; clip: auto; clip-path: none; }
 }
 .operations-form .operation-section,.operations-form .operation-change-reason{margin-block:0}

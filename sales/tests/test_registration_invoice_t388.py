@@ -108,7 +108,11 @@ class RegistrationInvoiceTests(TestCase):
         order = [form.index(key) for key in ('name="registration_date"', 'name="final_plate_number"',
                                              'name="invoice_date"', 'name="balance_invoice_number"', "data-autosave-status")]
         self.assertEqual(order, sorted(order))
-        css = (Path(settings.BASE_DIR) / "static" / "css" / "app.css").read_text(encoding="utf-8")
+        # T-478：領牌表單子元素樣式已搬到 order-detail.css，和 app.css 一起讀。
+        css = "".join(
+            (Path(settings.BASE_DIR) / "static" / "css" / name).read_text(encoding="utf-8")
+            for name in ("app.css", "order-detail.css")
+        )
         self.assertIn('"date plate submit" "help help ." "invoice-date invoice-number ."', css)
         self.assertIn('"date" "plate" "help" "invoice-date" "invoice-number" "submit"', css)
         self.assertNotRegex(css, r"\.registration-data-form__[\w-]+\s*\{[^}]*\border\s*:")

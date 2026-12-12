@@ -136,6 +136,37 @@ BATCHES = {
          # 手機版 .section-title 的 padding-block（app.css 後段同特異度）原本蓋過這兩條的 padding，搬出去會反過來（style_diff 375）。
          "keep": (".signed-documents-panel__title", ".cancellation-disclosure__form")},
     ],
+    # 第五批（T-478 方案 A）：訂單頁的領牌、補助與汰舊（含證件裁切按鈕 doc-crop-controls、上傳佇列 upload-queue），
+    # 一樣只有 order_detail.html 用到。證件裁切視窗本體 id-crop-* 由 id-crop-editor.js 產生（列印頁等也載入），留在 app.css。
+    # 前綴同第 4 批，不挑共用片段裡的 class：payout-summary 本身也在撥款報表頁，只用 payout-summary__。
+    # order-detail.css 已由第 4 批建立：merge_base 是第 4 批搬移前的 app.css，本批規則依 app.css 原本的先後順序併進去。
+    "5": [
+        {"css": "order-detail.css",
+         "title": "訂單頁配車、交車、結案、附件、文件、歷程、領牌、補助與汰舊（T-478 自 app.css 搬出）",
+         "prefixes": ("registration-stage__", "registration-data-form", "registration-documents", "registration-document-",
+                      "registration-completion", "field-help", "other-insurance", "content-section-heading",
+                      "subsidy-stage", "subsidy-summary", "payout-summary__", "subsidy-document-list", "subsidy-documents-heading",
+                      "subsidy-edit-", "subsidy-toggle", "subsidy-owner-toggle", "subsidy-items", "subsidy-payout",
+                      "dynamic-detail-", "ocr-conflict-card", "other-subsidy-documents", "upload-queue",
+                      "tradein-", "owner-declaration-print", "doc-crop-controls"),
+         "pages": ("sales/order_detail.html",),
+         "merge_base": "6ae5a100",
+         # 共用、留在 app.css（不是層疊衝突）：template_closure 把共用片段與 JS 也算成本頁，這幾條要另外排除——
+         # .registration-document-row 本身也在 inplace-regions.js、document-upload-progress.js（其他頁也載入）；
+         # other-subsidy-documents__file* 也在 _intake_upload.html（建單頁的證件上傳）。
+         # 層疊衝突（靜態比對找出）：手機版 @media 600 的 .registration-data-form, …, .other-subsidy-documents__form 單欄規則
+         # 與減少動態的 .upload-queue__item, … { transition: none } 都還留在 app.css 後段，同特異度；這三條搬出去會反過來蓋掉它們。
+         # 補助項目列「刪除」勾選框的 .delete-detail-control input { width: auto } 也在後面（style_diff 找出，勾選框會被撐成整列寬）。
+         "keep": (".registration-data-form", ".other-subsidy-documents__form", ".upload-queue__item",
+                  ".dynamic-detail-row input, .dynamic-detail-row select",
+                  ".registration-document-row", ".registration-document-row:last-child",
+                  ".other-subsidy-documents__file", ".other-subsidy-documents__file:hover, .other-subsidy-documents__file:focus-within",
+                  ".other-subsidy-documents__file-icon", ".other-subsidy-documents__file-text",
+                  '.other-subsidy-documents__file input[type="file"]', ".other-subsidy-documents__file:focus-within",
+                  ".other-subsidy-documents__file.is-dragover",
+                  ".other-subsidy-documents__file.is-dragover .other-subsidy-documents__file-icon",
+                  ".upload-queue__item, .other-subsidy-documents__file-icon")},
+    ],
 }
 
 

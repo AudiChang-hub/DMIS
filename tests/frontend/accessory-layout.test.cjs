@@ -12,7 +12,7 @@ test('寬版一個配件一列，數量、類型、金額依內容給固定欄�
   assert.match(css, /\.accessory-section \{ container: accessory \/ inline-size; \}/);
   // T-153 方案 B：一列排完的門檻從 760px 提高到 920px，名稱格才放得下類別與名稱選單。
   assert.doesNotMatch(css, /@container accessory \(min-width: 760px\)/);
-  assert.match(css, /@container accessory \(min-width: 920px\) \{\s*\.accessory-head, \.accessory-section \.accessory-row \{\s*grid-template-columns: minmax\(0, 1fr\) 4rem 6rem 6rem 6rem 7\.5rem 7\.5rem;/);
+  assert.match(css, /@container accessory \(min-width: 920px\) \{\s*\.accessory-head, \.accessory-section \.accessory-row \{\s*grid-template-columns: minmax\(0, 1fr\) 5\.5rem 6rem 6\.5rem 6\.5rem 7\.5rem 7\.5rem;/);
   assert.match(css, /grid-template-areas: "name qty type price labor total actions" "note note note note note note note";/);
   assert.match(form, /class="accessory-head" aria-hidden="true"/);
 });
@@ -26,13 +26,15 @@ test('窄版（手機）類別與名稱下拉佔滿整行，備註與刪除移�
   assert.match(css, /\.accessory-section \.remove-row-button \{ position: static;/);
 });
 // 使用者 2026-11-12 T-153「壓到了」：寬版類別＋名稱曾被塞進 7rem，名稱選單疊在自填欄上。
-test('寬版類別、名稱、自填欄依內容寬度排，放不下換行，不再固定 7rem', () => {
+// 使用者 2026-12-12 T-530：寬版依名稱長短換行，每列不一致；改成每列都類別在上、名稱在下，數量、售價、工資加寬。
+test('寬版每列類別在上、名稱在下、自填欄再下，不依名稱長短換行，不再固定 7rem', () => {
   assert.doesNotMatch(css, /accessory-row__name:has\(\[data-custom-accessory\]:not\(\[hidden\]\)\) \{ grid-template-columns: minmax\(0, 7rem\)/);
   assert.doesNotMatch(css, /accessory-row__picker \{ grid-template-columns: minmax\(5\.5rem, 7rem\)/);
-  assert.match(css, /\.accessory-section \.accessory-row__name \{ display: flex; flex-wrap: wrap; gap: var\(--space-2\); \}/);
-  assert.match(css, /\.accessory-section \.accessory-row__picker \{ display: contents; \}/);
-  assert.match(css, /\.accessory-section \.accessory-row__picker > \.field \+ \.field \{ flex: 999 0 auto; \}/);
-  assert.match(css, /\.accessory-section \.accessory-row__name > \[data-custom-accessory\] \{ flex: 1 1 10rem; \}/);
+  assert.doesNotMatch(css, /\.accessory-section \.accessory-row__name \{ display: flex; flex-wrap: wrap;/);
+  assert.doesNotMatch(css, /\.accessory-section \.accessory-row__picker \{ display: contents; \}/);
+  assert.match(css, /@container accessory \(min-width: 920px\) \{[^@]*\.accessory-section \.accessory-row__picker \{ grid-template-columns: minmax\(0, 1fr\); \}/);
+  // 名稱格最窄時特別長的名稱放不下：寬版也顯示 T-250 的完整名稱行（JS 判斷放不下才出現）。
+  assert.match(css, /@container accessory \(min-width: 920px\) \{[^@]*\.accessory-section \.accessory-row__fullname:not\(\[hidden\]\) \{ display: block; \}/);
 });
 test('刪除與備註鈕在同一列，備註需要時才展開，建單精靈與訂單頁共用同一段', () => {
   assert.match(row, /data-accessory-note-toggle/);
@@ -41,7 +43,7 @@ test('刪除與備註鈕在同一列，備註需要時才展開，建單精靈�
   assert.match(scripts, /notePanel\.hidden = !open;/);
   assert.match(scripts, /quantity === 1 \? "" : `本列 ×\$\{quantity\}＝/);
 });
-test('窄版名稱太長、下拉框顯示不完時，下方補一行完整名稱；中、寬版不顯示（T-250）', () => {
+test('窄版名稱太長、下拉框顯示不完時，下方補一行完整名稱；中版不顯示（T-250），寬版放不下時也顯示（T-530）', () => {
   assert.match(row, /<p class="accessory-row__fullname" data-accessory-fullname aria-hidden="true" hidden><\/p>/);
   assert.match(css, /\.accessory-section \.accessory-row__fullname \{ margin: 0;[^}]*overflow-wrap: anywhere; \}/);
   assert.match(css, /@container accessory \(min-width: 560px\) \{ \.accessory-section \.accessory-row__fullname \{ display: none; \} \}/);
